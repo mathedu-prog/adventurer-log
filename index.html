@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.19.0';
+const VERSION = '3.20.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -396,6 +396,7 @@ const activeStudents = () => DB.students.filter(s => !s.deleted);
 const classAll = cid => activeStudents().filter(s => s.classId === cid).sort((a, b) => a.seat - b.seat);   // 含「不參與」
 const classStudents = cid => classAll(cid).filter(s => !s.out);   // 實際參與本班活動的人
 const groupMembers = gid => activeStudents().filter(s => s.groupId === gid && !s.out);
+const tasksFor = cid => DB.tasks.filter(t => !t.deleted && (!t.classId || t.classId === cid));   // 無 classId＝全部班級共用
 const taskById = id => DB.tasks.find(t => t.id === String(id).split('@')[0]);   // 核發單位 slot＝任務 id（段考）或「任務 id@日期」（可每日重複）
 const taskCat = t => (t && t.cat) || (t && t.corr ? 'quiz' : 'class');
 const slotOf = (task, date) => TASK_CATS[taskCat(task)].rep ? task.id + '@' + (date || today()) : task.id;
@@ -915,7 +916,7 @@ function ritual(st) {
 /* ---------- 學生：首頁 ---------- */
 VIEWS.student.home = st => {
   const c = activeComp(st), g = groupById(st.groupId);
-  const tasks = DB.tasks.filter(t => !t.deleted && (taskCat(t) !== 'exam' || (t.term || 1) === (DB.meta.term || 1))).slice(0, 5);
+  const tasks = tasksFor(st.classId).filter(t => (taskCat(t) !== 'exam' || (t.term || 1) === (DB.meta.term || 1))).slice(0, 5);
   const mine = DB.transactions.filter(t => t.acct === sAcct(st.id) && t.cur !== 'EXP').slice(-15).reverse();
   return `${shopBanner()}
   <div class="card"><div class="row"><div><div class="b" style="font-size:18px">${esc(st.name)}</div><div class="xs mut">${esc(classById(st.classId)?.name || '')} ${st.seat} 號・${st.grade} 年級${g ? '・' + esc(g.name) : ''}</div></div><div class="sp"></div>${hasPassive(st, 'o_frame') ? '<span class="chip a">🏅 榮譽徽章框</span>' : ''}${studentTitles(st.id).map(t => `<span class="chip e">🎖️ ${esc(t)}</span>`).join('')}${(() => { const b = battleStats(st.id); return b.n ? `<span class="chip">⚔️ 勝場 ${b.w}・最高連勝 ${b.best}</span>` : ''; })()}</div>
@@ -1831,12 +1832,12 @@ VIEWS.teacher.ov = () => {
 /* ---------- 極速點名網格（挖礦） ---------- */
 VIEWS.teacher.mine = () => {
   if (!liveClasses().length) return noClass();
-  const cid = curCls(), tasks = DB.tasks.filter(t => !t.deleted); if (!taskById(UI.task) || taskById(UI.task).deleted) UI.task = tasks[0]?.id;
+  const cid = curCls(), tasks = tasksFor(cid); if (!tasks.some(t => t.id === UI.task)) UI.task = tasks[0]?.id;
   const task = taskById(UI.task); UI.pts = UI.pts || {}; const pts = UI.pts[task.id] ?? task.pts;
   const cat = taskCat(task), rep = TASK_CATS[cat].rep; if (!UI.mdate) UI.mdate = today(); const slot = slotOf(task, UI.mdate);
   const ss = classStudents(cid), gs = DB.groups.filter(g => g.classId === cid);
   const doneN = ss.filter(s => mineDone(slot, s.id)).length, leaveN = ss.filter(s => !mineDone(slot, s.id) && isLeave(slot, s)).length;
-  return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button></div>
+  return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button></div>
   <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
   <div class="xs mut" style="margin-top:8px">【${TASK_CATS[cat].n}】${rep ? '每個上課日各核發一次（換日期即可再點名）' : '每位同學每學期最多 ' + examCap() + ' 張（超過會被擋下）'}。點「未完成」座號 → 核定入帳；點「已完成」座號 → 修正點數或撤銷。已完成 ${doneN} / ${ss.length}${leaveN ? `・請假 ${leaveN}（不計入小組全員完成）` : ''}</div></div>
   <div class="roster">${ss.map(s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">⛏️${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}</button>`; }).join('')}</div>
@@ -1872,9 +1873,14 @@ ACT.mineAll = async () => {
   if (!await confirmBox(`將為 ${todo.length} 位尚未完成的同學，各核定「${slotLabel(tid)}」${p} 點？${skip ? `（另有 ${skip} 位已達段考上限，略過）` : ''}`)) return;
   run(() => { todo.forEach(s => approveMine(s.id, tid, p)); }, `已批次核定 ${todo.length} 人`);
 };
+ACT.taskScope = async () => {
+  const task = taskById(UI.task), cid = curCls(); if (!task) return; const cn = (classById(cid) || {}).name || '';
+  const f = await formBox('任務適用班級', [{ k: 'sc', label: `任務「${esc(task.name)}」要給哪些班使用？`, type: 'select', value: task.classId ? 'one' : 'all', options: [['one', `只有目前這個班（${esc(cn)}）`], ['all', '全部班級共用']] }], '套用', '<div class="xs mut">只影響「挖礦」頁的任務清單；已核發的礦石與帳本不會改變。</div>'); if (!f) return;
+  run(() => { if (f.sc === 'one') task.classId = cid; else task.classId = ''; touch(task); audit('TASK_SCOPE', `${task.name} → ${f.sc === 'one' ? cn : '全部班級'}`); }, '已更新任務適用班級');
+};
 ACT.addTask = async () => {
-  const f = await formBox('新增挖礦任務', [{ k: 'name', label: '任務名稱' }, { k: 'cat', label: '礦石類別', type: 'select', options: Object.keys(TASK_CATS).map(k => [k, TASK_CATS[k].n + (TASK_CATS[k].rep ? '（每個上課日可核發一次）' : '（每位同學每學期有張數上限）')]) }, { k: 'pts', label: '預設點數', type: 'number', value: 1, min: 1 }]);
-  if (!f || !f.name.trim()) return; run(() => { const cat = f.cat || 'class'; const t = touch({ id: uid('t'), name: f.name.trim(), pts: Math.max(1, int(f.pts)), cat, corr: cat === 'exam' || cat === 'quiz', ...(cat === 'exam' ? { term: DB.meta.term || 1 } : {}) }); DB.tasks.push(t); UI.task = t.id; audit('TASK_ADD', t.name); }, '任務已新增');
+  const f = await formBox('新增挖礦任務', [{ k: 'name', label: '任務名稱' }, { k: 'cat', label: '礦石類別', type: 'select', options: Object.keys(TASK_CATS).map(k => [k, TASK_CATS[k].n + (TASK_CATS[k].rep ? '（每個上課日可核發一次）' : '（每位同學每學期有張數上限）')]) }, { k: 'pts', label: '預設點數', type: 'number', value: 1, min: 1 }, { k: 'sc', label: '適用班級', type: 'select', value: 'one', options: [['one', '只有目前這個班（' + ((classById(curCls()) || {}).name || '') + '）'], ['all', '全部班級共用']] }]);
+  if (!f || !f.name.trim()) return; run(() => { const cat = f.cat || 'class'; const t = touch({ id: uid('t'), ...(f.sc === 'all' ? {} : { classId: curCls() }), name: f.name.trim(), pts: Math.max(1, int(f.pts)), cat, corr: cat === 'exam' || cat === 'quiz', ...(cat === 'exam' ? { term: DB.meta.term || 1 } : {}) }); DB.tasks.push(t); UI.task = t.id; audit('TASK_ADD', t.name); }, '任務已新增');
 };
 
 /* ---------- 野外採集（金幣）＋妖獸襲擊 ---------- */
