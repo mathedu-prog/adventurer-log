@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.23.1';
+const VERSION = '3.24.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -254,7 +254,7 @@ function newDB() {
   return {
     schema: 35, meta: { shopOpen: true, teacherPin: hash('1234'), pinChanged: false, _u: 0, cfg: { ...CFG_DEFAULT }, term: 1 },
     classes: [], students: [], groups: [], tasks: TASK_DEFAULT.map(t => ({ ...t, _u: 0 })),
-    transactions: [], auditLogs: [], harvests: [], monsterLog: [], inventory: [], bossRuns: [], bossHits: [], arenaMatches: [], arenaMoves: [],
+    transactions: [], auditLogs: [], harvests: [], monsterLog: [], inventory: [], bossRuns: [], bossHits: [], arenaMatches: [], arenaMoves: [], scoreDrafts: [],
     shopItems: SHOP_DEFAULT.map(s => ({ ...s, stock: null, _u: 0 })),
     prizes: [], orders: [], customQuestions: [], qState: { off: {}, _u: 0 }, attempts: [], learnLogs: [], imports: [],
   };
@@ -815,7 +815,7 @@ function render() {
   const app = $('#app'); if (!app) return;
   if (!SES) { app.innerHTML = loginView(); return; }
   if (SES.role === 'teacher') tutorAuto();
-  const role = SES.role, nav = role === 'teacher' ? NAV_T : NAV_S;
+  const role = SES.role, nav = role === 'teacher' ? NAV_T : (studentById(SES.studentId)?.tutor ? NAV_S.concat([['tscore', '登記成績', 'coins']]) : NAV_S);
   if (!UI.route || !VIEWS[role][UI.route]) UI.route = nav[0][0];
   const badge = k => (role === 'teacher' && k === 'shopm' && pendingOrders().length) ? `<span class="dot">${pendingOrders().length}</span>` : '';
   const st = role === 'student' ? studentById(SES.studentId) : null;
@@ -1106,6 +1106,39 @@ ACT.showVoucher = el => {
   const body = () => `<div class="voucher"><div class="xs mut">${esc(tagS(st))}</div><div class="b" style="font-size:20px">${esc(it.name)}</div><div class="code">${cardCode(c)}</div><div class="xs mut">防偽碼每 30 秒變動・${new Date().toLocaleTimeString()}</div></div>`;
   const m = modal({ title: '🎫 使用憑證', body: body(), acts: [{ label: '關閉', val: true }] });
   m._timer = setInterval(() => { const b = $('.mb', m); if (b) b.innerHTML = body(); }, 1000);
+};
+
+/* ---------- 小老師：登記分數（草稿，由老師審核才入帳） ---------- */
+VIEWS.student.tscore = st => {
+  if (!st.tutor) return '<div class="card c mut">只有小老師可以使用這個頁面。</div>';
+  const ss = classStudents(st.classId), T = UI.td = (UI.td && UI.td.sid === st.id) ? UI.td : { sid: st.id, exam: '', scores: {} }, mine = (DB.scoreDrafts || []).filter(d => d.by === st.id && !d.deleted).sort((a, b) => (b._u || 0) - (a._u || 0));
+  const stTxt = d => d.status === 'approved' ? '<span class="chip e">✅ 老師已入帳</span>' : d.status === 'returned' ? '<span class="chip" style="color:var(--red)">↩️ 老師退回，請修改後重送</span>' : '<span class="chip a">⏳ 等老師審核</span>';
+  return `<div class="card"><h3>📝 登記全班成績</h3><div class="xs mut">這裡填的分數只是「草稿」，送出後要等老師審核才會變成金幣，不會馬上入帳。分數請填原始分數（可超過 100）。老師入帳後就不能再修改，有錯請告訴老師。</div>
+  <label>測驗名稱</label><input id="tdx" value="${esc(T.exam)}" placeholder="例：第3次隨堂測驗" data-chg="tdExam">
+  <div class="row" style="margin-top:8px"><button class="btn" data-act="tdPaste">📋 貼上全班分數</button><button class="btn pri" data-act="tdSend">送出給老師審核</button></div>
+  <div class="scroll" style="margin-top:8px"><table class="tight"><tr><th>座</th><th>姓名</th><th style="width:96px">分數</th></tr>${ss.map(s => `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" max="300" data-chg="tdScore" data-a="${s.id}" value="${T.scores[s.id] ?? ''}" style="padding:4px 8px"></td></tr>`).join('')}</table></div></div>
+  ${mine.length ? `<div class="card"><h3>我送出過的</h3>${mine.map(d => `<div class="row" style="margin:6px 0"><b>${esc(d.exam)}</b><span class="xs mut">${Object.values(d.scores || {}).filter(v => v !== '').length} 人</span>${stTxt(d)}${d.status !== 'approved' ? `<button class="btn sm" data-act="tdLoad" data-a="${d.id}">載入修改</button>` : ''}</div>`).join('')}</div>` : ''}`;
+};
+ACT.tdExam = el => { UI.td.exam = el.value; };
+ACT.tdScore = el => { UI.td.scores[el.dataset.a] = el.value; };
+ACT.tdLoad = el => { const d = DB.scoreDrafts.find(x => x.id === el.dataset.a); if (!d) return; UI.td = { sid: SES.studentId, exam: d.exam, scores: { ...(d.scores || {}) }, id: d.id }; render(); };
+ACT.tdPaste = async () => {
+  const st = studentById(SES.studentId), ss = classStudents(st.classId), T = UI.td;
+  const f = await formBox('貼上全班分數', [{ k: 't', label: '兩種貼法都可以', type: 'textarea', ph: '座號 分數：\n1 85\n2 92\n\n或只貼分數，依座號順序：\n85\n92' }], '填入分數'); if (!f) return;
+  const lines = f.t.split(/\r?\n/).map(l => l.trim()).filter((l, i, a) => l !== '' || a.slice(0, i).some(x => x !== '') && a.slice(i).some(x => x !== '')), toks = lines.map(l => l.split(/[\s,，、\t]+/).filter(Boolean)), pair = toks.some(x => x.length >= 2), bySeat = new Map(ss.map(s => [s.seat, s])); let n = 0; const bad = [];
+  const put = (s, v) => { if (v === undefined || v === '' || /^(缺|缺考|x|absent|-|—)$/i.test(v)) return; if (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 300) { bad.push(`${s.seat}號`); return; } T.scores[s.id] = String(Number(v)); n++; };
+  if (pair) toks.forEach(x => { if (x.length < 2) return; const s = bySeat.get(parseInt(x[0], 10)); if (!s) { bad.push('座號 ' + x[0]); return; } put(s, x[x.length - 1]); }); else ss.forEach((s, i) => put(s, (toks[i] || [])[0]));
+  render(); toast(`已填入 ${n} 位${bad.length ? '；有問題：' + bad.slice(0, 5).join('、') : ''}`, bad.length ? 'err' : 'ok');
+};
+ACT.tdSend = async () => {
+  const st = studentById(SES.studentId), T = UI.td, exam = (T.exam || '').trim(); if (!exam) return toast('請先填測驗名稱', 'err');
+  const scores = {}; Object.keys(T.scores).forEach(k => { if (T.scores[k] !== '' && T.scores[k] !== undefined && classStudents(st.classId).some(s => s.id === k)) scores[k] = String(T.scores[k]); });
+  if (!Object.keys(scores).length) return toast('還沒有填任何分數', 'err');
+  const old = DB.scoreDrafts.find(d => d.by === st.id && d.exam === exam && !d.deleted && d.classId === st.classId);
+  if (old && old.status === 'approved') return toast('這個測驗老師已入帳，不能再改', 'err');
+  if (!await confirmBox(`送出「${esc(exam)}」共 ${Object.keys(scores).length} 人的分數給老師審核？`)) return;
+  run(() => { const d = old || { id: 'SD_' + uid('d'), classId: st.classId, by: st.id, exam }; d.scores = scores; d.status = 'pending'; d.exam = exam; touch(d); if (!old) DB.scoreDrafts.push(d); UI.td = { sid: st.id, exam: '', scores: {} }; }, '已送出，等老師審核');
+  if (syncOn()) pushNow(true);
 };
 
 /* ===== 競技場 Phase 1：自由對戰（挑戰影子）＋戰績 =====
@@ -1923,11 +1956,18 @@ VIEWS.teacher.harv = () => {
   return `<div class="card"><h3>${ic('coins')}野外採集結算</h3><div class="row">${clsSelect()}<input id="gx" placeholder="測驗名稱（例：第3次隨堂測驗）" value="${esc(G.exam)}" style="max-width:280px" data-chg="goldExam"><select data-chg="goldMode" style="max-width:260px"><option value="raw" ${G.mode !== 'auto' ? 'selected' : ''}>1 分 = 1 金幣（可超過 100，如加分題）</option><option value="auto" ${G.mode === 'auto' ? 'selected' : ''}>依滿分換算成百分制</option></select>${G.mode === 'auto' ? `<span class="sm mut">滿分</span><input id="gf" type="number" value="${G.full}" style="width:80px" data-chg="goldFull">` : ''}</div>
   <div class="xs mut" style="margin-top:8px">預設 1 分 = 1 金幣，分數可超過 100（上限 300）；若選「依滿分換算」，則超過滿分的分數會被擋下。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="goldPaste">📋 貼上全班分數</button><button class="btn pri" data-act="goldAll">結算已輸入分數的全班</button></div></div>
+  ${draftsCard(cid)}
   <div class="scroll"><table><tr><th>座</th><th>姓名</th><th style="width:96px">分數</th><th>妖獸</th><th>結果</th><th></th></tr>${ss.map(s => {
     const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex && monsterFor(s.id, ex);
     return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' 已襲擊' : ''}</button></td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
 };
 ACT.goldExam = el => { UI.gold.exam = el.value; render(); };
+const draftsOf = cid => (DB.scoreDrafts || []).filter(d => d.classId === cid && !d.deleted && d.status !== 'approved');
+const draftsCard = cid => { const L = draftsOf(cid); if (!L.length) return ''; return `<div class="card" style="margin-bottom:10px;border-color:var(--amber)"><h3>🎓 小老師登記的分數（待你審核）</h3>${L.map(d => { const by = studentById(d.by); return `<div class="row" style="margin:6px 0"><b>${esc(d.exam)}</b><span class="xs mut">${by ? by.seat + ' 號 ' + esc(by.name) : ''}・${Object.values(d.scores || {}).filter(v => v !== '').length} 人${d.status === 'returned' ? '・已退回' : ''}</span><span class="sp"></span><button class="btn sm pri" data-act="draftLoad" data-a="${d.id}">載入到下方表格</button><button class="btn sm" data-act="draftReturn" data-a="${d.id}">退回</button><button class="btn sm" data-act="draftDel" data-a="${d.id}">刪除</button></div>`; }).join('')}<div class="xs mut">按「載入到下方表格」會把分數與測驗名稱填進去，你可以檢查、標妖獸，再照平常按「結算」；全部結算後這份草稿會自動標為已入帳。</div></div>`; };
+ACT.draftLoad = el => { const d = DB.scoreDrafts.find(x => x.id === el.dataset.a); if (!d) return; UI.gold = { cls: d.classId, exam: d.exam, full: 100, mode: 'raw', scores: { ...(d.scores || {}) } }; toast('已載入，請檢查後結算', 'ok'); render(); };
+ACT.draftReturn = el => run(() => { const d = DB.scoreDrafts.find(x => x.id === el.dataset.a); d.status = 'returned'; touch(d); audit('DRAFT_RETURN', d.exam); }, '已退回給小老師');
+ACT.draftDel = async el => { const d = DB.scoreDrafts.find(x => x.id === el.dataset.a); if (d && await confirmBox(`刪除「${esc(d.exam)}」這份草稿？`, { cls: 'bad' })) run(() => { d.deleted = true; touch(d); audit('DRAFT_DEL', d.exam); }, '草稿已刪除'); };
+const draftSettleMark = () => { (DB.scoreDrafts || []).forEach(d => { if (d.deleted || d.status === 'approved') return; const ids = Object.keys(d.scores || {}).filter(k => d.scores[k] !== ''); if (ids.length && ids.every(k => refLive('GOLD:' + d.exam.trim() + ':' + k))) { d.status = 'approved'; touch(d); audit('DRAFT_OK', d.exam); } }); };
 ACT.goldMode = el => { UI.gold.mode = el.value; render(); };
 ACT.goldFull = el => { UI.gold.full = Math.max(1, int(el.value) || 100); };
 ACT.goldPaste = async () => {
@@ -1948,12 +1988,12 @@ function goldSettleOne(sid) {
   const raw = G.mode === 'auto' ? Math.round(sc / G.full * 100) : Math.round(sc);
   return settleGold({ studentId: sid, raw, pct: raw, exam: ex, refKey: 'GOLD:' + ex + ':' + sid, attacked: !!monsterFor(sid, ex) });
 }
-ACT.goldOne = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => { const r = goldSettleOne(el.dataset.a); toast(`原始${r.raw} 掠奪${r.plunder} 實得${r.net}${r.blocked ? '（護符抵擋）' : ''}`, 'ok'); }); };
+ACT.goldOne = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => { const r = goldSettleOne(el.dataset.a); toast(`原始${r.raw} 掠奪${r.plunder} 實得${r.net}${r.blocked ? '（護符抵擋）' : ''}`, 'ok'); draftSettleMark(); }); };
 ACT.goldAll = async () => {
   const G = UI.gold; if (!G.exam.trim()) return toast('請先輸入測驗名稱', 'err');
   const todo = classStudents(G.cls).filter(s => G.scores[s.id] !== undefined && G.scores[s.id] !== '' && !refLive('GOLD:' + G.exam.trim() + ':' + s.id));
   if (!todo.length) return toast('沒有待結算的分數'); if (!await confirmBox(`結算「${esc(G.exam)}」共 ${todo.length} 人？`)) return;
-  run(() => { let ok = 0, bad = []; todo.forEach(s => { try { goldSettleOne(s.id); ok++; } catch (e) { bad.push(s.seat + '號：' + e.message); } }); toast(`完成 ${ok} 人` + (bad.length ? `；失敗：${bad.join('、')}` : ''), bad.length ? 'err' : 'ok'); });
+  run(() => { let ok = 0, bad = []; todo.forEach(s => { try { goldSettleOne(s.id); ok++; } catch (e) { bad.push(s.seat + '號：' + e.message); } }); toast(`完成 ${ok} 人` + (bad.length ? `；失敗：${bad.join('、')}` : ''), bad.length ? 'err' : 'ok'); draftSettleMark(); });
 };
 
 /* ---------- 學生／班級／小組管理 ---------- */
@@ -2398,7 +2438,7 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
  *  - 登入：教師／學生都先由伺服端驗證密碼並取得暫時憑證；密碼雜湊不再下發給學生
  * ===================================================================== */
 const TBL_APP = ['transactions', 'auditLogs', 'harvests', 'attempts', 'learnLogs', 'imports'];            // 只增不改
-const TBL_LWW = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'arenaMatches', 'arenaMoves'];  // 以 _u 後寫者勝
+const TBL_LWW = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'arenaMatches', 'arenaMoves', 'scoreDrafts'];  // 以 _u 後寫者勝
 const TBL_ONE = ['meta', 'qState'];
 const TBL_ALL = [...TBL_APP, ...TBL_LWW, ...TBL_ONE];
 const rowKey = (t, r) => t + '|' + (TBL_ONE.includes(t) ? t : r.id);
