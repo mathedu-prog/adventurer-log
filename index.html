@@ -112,7 +112,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.15.0';
+const VERSION = '3.16.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -1808,8 +1808,9 @@ render = function () { _renderA(); try { arLoop(); } catch (e) { console.error(e
 /* =====================================================================
  * 介面層（二）：教師端 — 總覽、極速點名網格、採集、學生管理
  * ===================================================================== */
-const curCls = () => { if (!classById(UI.cls)) UI.cls = DB.classes[0]?.id || ''; return UI.cls; };
-const clsSelect = (act = 'setCls') => DB.classes.length ? `<select data-chg="${act}" style="max-width:220px">${DB.classes.map(c => `<option value="${c.id}" ${c.id === curCls() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
+const liveClasses = () => DB.classes.filter(c => !c.archived && !c.deleted);
+const curCls = () => { const l = liveClasses(); if (!l.some(c => c.id === UI.cls)) UI.cls = l[0]?.id || ''; return UI.cls; };
+const clsSelect = (act = 'setCls') => liveClasses().length ? `<select data-chg="${act}" style="max-width:220px">${liveClasses().map(c => `<option value="${c.id}" ${c.id === curCls() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
 ACT.setCls = el => { UI.cls = el.value; render(); };
 const noClass = () => `<div class="card c"><div style="font-size:40px">🏫</div><div class="mut">請先到「學生」頁建立班級與學生名單。</div><button class="btn pri" style="margin-top:10px" data-act="go" data-a="stu">前往建立</button></div>`;
 
@@ -1820,14 +1821,14 @@ VIEWS.teacher.ov = () => {
   return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">商店營業總開關</h3><div class="xs mut">休館時學生端全面停用購買與預購</div></div><button class="sw ${shopOpen() ? 'on' : 'off'}" style="font-size:16px;padding:10px 18px" data-act="toggleShop">${shopOpen() ? '🟢 營業中' : '🔴 休館維護中'}</button></div></div>
   ${po.length ? `<div class="card" style="border-color:var(--amber)"><div class="row"><span class="chip r">${ic('bell', 'sm')} ${po.length}</span><b class="sp">有待發放的實體獎品預購</b><button class="btn sm pri" data-act="go" data-a="shopm">查看發放清單</button></div></div>` : ''}
   ${act ? `<div class="card" style="border-color:var(--sky)"><div class="row"><span class="chip s">${act}</span><b class="sp">有道具卡等待核銷</b><button class="btn sm" data-act="go" data-a="shopm">前往核銷</button></div></div>` : ''}
-  <div class="card"><h3>${ic('users')}各班概況</h3><div class="scroll"><table><tr><th>班級</th><th>人數</th><th>礦石總額</th><th>金幣總額</th><th>小組公庫</th></tr>${DB.classes.map(c => { const ss = classStudents(c.id); const gs = DB.groups.filter(g => g.classId === c.id); return `<tr><td>${esc(c.name)}</td><td>${ss.length}</td><td class="ore">${ss.reduce((a, s) => a + ore(s.id), 0)}</td><td class="gold">${ss.reduce((a, s) => a + gold(s.id), 0)}</td><td class="ore">${gs.reduce((a, g) => a + gOre(g.id), 0)}</td></tr>`; }).join('') || '<tr><td colspan=5 class="mut">尚無班級</td></tr>'}</table></div></div>
+  <div class="card"><h3>${ic('users')}各班概況</h3><div class="scroll"><table><tr><th>班級</th><th>人數</th><th>礦石總額</th><th>金幣總額</th><th>小組公庫</th></tr>${liveClasses().map(c => { const ss = classStudents(c.id); const gs = DB.groups.filter(g => g.classId === c.id); return `<tr><td>${esc(c.name)}</td><td>${ss.length}</td><td class="ore">${ss.reduce((a, s) => a + ore(s.id), 0)}</td><td class="gold">${ss.reduce((a, s) => a + gold(s.id), 0)}</td><td class="ore">${gs.reduce((a, g) => a + gOre(g.id), 0)}</td></tr>`; }).join('') || '<tr><td colspan=5 class="mut">尚無班級</td></tr>'}</table></div></div>
   <div class="grid g2"><div class="card"><h3>快速入口</h3><div class="row"><button class="btn" data-act="go" data-a="mine">${ic('pick')}極速挖礦</button><button class="btn" data-act="go" data-a="harv">${ic('coins')}採集結算</button><button class="btn" data-act="go" data-a="imp">${ic('upload')}匯入成績</button></div></div>
   <div class="card"><h3>最近操作</h3>${logs.map(l => `<div class="xs" style="padding:3px 0;border-bottom:1px solid var(--bd)"><span class="mut">${fmtT(l.ts)}</span> ${esc(l.action)} ${esc(l.detail).slice(0, 60)}</div>`).join('') || '<div class="mut sm">尚無紀錄</div>'}</div></div>`;
 };
 
 /* ---------- 極速點名網格（挖礦） ---------- */
 VIEWS.teacher.mine = () => {
-  if (!DB.classes.length) return noClass();
+  if (!liveClasses().length) return noClass();
   const cid = curCls(), tasks = DB.tasks.filter(t => !t.deleted); if (!taskById(UI.task) || taskById(UI.task).deleted) UI.task = tasks[0]?.id;
   const task = taskById(UI.task); UI.pts = UI.pts || {}; const pts = UI.pts[task.id] ?? task.pts;
   const cat = taskCat(task), rep = TASK_CATS[cat].rep; if (!UI.mdate) UI.mdate = today(); const slot = slotOf(task, UI.mdate);
@@ -1876,7 +1877,7 @@ ACT.addTask = async () => {
 
 /* ---------- 野外採集（金幣）＋妖獸襲擊 ---------- */
 VIEWS.teacher.harv = () => {
-  if (!DB.classes.length) return noClass();
+  if (!liveClasses().length) return noClass();
   const cid = curCls(); const G = UI.gold && UI.gold.cls === cid ? UI.gold : (UI.gold = { cls: cid, exam: '', full: 100, scores: {} });
   const ss = classStudents(cid); const ex = G.exam.trim();
   return `<div class="card"><h3>${ic('coins')}野外採集結算</h3><div class="row">${clsSelect()}<input id="gx" placeholder="測驗名稱（例：第3次隨堂測驗）" value="${esc(G.exam)}" style="max-width:280px" data-chg="goldExam"><span class="sm mut">滿分</span><input id="gf" type="number" value="${G.full}" style="width:80px" data-chg="goldFull"></div>
@@ -1907,11 +1908,21 @@ ACT.goldAll = async () => {
 /* ---------- 學生／班級／小組管理 ---------- */
 VIEWS.teacher.stu = () => {
   const cid = curCls(); const ss = cid ? classStudents(cid) : []; const gs = DB.groups.filter(g => g.classId === cid && !g.deleted);
-  return `<div class="card"><div class="row">${clsSelect()}<button class="btn sm" data-act="addClass">${ic('plus', 'sm')}新增班級</button>${cid ? `<button class="btn sm" data-act="addStudents">${ic('users', 'sm')}批次新增學生</button><button class="btn sm" data-act="autoGroup">分組</button><button class="btn sm" data-act="groupSettle">🏰 公庫結算</button><button class="btn sm" data-act="gradeUp">⬆️ 全班升年級</button>` : ''}</div></div>
+  return `<div class="card"><div class="row">${clsSelect()}<button class="btn sm" data-act="addClass">${ic('plus', 'sm')}新增班級</button>${cid ? `<button class="btn sm" data-act="addStudents">${ic('users', 'sm')}批次新增學生</button><button class="btn sm" data-act="autoGroup">分組</button><button class="btn sm" data-act="groupSettle">🏰 公庫結算</button><button class="btn sm" data-act="gradeUp">⬆️ 全班升年級</button><button class="btn sm" data-act="renClass">✏️ 班級改名</button><button class="btn sm" data-act="archClass">📦 封存此班</button>` : ''}</div>${DB.classes.some(c => c.archived) ? `<div class="xs mut" style="margin-top:8px">已封存的班級（不出現在選單與學生登入畫面，資料保留）：${DB.classes.filter(c => c.archived).map(c => `<span class="chip">${esc(c.name)} <button class="btn sm" data-act="unarchClass" data-a="${c.id}" style="padding:2px 8px">還原</button></span>`).join(' ')}</div>` : ''}</div>
   ${!cid ? noClass().replace('前往建立', '') : `<div class="scroll"><table><tr><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><select data-chg="stGrade" data-a="${s.id}" style="padding:3px 6px">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}" style="padding:3px 6px"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
   <div class="card" style="margin-top:12px"><h3>🏰 小組</h3><div class="row">${gs.map(g => `<span class="chip a">${esc(g.name)}・${groupMembers(g.id).length} 人・公庫 ${gOre(g.id)}</span>`).join('') || '<span class="mut sm">尚無小組</span>'}<button class="btn sm" data-act="addGroup">${ic('plus', 'sm')}新增小組</button></div></div>`}`;
 };
 ACT.addClass = async () => { const f = await formBox('新增班級', [{ k: 'n', label: '班級名稱（例：701、七年三班）' }]); if (!f || !f.n.trim()) return; run(() => { const c = touch({ id: uid('c'), name: f.n.trim() }); DB.classes.push(c); UI.cls = c.id; audit('CLASS_ADD', c.name); }, '班級已建立'); };
+ACT.renClass = async () => {
+  const c = classById(curCls()); if (!c) return; const f = await formBox('班級改名', [{ k: 'n', label: '新的班級名稱（建議含學年，例：115806）', value: c.name }]); if (!f || !f.n.trim() || f.n.trim() === c.name) return;
+  run(() => { const old = c.name; c.name = f.n.trim(); touch(c); audit('CLASS_RENAME', `${old} → ${c.name}`); }, '班級已改名');
+};
+ACT.archClass = async () => {
+  const c = classById(curCls()); if (!c) return; if (bossActive(c.id) || arLive(c.id)) return toast('這個班還有進行中的怪物戰或對決，請先結束', 'err');
+  if (!await confirmBox(`封存「${esc(c.name)}」？班級會從選單和學生登入畫面消失，所有資料與紀錄都保留，之後可以還原。`, { ok: '封存' })) return;
+  run(() => { c.archived = true; touch(c); audit('CLASS_ARCHIVE', c.name); UI.cls = ''; }, '班級已封存');
+};
+ACT.unarchClass = el => run(() => { const c = classById(el.dataset.a); if (!c) return; c.archived = false; touch(c); audit('CLASS_RESTORE', c.name); UI.cls = c.id; }, '班級已還原');
 ACT.addStudents = async () => {
   const cid = curCls(); const f = await formBox('批次新增學生', [{ k: 'g', label: '年級', type: 'select', value: 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }, { k: 't', label: '每行一位：「座號 姓名」或只寫姓名（自動接續座號）', type: 'textarea', ph: '1 王小明\n2 李小華\n陳大文' }]); if (!f) return;
   run(() => { let n = 0; let next = Math.max(0, ...classStudents(cid).map(s => s.seat)) + 1; f.t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => { const m = l.match(/^(\d+)[\s,，、.]+(.+)$/); const seat = m ? int(m[1]) : next; const name = (m ? m[2] : l).trim(); if (classStudents(cid).some(s => s.seat === seat)) throw new LedgerError('DUP', `座號 ${seat} 已存在`); DB.students.push(touch({ id: uid('s'), classId: cid, seat, name, grade: int(f.g), groupId: '', pin: hash('0000'), companions: [], activeId: '' })); next = seat + 1; n++; }); audit('STU_ADD', `${n} 人`); }, '學生已新增');
@@ -2361,7 +2372,7 @@ async function loadRoster() {
   try { const j = await rawCall('GET', 'roster', {}); ROSTER = { classes: j.classes || [], students: j.students || [] }; try { localStorage.setItem('advlog35_roster', JSON.stringify(ROSTER)); } catch (e) { } SYNC.err = ''; if (!SES) render(); }
   catch (e) { SYNC.err = e.message; updSyncLbl(); }
 }
-const rosterClasses = () => (syncOn() && ROSTER.classes.length) ? ROSTER.classes : DB.classes.filter(c => !c.deleted);
+const rosterClasses = () => (syncOn() && ROSTER.classes.length) ? ROSTER.classes : DB.classes.filter(c => !c.deleted && !c.archived);
 const rosterStudents = cid => (syncOn() && ROSTER.students.length) ? ROSTER.students.filter(s => s.classId === cid).sort((a, b) => a.seat - b.seat) : classStudents(cid);
 
 /* ---------- 登入範圍切換：換身分或換班級時，清除不屬於新身分的本機資料 ---------- */
