@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.20.0';
+const VERSION = '3.20.1';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -1837,7 +1837,7 @@ VIEWS.teacher.mine = () => {
   const cat = taskCat(task), rep = TASK_CATS[cat].rep; if (!UI.mdate) UI.mdate = today(); const slot = slotOf(task, UI.mdate);
   const ss = classStudents(cid), gs = DB.groups.filter(g => g.classId === cid);
   const doneN = ss.filter(s => mineDone(slot, s.id)).length, leaveN = ss.filter(s => !mineDone(slot, s.id) && isLeave(slot, s)).length;
-  return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button></div>
+  return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button><button class="btn sm" data-act="delTask">🗑️ 刪除此任務</button></div>
   <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
   <div class="xs mut" style="margin-top:8px">【${TASK_CATS[cat].n}】${rep ? '每個上課日各核發一次（換日期即可再點名）' : '每位同學每學期最多 ' + examCap() + ' 張（超過會被擋下）'}。點「未完成」座號 → 核定入帳；點「已完成」座號 → 修正點數或撤銷。已完成 ${doneN} / ${ss.length}${leaveN ? `・請假 ${leaveN}（不計入小組全員完成）` : ''}</div></div>
   <div class="roster">${ss.map(s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">⛏️${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}</button>`; }).join('')}</div>
@@ -1872,6 +1872,11 @@ ACT.mineAll = async () => {
   if (!todo.length) return toast(skip ? `其餘 ${skip} 位已達段考訂正上限` : '全班都已核定');
   if (!await confirmBox(`將為 ${todo.length} 位尚未完成的同學，各核定「${slotLabel(tid)}」${p} 點？${skip ? `（另有 ${skip} 位已達段考上限，略過）` : ''}`)) return;
   run(() => { todo.forEach(s => approveMine(s.id, tid, p)); }, `已批次核定 ${todo.length} 人`);
+};
+ACT.delTask = async () => {
+  const task = taskById(UI.task); if (!task) return; const n = DB.transactions.filter(x => x.meta && String(x.meta.taskId || '').split('@')[0] === task.id && !x.reversalOf).length;
+  if (!await confirmBox(`刪除任務「${esc(task.name)}」？\n${task.classId ? '' : '這是全部班級共用的任務，刪除後所有班都會看不到。\n'}${n ? `已核發過 ${n} 筆礦石，帳本紀錄會完整保留。` : '這個任務還沒有核發紀錄。'}`, { cls: 'bad' })) return;
+  run(() => { task.deleted = true; touch(task); audit('TASK_DEL', task.name); }, '任務已刪除');
 };
 ACT.taskScope = async () => {
   const task = taskById(UI.task), cid = curCls(); if (!task) return; const cn = (classById(cid) || {}).name || '';
