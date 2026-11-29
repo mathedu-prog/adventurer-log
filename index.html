@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.17.0';
+const VERSION = '3.18.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -2270,6 +2270,57 @@ ACT.chgTpin = async () => { const f = await formBox('修改教師密碼', [{ k: 
 ACT.backup = () => download('adventurer_backup_' + today() + '.json', JSON.stringify(DB), 'application/json');
 ACT.restore = async el => { try { const o = JSON.parse(await el.files[0].text()); if (!o.transactions) throw new Error('不是有效的備份檔'); if (!await confirmBox('匯入將以備份檔取代目前本機資料，確定嗎？', { cls: 'bad' })) return; DB = o; SYNC_BASE = {}; migrate(); invalidate(); save(); render(); toast('已還原', 'ok'); } catch (e) { toast(errMsg(e), 'err'); } };
 ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料（雲端不受影響）。確定？', { cls: 'bad' })) return; if (!await confirmBox('再次確認：真的要清除嗎？', { cls: 'bad' })) return; DB = newDB(); SYNC_BASE = {}; SYNC_META = { rev: 0, scope: '', url: CFG.syncUrl }; SES = null; SYNC.token = ''; saveSes(); invalidate(); save({ noSync: true }); render(); };
+
+/* ---------- 期初餘額匯入（舊紀錄的礦石／金幣總數） ---------- */
+{
+  const baseImp = VIEWS.teacher.imp;
+  VIEWS.teacher.imp = () => {
+    const O = UI.ob;
+    if (!O) return baseImp() + `<div class="card" style="margin-top:12px"><h3>${ic('upload')}期初餘額匯入（舊紀錄）</h3><div class="mut sm">把使用本 APP 之前累積的礦石、金幣總數一次帶進來。表格欄位：班級、座號、姓名、礦石、金幣。每位學生只能匯入一次，帳本會標示為「期初餘額」。</div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-act="obStart">開始期初餘額匯入</button></div></div>`;
+    if (O.stage === 'done') return `<div class="card c"><div style="font-size:44px">✅</div><h3 style="justify-content:center">期初餘額已入帳</h3><div>${O.msg}</div><button class="btn pri" style="margin-top:10px" data-act="obReset">完成</button></div>`;
+    if (O.stage === 'in') return `<div class="card"><h3>${ic('upload')}期初餘額匯入</h3><div class="mut sm">標題列需含：班級、座號、姓名、礦石、金幣（姓名可省略；有姓名時會與座號核對）。礦石／金幣為空白視為 0。</div>
+    <label>上傳檔案（.xlsx / .csv）</label><input type="file" accept=".xlsx,.xls,.csv,.txt" data-chg="obFile">
+    <label>或 Google 試算表連結</label><div class="row"><input id="obUrl" placeholder="https://docs.google.com/spreadsheets/d/…" class="sp"><button class="btn" data-act="obUrl">一鍵抓取</button></div>
+    <label>或直接貼上表格內容（含標題列）</label><textarea id="obTxt" placeholder="班級,座號,姓名,礦石,金幣"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-act="obPaste">解析貼上內容</button><button class="btn" data-act="obReset">取消</button></div></div>`;
+    const L = O.list, ok = L.filter(x => !x.err), bad = L.filter(x => x.err);
+    return `<div class="card"><h3>入帳預覽</h3><div class="row"><span class="chip e">可入帳 ${ok.length} 人</span><span class="chip">礦石合計 ${ok.reduce((a, x) => a + x.ore, 0)}</span><span class="chip">金幣合計 ${ok.reduce((a, x) => a + x.gold, 0)}</span>${bad.length ? `<span class="chip" style="color:var(--red)">有問題 ${bad.length} 列</span>` : ''}</div>
+    <div class="scroll"><table class="tight"><tr><th>列</th><th>班級</th><th>座</th><th>姓名</th><th>礦石</th><th>金幣</th><th>狀態</th></tr>${L.map(x => `<tr><td>${x.n}</td><td>${esc(x.cls)}</td><td>${x.seat}</td><td>${esc(x.name)}</td><td>${x.ore}</td><td>${x.gold}</td><td>${x.err ? `<span style="color:var(--red)">${esc(x.err)}</span>` : '✔'}</td></tr>`).join('')}</table></div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="obReset">取消</button><button class="btn pri" data-act="obCommit" ${ok.length ? '' : 'disabled'}>確認入帳 ${ok.length} 人</button></div><div class="xs mut">有問題的列不會入帳，請修正表格後重新匯入（已入帳的人會自動略過）。</div></div>`;
+  };
+  const obParse = rows => {
+    rows = rows.map(r => r.map(c => String(c ?? '').trim())).filter(r => r.some(Boolean)); if (rows.length < 2) throw new Error('表格內容不足（至少需要標題列與一列資料）');
+    const h = rows[0], C = { cls: detectCol(h, /班級|^班$|class/i), seat: detectCol(h, /座號|號碼|seat/i), name: detectCol(h, /姓名|name/i), ore: detectCol(h, /礦石|ore/i), gold: detectCol(h, /金幣|gold/i) };
+    if (C.cls < 0 || C.seat < 0) throw new Error('找不到「班級」或「座號」欄'); if (C.ore < 0 && C.gold < 0) throw new Error('找不到「礦石」或「金幣」欄');
+    const seen = new Set(), list = [];
+    rows.slice(1).forEach((r, n) => {
+      const cls = r[C.cls], seat = int(r[C.seat]), name = C.name >= 0 ? r[C.name] : '', num = (i, lab) => { const v = i < 0 ? '' : String(r[i] ?? '').replace(/,/g, ''); if (v === '') return [0, '']; const x = Number(v); return Number.isInteger(x) && x >= 0 ? [x, ''] : [0, lab + '必須是 0 以上的整數']; };
+      const [ore, e1] = num(C.ore, '礦石'), [gold, e2] = num(C.gold, '金幣'), c = DB.classes.find(x => !x.deleted && !x.archived && x.name.trim() === cls.trim()), st = c && classStudents(c.id).find(s => s.seat === seat);
+      let err = e1 || e2; if (!err && !c) err = '查無此班級'; else if (!err && !st) err = '查無此座號'; else if (!err && name && st.name !== name) err = `姓名不符（APP 內為「${st.name}」）`;
+      else if (!err && st && seen.has(st.id)) err = '同一位學生重複出現'; else if (!err && st && (refLive('OPEN:ORE:' + st.id) || refLive('OPEN:GOLD:' + st.id))) err = '已匯入過期初餘額';
+      else if (!err && ore + gold === 0) err = '礦石與金幣都是 0';
+      if (st) seen.add(st.id); list.push({ n: n + 2, cls, seat, name, ore, gold, st, err });
+    });
+    UI.ob = { stage: 'preview', list }; render();
+  };
+  ACT.obStart = () => { UI.ob = { stage: 'in' }; render(); };
+  ACT.obReset = () => { UI.ob = null; render(); };
+  ACT.obFile = async el => { try { const f = el.files[0]; if (!f) return; obParse(/\.xls/i.test(f.name) ? await readXlsx(f) : parseCSV(await f.text())); } catch (e) { toast(errMsg(e), 'err'); } };
+  ACT.obUrl = async () => { try { toast('抓取中…'); obParse(await fetchSheetCSV($('#obUrl').value.trim())); } catch (e) { toast(errMsg(e), 'err'); } };
+  ACT.obPaste = () => { try { obParse(parseCSV($('#obTxt').value)); } catch (e) { toast(errMsg(e), 'err'); } };
+  ACT.obCommit = async () => {
+    const ok = UI.ob.list.filter(x => !x.err); if (!ok.length) return;
+    if (!await confirmBox(`確定替 ${ok.length} 位學生寫入期初餘額？此動作只能以沖銷修正。`)) return;
+    run(() => {
+      let n = 0; const fail = [];
+      ok.forEach(x => { try {
+        if (x.ore) post({ acct: sAcct(x.st.id), cur: 'ORE', amt: x.ore, kind: 'OPENING', source: '期初餘額（舊紀錄）', refKey: 'OPEN:ORE:' + x.st.id, id: 'OPEN_ORE_' + x.st.id, meta: { studentId: x.st.id } });
+        if (x.gold) post({ acct: sAcct(x.st.id), cur: 'GOLD', amt: x.gold, kind: 'OPENING', source: '期初餘額（舊紀錄）', refKey: 'OPEN:GOLD:' + x.st.id, id: 'OPEN_GOLD_' + x.st.id, meta: { studentId: x.st.id } });
+        n++; } catch (e) { fail.push(`第 ${x.n} 列：${e.message}`); } });
+      audit('OPENING', `期初餘額 ${n} 人`); UI.ob = { stage: 'done', msg: `成功 ${n} 人` + (fail.length ? `，失敗 ${fail.length}：${esc(fail.join('；'))}` : '') };
+    });
+  };
+}
 /* =====================================================================
  * 雲端同步（Google Apps Script）、PWA 熱更新、安裝教學與純 SVG QR Code、啟動
  * ===================================================================== */
