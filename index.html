@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.21.1';
+const VERSION = '3.22.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -1907,13 +1907,23 @@ VIEWS.teacher.harv = () => {
   const ss = classStudents(cid); const ex = G.exam.trim();
   return `<div class="card"><h3>${ic('coins')}野外採集結算</h3><div class="row">${clsSelect()}<input id="gx" placeholder="測驗名稱（例：第3次隨堂測驗）" value="${esc(G.exam)}" style="max-width:280px" data-chg="goldExam"><span class="sm mut">滿分</span><input id="gf" type="number" value="${G.full}" style="width:80px" data-chg="goldFull"></div>
   <div class="xs mut" style="margin-top:8px">1 分 = 1 金幣（滿分非 100 時自動換算為百分制）。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
-  <div class="row" style="margin-top:10px"><button class="btn pri" data-act="goldAll">結算已輸入分數的全班</button></div></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-act="goldPaste">📋 貼上全班分數</button><button class="btn pri" data-act="goldAll">結算已輸入分數的全班</button></div></div>
   <div class="scroll"><table><tr><th>座</th><th>姓名</th><th style="width:96px">分數</th><th>妖獸</th><th>結果</th><th></th></tr>${ss.map(s => {
     const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex && monsterFor(s.id, ex);
     return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' 已襲擊' : ''}</button></td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
 };
 ACT.goldExam = el => { UI.gold.exam = el.value; render(); };
 ACT.goldFull = el => { UI.gold.full = Math.max(1, int(el.value) || 100); };
+ACT.goldPaste = async () => {
+  const cid = curCls(), ss = classStudents(cid), G = UI.gold;
+  const f = await formBox('貼上全班分數', [{ k: 't', label: '兩種貼法都可以', type: 'textarea', ph: '做法一（座號 分數）：\n1 85\n2 92\n5 70\n\n做法二（只貼分數，依座號順序）：\n85\n92\n（缺考留空行或寫 缺）' }], '填入分數', `<div class="xs mut" style="margin-bottom:6px">可直接從 Excel／Google 試算表複製貼上。這個步驟只會把分數「填進表格」，還沒有入帳；檢查無誤並標好妖獸後，再按「結算已輸入分數的全班」。已結算的同學不會被覆蓋。</div>`); if (!f) return;
+  const lines = f.t.split(/\r?\n/).map(l => l.trim()).filter((l, i, a) => l !== '' || a.slice(0, i).some(x => x !== '') && a.slice(i).some(x => x !== ''));
+  const toks = lines.map(l => l.split(/[\s,，、\t]+/).filter(Boolean)), pairMode = toks.some(x => x.length >= 2), bySeat = new Map(ss.map(s => [s.seat, s])), miss = []; let n = 0;
+  const put = (s, v) => { if (v === undefined || v === '' || /^(缺|缺考|x|absent|-|—)$/i.test(v)) return; if (!Number.isFinite(Number(v)) || Number(v) < 0) { miss.push(`${s.seat}號「${v}」`); return; } if (idx().refs.get('GOLD:' + G.exam.trim() + ':' + s.id)) return; G.scores[s.id] = String(Number(v)); n++; };
+  if (pairMode) toks.forEach(x => { if (x.length < 2) return; const s = bySeat.get(int(x[0])); if (!s) { miss.push(`座號 ${x[0]}`); return; } put(s, x[x.length - 1]); });
+  else { if (lines.length > ss.length) miss.push(`貼了 ${lines.length} 行，但本班只有 ${ss.length} 人`); ss.forEach((s, i) => put(s, (toks[i] || [])[0])); }
+  render(); toast(`已填入 ${n} 位的分數${miss.length ? '；有問題：' + miss.slice(0, 5).join('、') : ''}`, miss.length ? 'err' : 'ok');
+};
 ACT.goldScore = el => { UI.gold.scores[el.dataset.a] = el.value; };
 ACT.goldAtk = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => toggleMonster(el.dataset.a, UI.gold.exam)); };
 function goldSettleOne(sid) {
