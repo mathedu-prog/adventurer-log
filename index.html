@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.18.0';
+const VERSION = '3.19.0';
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -393,8 +393,9 @@ const studentById = id => DB.students.find(s => s.id === id);
 const classById = id => DB.classes.find(c => c.id === id);
 const groupById = id => DB.groups.find(g => g.id === id);
 const activeStudents = () => DB.students.filter(s => !s.deleted);
-const classStudents = cid => activeStudents().filter(s => s.classId === cid).sort((a, b) => a.seat - b.seat);
-const groupMembers = gid => activeStudents().filter(s => s.groupId === gid);
+const classAll = cid => activeStudents().filter(s => s.classId === cid).sort((a, b) => a.seat - b.seat);   // 含「不參與」
+const classStudents = cid => classAll(cid).filter(s => !s.out);   // 實際參與本班活動的人
+const groupMembers = gid => activeStudents().filter(s => s.groupId === gid && !s.out);
 const taskById = id => DB.tasks.find(t => t.id === String(id).split('@')[0]);   // 核發單位 slot＝任務 id（段考）或「任務 id@日期」（可每日重複）
 const taskCat = t => (t && t.cat) || (t && t.corr ? 'quiz' : 'class');
 const slotOf = (task, date) => TASK_CATS[taskCat(task)].rep ? task.id + '@' + (date || today()) : task.id;
@@ -1908,10 +1909,10 @@ ACT.goldAll = async () => {
 
 /* ---------- 學生／班級／小組管理 ---------- */
 VIEWS.teacher.stu = () => {
-  const cid = curCls(); const ss = cid ? classStudents(cid) : []; const gs = DB.groups.filter(g => g.classId === cid && !g.deleted);
-  return `<div class="card"><div class="row">${clsSelect()}<button class="btn sm" data-act="addClass">${ic('plus', 'sm')}新增班級</button>${cid ? `<button class="btn sm" data-act="addStudents">${ic('users', 'sm')}批次新增學生</button><button class="btn sm" data-act="autoGroup">分組</button><button class="btn sm" data-act="groupSettle">🏰 公庫結算</button><button class="btn sm" data-act="gradeUp">⬆️ 全班升年級</button><button class="btn sm" data-act="setClassGrade">🎓 整班設為 N 年級</button><button class="btn sm" data-act="pasteGroup">📋 貼表分組</button><button class="btn sm" data-act="fillGroup">➕ 補分未分組</button><button class="btn sm" data-act="renClass">✏️ 班級改名</button><button class="btn sm" data-act="archClass">📦 封存此班</button>` : ''}</div>${DB.classes.some(c => c.archived) ? `<div class="xs mut" style="margin-top:8px">已封存的班級（不出現在選單與學生登入畫面，資料保留）：${DB.classes.filter(c => c.archived).map(c => `<span class="chip">${esc(c.name)} <button class="btn sm" data-act="unarchClass" data-a="${c.id}" style="padding:2px 8px">還原</button></span>`).join(' ')}</div>` : ''}</div>
+  const cid = curCls(); const ss = cid ? classAll(cid) : []; const gs = DB.groups.filter(g => g.classId === cid && !g.deleted);
+  return `<div class="card"><div class="row">${clsSelect()}<button class="btn sm" data-act="addClass">${ic('plus', 'sm')}新增班級</button>${cid ? `<button class="btn sm" data-act="addStudents">${ic('users', 'sm')}批次新增學生</button><button class="btn sm" data-act="autoGroup">分組</button><button class="btn sm" data-act="groupSettle">🏰 公庫結算</button><button class="btn sm" data-act="gradeUp">⬆️ 全班升年級</button><button class="btn sm" data-act="setClassGrade">🎓 整班設為 N 年級</button><button class="btn sm" data-act="setOut">🚪 設定不參與座號</button><button class="btn sm" data-act="pasteGroup">📋 貼表分組</button><button class="btn sm" data-act="fillGroup">➕ 補分未分組</button><button class="btn sm" data-act="renClass">✏️ 班級改名</button><button class="btn sm" data-act="archClass">📦 封存此班</button>` : ''}</div>${DB.classes.some(c => c.archived) ? `<div class="xs mut" style="margin-top:8px">已封存的班級（不出現在選單與學生登入畫面，資料保留）：${DB.classes.filter(c => c.archived).map(c => `<span class="chip">${esc(c.name)} <button class="btn sm" data-act="unarchClass" data-a="${c.id}" style="padding:2px 8px">還原</button></span>`).join(' ')}</div>` : ''}</div>
   ${!cid ? '<div class="card c"><div style="font-size:40px">🏫</div><div class="mut">請先按上方「新增班級」建立班級，再用「批次新增學生」貼上名單。</div></div>' : `<div class="card" id="bulkBar" style="margin-bottom:10px"><div class="row"><b class="sm">批次操作</b><span class="chip">已選 <b id="selN">${[...(UI.sel || [])].filter(id => ss.some(s => s.id === id)).length}</b> 人</span><button class="btn sm" data-act="selAll">全選／取消</button><button class="btn sm" data-act="selUngrouped">選取未分組</button><select id="bulkG" style="padding:3px 6px"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button class="btn pri sm" data-act="bulkGroup">把選取的人移到此組</button><select id="bulkY" style="padding:3px 6px"><option value="">改年級…</option>${[7, 8, 9].map(g => `<option value="${g}">${g} 年級</option>`).join('')}</select><button class="btn sm" data-act="bulkGrade">套用年級</button></div></div>
-  <div class="scroll"><table class="tight"><tr><th><input type="checkbox" id="selHead" data-act="selAll"></th><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr><td><input type="checkbox" class="stsel" data-chg="selOne" data-a="${s.id}" ${(UI.sel || new Set()).has(s.id) ? 'checked' : ''}></td><td>${s.seat}</td><td>${esc(s.name)}</td><td><select data-chg="stGrade" data-a="${s.id}">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
+  <div class="scroll"><table class="tight"><tr><th><input type="checkbox" id="selHead" data-act="selAll"></th><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr${s.out ? ' style="opacity:.55"' : ''}><td><input type="checkbox" class="stsel" data-chg="selOne" data-a="${s.id}" ${(UI.sel || new Set()).has(s.id) ? 'checked' : ''}></td><td>${s.seat}</td><td>${esc(s.name)}${s.out ? ' <span class="chip">不參與</span>' : ''}</td><td><select data-chg="stGrade" data-a="${s.id}">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
   <div class="card" style="margin-top:12px"><h3>🏰 小組</h3><div class="row">${gs.map(g => `<span class="chip a">${esc(g.name)}・${groupMembers(g.id).length} 人・公庫 ${gOre(g.id)}</span>`).join('') || '<span class="mut sm">尚無小組</span>'}<button class="btn sm" data-act="addGroup">${ic('plus', 'sm')}新增小組</button></div></div>`}`;
 };
 ACT.addClass = async () => { const f = await formBox('新增班級', [{ k: 'n', label: '班級名稱（建議含學年，例：115806）' }, { k: 'g', label: '這個班的年級（之後新增學生會預設用這個年級）', type: 'select', value: 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }]); if (!f || !f.n.trim()) return; run(() => { const c = touch({ id: uid('c'), name: f.n.trim(), grade: int(f.g) || 7 }); DB.classes.push(c); UI.cls = c.id; UI.sel = new Set(); audit('CLASS_ADD', c.name); }, '班級已建立'); };
@@ -1927,11 +1928,11 @@ ACT.archClass = async () => {
 ACT.unarchClass = el => run(() => { const c = classById(el.dataset.a); if (!c) return; c.archived = false; touch(c); audit('CLASS_RESTORE', c.name); UI.cls = c.id; }, '班級已還原');
 /* ---------- 批次選取、年級、分組 ---------- */
 UI.sel = UI.sel || new Set();
-const selCount = () => { const ids = new Set(classStudents(curCls()).map(s => s.id)); const n = [...UI.sel].filter(id => ids.has(id)).length; const e = document.getElementById('selN'); if (e) e.textContent = n; return n; };
+const selCount = () => { const ids = new Set(classAll(curCls()).map(s => s.id)); const n = [...UI.sel].filter(id => ids.has(id)).length; const e = document.getElementById('selN'); if (e) e.textContent = n; return n; };
 ACT.selOne = el => { el.checked ? UI.sel.add(el.dataset.a) : UI.sel.delete(el.dataset.a); selCount(); };
-ACT.selAll = () => { const ss = classStudents(curCls()), all = ss.every(s => UI.sel.has(s.id)); ss.forEach(s => all ? UI.sel.delete(s.id) : UI.sel.add(s.id)); document.querySelectorAll('.stsel').forEach(c => { c.checked = UI.sel.has(c.dataset.a); }); const h = document.getElementById('selHead'); if (h) h.checked = !all; selCount(); };
-ACT.selUngrouped = () => { UI.sel = new Set(classStudents(curCls()).filter(s => !s.groupId).map(s => s.id)); document.querySelectorAll('.stsel').forEach(c => { c.checked = UI.sel.has(c.dataset.a); }); toast(`已選取 ${selCount()} 位尚未分組的同學`, 'ok'); };
-const selStudents = () => classStudents(curCls()).filter(s => UI.sel.has(s.id));
+ACT.selAll = () => { const ss = classAll(curCls()), all = ss.every(s => UI.sel.has(s.id)); ss.forEach(s => all ? UI.sel.delete(s.id) : UI.sel.add(s.id)); document.querySelectorAll('.stsel').forEach(c => { c.checked = UI.sel.has(c.dataset.a); }); const h = document.getElementById('selHead'); if (h) h.checked = !all; selCount(); };
+ACT.selUngrouped = () => { UI.sel = new Set(classAll(curCls()).filter(s => !s.groupId && !s.out).map(s => s.id)); document.querySelectorAll('.stsel').forEach(c => { c.checked = UI.sel.has(c.dataset.a); }); toast(`已選取 ${selCount()} 位尚未分組的同學`, 'ok'); };
+const selStudents = () => classAll(curCls()).filter(s => UI.sel.has(s.id));
 ACT.bulkGroup = () => {
   const ss = selStudents(); if (!ss.length) return toast('請先勾選同學', 'err'); const gid = $('#bulkG').value, g = DB.groups.find(x => x.id === gid);
   run(() => { ss.forEach(s => { s.groupId = gid; touch(s); }); audit('GROUP_BULK', `${ss.length} 人 → ${g ? g.name : '未分組'}`); UI.sel = new Set(); }, `已把 ${ss.length} 人移到「${g ? g.name : '未分組'}」`);
@@ -1941,14 +1942,14 @@ ACT.bulkGrade = () => {
   run(() => { ss.forEach(s => { s.grade = y; touch(s); }); audit('GRADE_BULK', `${ss.length} 人 → ${y} 年級`); UI.sel = new Set(); }, `已把 ${ss.length} 人設為 ${y} 年級`);
 };
 ACT.setClassGrade = async () => {
-  const cid = curCls(), c = classById(cid), ss = classStudents(cid), pets = ss.reduce((a, s) => a + (s.companions || []).length, 0);
+  const cid = curCls(), c = classById(cid), ss = classAll(cid), pets = ss.reduce((a, s) => a + (s.companions || []).length, 0);
   const f = await formBox('整班設為指定年級', [{ k: 'g', label: '把全班學生的年級都設成', type: 'select', value: c.grade || (ss[0] || {}).grade || 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }], '套用', `<div class="xs mut">這是「修正」用的，不是升年級（升年級是全班加一級，並讓夥伴進入可進化狀態）。${pets ? `<br><b style="color:var(--amber)">這個班已有 ${pets} 隻夥伴；年級改了之後，夥伴的階段不會跟著變。</b>` : ''}</div>`); if (!f) return;
   run(() => { c.grade = int(f.g); touch(c); ss.forEach(s => { s.grade = int(f.g); touch(s); }); audit('GRADE_SET', `${c.name} 全班設為 ${f.g} 年級（${ss.length} 人）`); }, `全班已設為 ${f.g} 年級`);
 };
 ACT.pasteGroup = async () => {
   const cid = curCls(), f = await formBox('貼表分組', [{ k: 't', label: '每行一組，格式「組名：座號 座號 …」（座號可用空格、逗號或頓號分隔）', type: 'textarea', ph: '第1組: 1 3 5 7\n第2組: 2 4 6 8' }], '套用分組', '<div class="xs mut">沒有被列出的同學不會變動；組名不存在會自動新增；同一座號出現多次以最後一次為準。</div>'); if (!f) return;
   run(() => {
-    const ss = classStudents(cid), bySeat = new Map(ss.map(s => [s.seat, s])), miss = []; let n = 0, made = 0;
+    const ss = classAll(cid), bySeat = new Map(ss.map(s => [s.seat, s])), miss = []; let n = 0, made = 0;
     f.t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => {
       const m = l.match(/^(.+?)\s*[:：]\s*(.*)$/); if (!m) throw new LedgerError('FMT', `看不懂這一行：${l}`);
       const name = m[1].trim(); let g = DB.groups.find(x => x.classId === cid && !x.deleted && x.name === name); if (!g) { g = touch({ id: uid('g'), classId: cid, name }); DB.groups.push(g); made++; }
@@ -1964,9 +1965,18 @@ ACT.fillGroup = () => run(() => {
   free.forEach(s => { const g = gs.slice().sort((a, b) => groupMembers(a.id).length - groupMembers(b.id).length)[0]; s.groupId = g.id; touch(s); });
   audit('GROUP_FILL', `${free.length} 人補分到人數最少的組`);
 }, '已把未分組的同學補進人數最少的組');
+ACT.setOut = async () => {
+  const cid = curCls(), ss = classAll(cid), cur = ss.filter(s => s.out).map(s => s.seat).join(' ');
+  const f = await formBox('設定不參與座號', [{ k: 't', label: '不參與本班活動的座號（空格、逗號、頓號分隔；可寫範圍如 10-12）。留空＝全班都參與', type: 'textarea', value: cur, ph: '例：3 8 15' }], '套用', '<div class="xs mut">這裡填的座號就是「不參與」名單，會取代原本的名單（上面已預先填入目前的名單）。<br>不參與的同學：不出現在點名、挖礦、分組、全班打怪與一對一對決；仍可登入使用夥伴與線上練習，帳本與餘額完全保留。可隨時修改名單。</div>'); if (!f) return;
+  const set = new Set(), miss = [];
+  f.t.split(/[\s,，、;；]+/).filter(Boolean).forEach(x => { const m = x.match(/^(\d+)[-~－到](\d+)$/); if (m) for (let i = +m[1]; i <= +m[2] && i < 400; i++) set.add(i); else if (/^\d+$/.test(x)) set.add(+x); else miss.push(x); });
+  const seats = new Set(ss.map(s => s.seat)); [...set].forEach(n => { if (!seats.has(n)) { miss.push(String(n)); set.delete(n); } });
+  run(() => { let on = 0, off = 0; ss.forEach(s => { const want = set.has(s.seat); if (want && !s.out) { s.out = true; s.groupId = ''; on++; touch(s); } else if (!want && s.out) { s.out = false; off++; touch(s); } });
+    audit('STU_OUT', `${classById(cid).name}：不參與 ${[...set].sort((a, b) => a - b).join(',') || '無'}`); if (miss.length) toast(`找不到座號：${miss.join('、')}`, 'err'); }, `已更新：目前不參與 ${set.size} 人`);
+};
 ACT.addStudents = async () => {
   const cid = curCls(); const f = await formBox('批次新增學生', [{ k: 'g', label: '年級', type: 'select', value: classById(cid).grade || (classStudents(cid)[0] || {}).grade || 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }, { k: 't', label: '每行一位：「座號 姓名」或只寫姓名（自動接續座號）', type: 'textarea', ph: '1 王小明\n2 李小華\n陳大文' }]); if (!f) return;
-  run(() => { let n = 0; let next = Math.max(0, ...classStudents(cid).map(s => s.seat)) + 1; f.t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => { const m = l.match(/^(\d+)[\s,，、.]+(.+)$/); const seat = m ? int(m[1]) : next; const name = (m ? m[2] : l).trim(); if (classStudents(cid).some(s => s.seat === seat)) throw new LedgerError('DUP', `座號 ${seat} 已存在`); DB.students.push(touch({ id: uid('s'), classId: cid, seat, name, grade: int(f.g), groupId: '', pin: hash('0000'), companions: [], activeId: '' })); next = seat + 1; n++; }); audit('STU_ADD', `${n} 人`); }, '學生已新增');
+  run(() => { let n = 0; let next = Math.max(0, ...classAll(cid).map(s => s.seat)) + 1; f.t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => { const m = l.match(/^(\d+)[\s,，、.]+(.+)$/); const seat = m ? int(m[1]) : next; const name = (m ? m[2] : l).trim(); if (classStudents(cid).some(s => s.seat === seat)) throw new LedgerError('DUP', `座號 ${seat} 已存在`); DB.students.push(touch({ id: uid('s'), classId: cid, seat, name, grade: int(f.g), groupId: '', pin: hash('0000'), companions: [], activeId: '' })); next = seat + 1; n++; }); audit('STU_ADD', `${n} 人`); }, '學生已新增');
 };
 ACT.stGrade = el => run(() => { const s = studentById(el.dataset.a); s.grade = int(el.value); touch(s); audit('GRADE', tagS(s) + ' → ' + s.grade); });
 ACT.stGroup = el => run(() => { const s = studentById(el.dataset.a); s.groupId = el.value; touch(s); audit('GROUP', tagS(s)); });
@@ -2100,7 +2110,7 @@ function impBuild() {
   const I = UI.imp, M = I.map, out = [], seen = new Set(), wide = M.score < 0, cols = (I.cols || []).filter(c => c.on); I.blank = 0;
   I.rows.slice(1).forEach((r, n) => {
     const clsName = M.cls >= 0 ? r[M.cls] : (classById(curCls())?.name || ''), seatS = M.seat >= 0 ? r[M.seat] : '', nm = M.name >= 0 ? r[M.name] : '';
-    const cls = DB.classes.find(c => c.name.trim() === String(clsName).trim()), pool = cls ? classStudents(cls.id) : [];
+    const cls = DB.classes.find(c => c.name.trim() === String(clsName).trim()), pool = cls ? classAll(cls.id) : [];
     const stu = pool.find(s => s.seat === int(seatS)) || (nm ? pool.find(s => s.name === nm) : null);
     if (wide && !stu) { out.push({ n: n + 2, clsName, seat: int(seatS), name: nm, exam: '（整列）', scoreS: '', err: '查無學生', st: null }); return; }
     const cells = wide ? cols.map(c => ({ exam: c.name, scoreS: String(r[c.i] ?? '').trim(), item: c.item })) : [{ exam: (M.exam >= 0 && r[M.exam]) ? r[M.exam] : I.exam, scoreS: String(r[M.score] ?? '').trim(), item: null }];
@@ -2234,7 +2244,7 @@ VIEWS.teacher.ledger = () => {
   const L = UI.ledger, tab = L.tab || 'tx';
   const head = `<div class="tabs">${[['tx', '流水帳'], ['audit', '稽核日誌'], ['bal', '餘額對帳']].map(([k, t]) => `<button class="btn ${tab === k ? 'on' : ''}" data-act="ledTab" data-a="${k}">${t}</button>`).join('')}</div>`;
   if (tab === 'audit') return head + `<div class="card"><div class="scroll"><table><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr>${DB.auditLogs.slice(-300).reverse().map(a => `<tr><td class="xs">${fmtT(a.ts)}</td><td class="xs">${esc(a.op)}</td><td class="xs">${esc(a.action)}</td><td class="xs">${esc(a.detail)}</td></tr>`).join('')}</table></div></div>`;
-  if (tab === 'bal') { const cid = curCls(); return head + `<div class="card"><div class="row">${clsSelect()}<span class="xs mut">餘額＝流水帳加總（唯讀）</span></div><div class="scroll"><table><tr><th>座</th><th>姓名</th><th>礦石</th><th>金幣</th><th>主戰 EXP</th></tr>${classStudents(cid).map(s => `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${activeComp(s) ? compExp(activeComp(s)) : '—'}</td></tr>`).join('')}</table></div></div>`; }
+  if (tab === 'bal') { const cid = curCls(); return head + `<div class="card"><div class="row">${clsSelect()}<span class="xs mut">餘額＝流水帳加總（唯讀）</span></div><div class="scroll"><table><tr><th>座</th><th>姓名</th><th>礦石</th><th>金幣</th><th>主戰 EXP</th></tr>${classAll(cid).map(s => `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${activeComp(s) ? compExp(activeComp(s)) : '—'}</td></tr>`).join('')}</table></div></div>`; }
   const q = (L.q || '').toLowerCase(); let list = DB.transactions.filter(t => (!L.cur || t.cur === L.cur) && (!q || (t.source + t.note + acctName(t.acct) + t.op).toLowerCase().includes(q))).slice(-200).reverse();
   return head + `<div class="card"><div class="row"><input placeholder="搜尋學生／項目" value="${esc(L.q || '')}" data-chg="ledQ" style="max-width:220px"><select data-chg="ledCur" style="max-width:120px"><option value="">全部幣別</option>${['ORE', 'GOLD', 'EXP'].map(c => `<option ${L.cur === c ? 'selected' : ''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="btn sm" data-act="ledCsv">${ic('down', 'sm')}匯出 CSV</button></div>
   <div class="xs mut" style="margin:6px 0">已完成的交易不可刪除或修改，錯誤只能「沖銷」。共 ${DB.transactions.length} 筆，顯示最近 200 筆。</div>
@@ -2295,7 +2305,7 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
     const seen = new Set(), list = [];
     rows.slice(1).forEach((r, n) => {
       const cls = r[C.cls], seat = int(r[C.seat]), name = C.name >= 0 ? r[C.name] : '', num = (i, lab) => { const v = i < 0 ? '' : String(r[i] ?? '').replace(/,/g, ''); if (v === '') return [0, '']; const x = Number(v); return Number.isInteger(x) && x >= 0 ? [x, ''] : [0, lab + '必須是 0 以上的整數']; };
-      const [ore, e1] = num(C.ore, '礦石'), [gold, e2] = num(C.gold, '金幣'), c = DB.classes.find(x => !x.deleted && !x.archived && x.name.trim() === cls.trim()), st = c && classStudents(c.id).find(s => s.seat === seat);
+      const [ore, e1] = num(C.ore, '礦石'), [gold, e2] = num(C.gold, '金幣'), c = DB.classes.find(x => !x.deleted && !x.archived && x.name.trim() === cls.trim()), st = c && classAll(c.id).find(s => s.seat === seat);
       let err = e1 || e2; if (!err && !c) err = '查無此班級'; else if (!err && !st) err = '查無此座號'; else if (!err && name && st.name !== name) err = `姓名不符（APP 內為「${st.name}」）`;
       else if (!err && st && seen.has(st.id)) err = '同一位學生重複出現'; else if (!err && st && (refLive('OPEN:ORE:' + st.id) || refLive('OPEN:GOLD:' + st.id))) err = '已匯入過期初餘額';
       else if (!err && ore + gold === 0) err = '礦石與金幣都是 0';
