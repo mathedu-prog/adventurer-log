@@ -113,7 +113,9 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.24.0';
+const VERSION = '3.25.0';
+const LS_SHARED = 'advlog35_shared';
+const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
 
 /* ---------- 小工具 ---------- */
@@ -291,6 +293,7 @@ async function persistNow() {
 async function loadAll() {
   try { CFG = { ...CFG_DEFAULT, ...(JSON.parse(localStorage.getItem(LS_CFG) || '{}')) }; } catch (e) { CFG = { ...CFG_DEFAULT }; }
   try { SES = JSON.parse(localStorage.getItem(LS_SES) || 'null'); } catch (e) { SES = null; }
+  if (SES && SES.role === 'student' && sharedMode()) SES = null;   // 共用平板：不保留學生登入
   _idb = await idbOpen(); let txt = _idb ? await idbGet('db') : undefined, legacy = false;
   if (txt === undefined) { try { txt = localStorage.getItem(LS_DB); legacy = !!txt; } catch (e) { txt = null; } }   // 舊版資料搬進 IndexedDB
   try { DB = txt ? JSON.parse(txt) : null; } catch (e) { DB = null; }
@@ -334,7 +337,7 @@ function save(opts = {}) {
   if (!opts.noSync && typeof schedulePush === 'function') schedulePush();
 }
 function saveCfg() { try { localStorage.setItem(LS_CFG, JSON.stringify(CFG)); } catch (e) { } }
-function saveSes() { try { localStorage.setItem(LS_SES, JSON.stringify(SES)); } catch (e) { } }
+function saveSes() { try { localStorage.setItem(LS_SES, JSON.stringify(SES && SES.role === 'student' && sharedMode() ? null : SES)); } catch (e) { } }
 const settings = () => DB.meta.cfg;
 
 /* ---------- 不可竄改流水帳 ----------
@@ -815,6 +818,7 @@ function render() {
   const app = $('#app'); if (!app) return;
   if (!SES) { app.innerHTML = loginView(); return; }
   if (SES.role === 'teacher') tutorAuto();
+  else if (SES.role === 'student' && !UI._pinAsk && studentById(SES.studentId) && pinIsDefault(studentById(SES.studentId))) { UI._pinAsk = true; setTimeout(forcePin, 300); }
   const role = SES.role, nav = role === 'teacher' ? NAV_T : (studentById(SES.studentId)?.tutor ? NAV_S.concat([['tscore', '登記成績', 'coins']]) : NAV_S);
   if (!UI.route || !VIEWS[role][UI.route]) UI.route = nav[0][0];
   const badge = k => (role === 'teacher' && k === 'shopm' && pendingOrders().length) ? `<span class="dot">${pendingOrders().length}</span>` : '';
@@ -848,7 +852,34 @@ function render() {
   if (role === 'teacher' && !DB.meta.pinChanged && !UI._pinNag) { UI._pinNag = true; setTimeout(() => toast('提醒：教師密碼仍為預設 1234，請至「設定」修改', 'err'), 600); }
 }
 ACT.go = el => { UI.route = el.dataset.a; render(); window.scrollTo(0, 0); };
-ACT.logout = async () => { if (syncOn() && SES) await syncRun('push', true); SES = null; SYNC.token = ''; saveSes(); UI._ritual = false; render(); };
+ACT.logout = async () => {
+  const wasStu = SES && SES.role === 'student', shared = sharedMode() && wasStu;
+  if (syncOn() && SES) await syncRun('push', true); SES = null; SYNC.token = ''; saveSes(); UI._ritual = false; UI.login = null; UI._pinAsk = false;
+  if (shared) { wipeLocalIfClean(); try { SHARED_BC && SHARED_BC.postMessage('logout'); } catch (e) { } }
+  render();
+};
+/* ---------- 共用平板模式：只影響這台裝置 ---------- */
+function wipeLocalIfClean() {   // 已完整同步才清除本機資料（避免遺失尚未上傳的紀錄）
+  try { if (!syncOn() || SYNC.err) return; if (pendingCount() > 0) return; } catch (e) { return; }
+  DB = newDB(); SYNC_BASE = {}; SYNC_META = { rev: 0, scope: '', url: CFG.syncUrl }; invalidate(); save({ noSync: true });
+}
+let SHARED_BC = null; try { SHARED_BC = new BroadcastChannel('advlog_shared'); SHARED_BC.onmessage = e => { if (e.data === 'logout' && sharedMode()) location.reload(); }; } catch (e) { }
+let IDLE_T = Date.now();
+const idleLimit = () => (['quiz', 'arena'].includes(UI.route) ? 180000 : 30000);
+['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => addEventListener(ev, () => { IDLE_T = Date.now(); }, { passive: true, capture: true }));
+function sharedBar() {
+  let bar = document.getElementById('sharedBar'); const on = sharedMode() && SES && SES.role === 'student';
+  if (!on) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'sharedBar'; bar.style.cssText = 'position:fixed;top:8px;right:8px;z-index:9999;display:flex;gap:8px;align-items:center;font-size:15px'; bar.innerHTML = '<span id="sharedCd" style="display:none;background:#b45309;color:#fff;padding:8px 12px;border-radius:10px;font-weight:700"></span><button class="btn pri" data-act="logout" style="font-size:17px;padding:10px 16px;box-shadow:0 2px 10px #0008">✅ 看完了，登出</button>'; document.body.appendChild(bar); }
+  const left = idleLimit() - (Date.now() - IDLE_T), cd = document.getElementById('sharedCd');
+  if (left <= 0) { IDLE_T = Date.now(); ACT.logout(); return; }
+  if (left <= 10000) { cd.style.display = ''; cd.textContent = `${Math.ceil(left / 1000)} 秒後自動登出，點一下繼續`; } else cd.style.display = 'none';
+}
+setInterval(sharedBar, 500);
+ACT.kp = el => { const L = UI.login; if (!L.pin) L.pin = ''; const k = el.dataset.a; if (k === 'bk') L.pin = L.pin.slice(0, -1); else if (k === 'ok') return ACT.loginShared(); else if (L.pin.length < 8) L.pin += k; render(); };
+ACT.kpSeat = el => { UI.login.sid = el.dataset.a; UI.login.pin = ''; render(); };
+ACT.loginShared = async () => { const L = UI.login; if (!L.sid) return toast('請先點自己的座號', 'err'); if (!L.pin) return toast('請輸入密碼', 'err'); const sid = L.sid, pin = L.pin; L.pin = ''; await doStudentLogin(sid, hash(pin)); };
+addEventListener('keydown', e => { if (SES || !sharedMode() || !UI.login || UI.login.mode !== 'student' || !UI.login.sid || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (/^\d$/.test(e.key)) ACT.kp({ dataset: { a: e.key } }); else if (e.key === 'Backspace') ACT.kp({ dataset: { a: 'bk' } }); else if (e.key === 'Enter') ACT.loginShared(); });
 ACT.toggleShop = () => run(() => { DB.meta.shopOpen = !DB.meta.shopOpen; touch(DB.meta); audit('SHOP_SWITCH', DB.meta.shopOpen ? '營業中' : '休館維護中'); }, DB.meta.shopOpen ? '🟢 商店已開張' : '🔴 商店已休館');
 
 /* ---------- 登入 ---------- */
@@ -860,18 +891,18 @@ function loginView() {
   <div class="tabs"><button class="btn ${L.mode === 'student' ? 'on' : ''}" data-act="loginMode" data-a="student">🎒 冒險者登入</button><button class="btn ${L.mode === 'teacher' ? 'on' : ''}" data-act="loginMode" data-a="teacher">📜 教師登入</button></div>
   <div class="card">${L.mode === 'student' ? (cls.length ? `
     <label>班級</label><select id="lcls" data-chg="loginCls">${cls.map(c => `<option value="${c.id}" ${c.id === L.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-    <label>座號</label><select id="lseat">${ss.map(s => `<option value="${s.id}">${s.seat}號 ${esc(s.name)}</option>`).join('')}</select>
+    ${sharedMode() ? `<label>點選你的座號</label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${ss.map(s => `<button class="btn ${L.sid === s.id ? 'pri' : ''}" style="padding:12px 0;font-size:18px" data-act="kpSeat" data-a="${s.id}">${s.seat}</button>`).join('')}</div>
+    ${L.sid ? `<label>密碼</label><div class="c" style="font-size:30px;letter-spacing:8px;min-height:40px">${'●'.repeat((L.pin || '').length) || '<span class="mut">····</span>'}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bk', '0', 'ok'].map(k => `<button class="btn ${k === 'ok' ? 'pri' : ''}" style="padding:14px 0;font-size:20px" data-act="kp" data-a="${k}">${k === 'bk' ? '⌫' : k === 'ok' ? '進入' : k}</button>`).join('')}</div>` : ''}` : `<label>座號</label><select id="lseat">${ss.map(s => `<option value="${s.id}">${s.seat}號 ${esc(s.name)}</option>`).join('')}</select>
     <label>4 位數密碼（預設 0000）</label><input id="lpin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
-    <div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginStudent">進入冒險</button></div>` :
+    <div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginStudent">進入冒險</button></div>`}` :
     `<div class="mut">尚無班級資料。若老師已設定雲端同步，請先點下方「雲端同步」貼上老師提供的連結；或請老師登入建立班級。</div>`) :
     `<label>教師密碼（初次預設 1234）</label><input id="lpin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginTeacher">登入教師後台</button></div>`}</div>
   <div class="row" style="justify-content:center"><button class="btn sm" data-act="syncNow">${ic('cloud', 'sm')} 雲端同步：${syncLabel()}</button><button class="btn sm" data-act="syncCfg">設定</button><button class="btn sm" data-act="installDlg">${ic('phone', 'sm')} 安裝 APP</button></div></div>`;
 }
 ACT.loginMode = el => { UI.login.mode = el.dataset.a; render(); };
 ACT.loginCls = el => { UI.login.cls = el.value; render(); };
-ACT.loginStudent = async () => {
-  const sid = $('#lseat')?.value, ph = hash($('#lpin').value || '');
-  if (!sid) return toast('請選擇座號', 'err');
+ACT.loginStudent = async () => { const sid = $('#lseat')?.value, ph = hash($('#lpin').value || ''); if (!sid) return toast('請選擇座號', 'err'); await doStudentLogin(sid, ph); };
+async function doStudentLogin(sid, ph) {
   if (syncOn()) {   // 有雲端：由伺服器驗證密碼（本機不再保存他人密碼）
     try { const j = await rawCall('POST', 'slogin', { sid, ph }); return await enterSession('student', ph, { ...j, sid }); }
     catch (e) { if (e.code === 'PIN' || e.code === 'LOCKED') return toast(e.message, 'err'); }   // 其餘情況（沒網路）退回本機驗證
@@ -944,11 +975,13 @@ VIEWS.student.home = st => {
   <div class="card"><h3>${ic('list')}我的流水帳</h3><div class="scroll"><table><tr><th>時間</th><th>項目</th><th>異動</th></tr>${txRows(mine) || '<tr><td colspan=3 class="mut">還沒有紀錄，去挖礦吧！</td></tr>'}</table></div>
   <div class="row" style="margin-top:10px"><button class="btn sm" data-act="chgPin">修改密碼</button>${st.pin && st.pin !== hash('0000') ? '' : '<span class="chip r">密碼仍為預設 0000</span>'}</div></div>`;
 };
-ACT.chgPin = async () => {
-  const st = studentById(SES.studentId); const f = await formBox('修改密碼', [{ k: 'p1', label: '新密碼（4～8 位數字）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }]);
-  if (!f) return; if (!/^\d{4,8}$/.test(f.p1)) return toast('請輸入 4～8 位數字', 'err'); if (f.p1 !== f.p2) return toast('兩次輸入不一致', 'err');
-  run(() => { st.pin = hash(f.p1); touch(st); audit('PIN', tagS(st)); SES.ph = st.pin; saveSes(); }, '密碼已更新');
+const pinIsDefault = st => !st.pin || st.pin === hash('0000');
+ACT.chgPin = async (el, forced) => {
+  const st = studentById(SES.studentId); const f = await formBox(forced ? '請先設定你自己的密碼' : '修改密碼', [{ k: 'p1', label: '新密碼（4～8 位數字，不能是 0000）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }], '設定', forced ? '<div class="xs mut">預設密碼 0000 大家都知道，請改成只有你知道的數字。</div>' : '');
+  if (!f) return false; if (!/^\d{4,8}$/.test(f.p1)) { toast('請輸入 4～8 位數字', 'err'); return false; } if (f.p1 === '0000') { toast('不能使用預設密碼 0000', 'err'); return false; } if (f.p1 !== f.p2) { toast('兩次輸入不一致', 'err'); return false; }
+  run(() => { st.pin = hash(f.p1); touch(st); audit('PIN', tagS(st)); SES.ph = st.pin; saveSes(); }, '密碼已更新'); return true;
 };
+async function forcePin() { for (let i = 0; i < 30; i++) { const st = SES && SES.role === 'student' && studentById(SES.studentId); if (!st || !pinIsDefault(st)) return; await ACT.chgPin(null, true); } }
 
 /* ---------- 學生：夥伴圖鑑／進化神殿／神獸殿堂 ---------- */
 VIEWS.student.pets = st => {
@@ -2353,6 +2386,7 @@ ACT.ledCsv = () => { const rows = [['時間', '帳戶', '幣別', '金額', '類
 
 /* ---------- 設定 ---------- */
 VIEWS.teacher.set = () => { const c = settings(); const cid = curCls(), lp = (DB.meta.learn || {})[cid], cs = cid ? classStudents(cid) : []; return `
+  <div class="card"><h3>🖥️ 共用平板／電腦模式（只影響這台裝置）</h3><div class="sm">目前：<b>${sharedMode() ? '已開啟' : '未開啟'}</b></div><div class="xs mut" style="margin:6px 0">給「一台輪流給很多學生查詢」的裝置使用：學生登入後閒置 30 秒自動登出，畫面右上有「看完了，登出」大按鈕；登入畫面改成點座號＋數字鍵盤；登出時清除這台裝置上的個人資料（已完整同步才會清除）。開啟後這台裝置會先登出老師帳號；要關閉請從登入畫面用教師登入，再回到這裡。電腦上建議搭配 Chrome 訪客模式，並關閉瀏覽器的「儲存密碼」。</div><button class="btn ${sharedMode() ? '' : 'pri'}" data-act="toggleShared">${sharedMode() ? '關閉共用模式' : '開啟共用模式並登出'}</button></div>
   <div class="card"><h3>${ic('pen')}學習單進度包</h3><div class="row">${clsSelect()}</div>${lp ? `<div class="sm" style="margin-top:8px">目前：<b>${esc(lp.title)}</b> <span class="chip ${lp.open ? 'e' : ''}">${lp.open ? '開放中' : '已關閉'}</span></div><div class="row xs" style="margin-top:6px">${lp.units.map(u => `<span class="chip">${esc(u)}　${cs.filter(s => refLive(lsKey(s.id, lp.id, u))).length}/${cs.length}</span>`).join('')}</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="lpToggle">${lp.open ? '關閉進度包' : '重新開放'}</button></div>` : '<div class="mut sm" style="margin-top:8px">這個班目前沒有進度包，學生學習單頁會顯示「尚未開放」。</div>'}
   <label>這個進度包涵蓋的題庫單元（發布時會自動加入「學習進度」，練習與對戰才會出到這些單元）</label>${[...new Set(cs.map(s => s.grade))].sort().map(g => `<div class="row">${allUnits(g).map(u => `<label class="chip" style="cursor:pointer"><input type="checkbox" class="lpu" value="${esc(u)}"> ${esc(u)}</label>`).join('')}</div>`).join('') || '<div class="xs mut">此班尚無學生，看不到單元。</div>'}
   <label>新進度包名稱</label><input id="lp_t" placeholder="例如：第三章 3-1～3-3"><label>單元（用頓號、逗號或空白分隔，例如 3-1、3-2、3-3 或 4-1、4-2、4-3、5-1）</label><input id="lp_u" placeholder="3-1、3-2、3-3"><button class="btn pri" style="margin-top:8px" data-act="lpPublish">發布新進度包（舊的自動關閉）</button>
@@ -2372,6 +2406,11 @@ ACT.pgSave = () => run(() => { const cid = curCls(); if (!cid) return; DB.meta.p
 ACT.lpToggle = () => { const cid = curCls(), lp = (DB.meta.learn || {})[cid]; if (!lp) return; run(() => { lp.open = !lp.open; touch(DB.meta); }, lp.open ? '已重新開放' : '已關閉'); };
 ACT.saveEco = () => run(() => { const c = settings(); c.tutorPay = clamp(int($('#c_tp2').value), 0, 20); c.practiceExpPerCorrect = Math.max(0, int($('#c_pg').value)); c.practiceExpCap = Math.max(0, int($('#c_pc').value)); c.learnExp = Math.max(0, int($('#c_le').value)); c.teamMinPresent = clamp(int($('#c_tp').value) || 2, 1, 10); c.battleSec1 = clamp(int($('#c_b1').value) || 45, 20, 300); c.battleSec2 = clamp(int($('#c_b2').value) || 70, 20, 300); c.battleSec3 = clamp(int($('#c_b3').value) || 100, 20, 300); c.battleWin = clamp(int($('#c_bw').value), 0, 60); c.battleLose = clamp(int($('#c_bl').value), 0, 60); c.learnBonus = Math.max(0, int($('#c_lb').value)); c.arenaWin = clamp(int($('#c_aw').value), 0, 60); c.arenaLose = clamp(int($('#c_al').value), 0, 60); c.arenaMaxDay = clamp(int($('#c_ad').value) || 2, 1, 5); c.previewExpPerCorrect = clamp(int($('#c_pvp').value), 0, 5); c.previewExpCap = clamp(int($('#c_pvc').value), 0, 60); c.bossHpPer = clamp(int($('#c_bh').value) || 120, 30, 400); c.bossMin = clamp(int($('#c_bm').value) || 15, 5, 30); c.bossMaxDay = clamp(int($('#c_bd').value) || 2, 1, 5); c.bossExpPerCorrect = clamp(int($('#c_bp').value), 0, 5); c.bossExpCap = clamp(int($('#c_bc').value), 0, 40); c.bossWin = clamp(int($('#c_bwn').value), 0, 20); c.eventCapPerTerm = Math.max(0, int($('#c_ev').value)); c.teamRate = clamp(int($('#c_tr').value), 0, 100) / 100; c.towerRate = clamp(int($('#c_tw').value), 0, 100) / 100; c.needFullStar = $('#c_fs').value === '1'; c.examCap = Math.max(0, int($('#c_ex').value)); { const nt = Math.max(1, int($('#c_tm').value) || 1); if (nt > (DB.meta.term || 1)) { for (const k of [1, 2]) DB.tasks.push(touch({ id: uid('t'), name: `第${nt}學期段考訂正（第${k}張）`, pts: 1, cat: 'exam', corr: true, term: nt })); } DB.meta.term = nt; } touch(DB.meta); audit('ECO_CFG', JSON.stringify(c)); }, '已儲存');
 ACT.saveKey = () => { CFG.geminiKey = $('#c_key').value.trim(); CFG.geminiModel = $('#c_mod').value.trim() || 'gemini-2.0-flash'; saveCfg(); toast('已儲存', 'ok'); };
+ACT.toggleShared = async () => {
+  const on = !sharedMode(); if (!await confirmBox(on ? '要把這台裝置設為「共用模式」嗎？會先登出老師帳號。' : '要關閉這台裝置的共用模式嗎？')) return;
+  try { localStorage.setItem(LS_SHARED, on ? '1' : '0'); } catch (e) { return toast('這個瀏覽器無法儲存設定', 'err'); }
+  if (on) { SES = null; SYNC.token = ''; saveSes(); UI.login = null; render(); } else { toast('已關閉共用模式', 'ok'); render(); }
+};
 ACT.chgTpin = async () => { const f = await formBox('修改教師密碼', [{ k: 'o', label: '目前密碼', type: 'password' }, { k: 'p1', label: '新密碼（4～12 碼）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }]); if (!f) return; if (hash(f.o) !== DB.meta.teacherPin) return toast('目前密碼不正確', 'err'); if (f.p1.length < 4 || f.p1 !== f.p2) return toast('新密碼不符合規則或兩次不一致', 'err'); run(() => { DB.meta.teacherPin = hash(f.p1); SES.ph = DB.meta.teacherPin; saveSes(); DB.meta.pinChanged = true; touch(DB.meta); audit('TPIN', ''); }, '教師密碼已更新'); };
 ACT.backup = () => download('adventurer_backup_' + today() + '.json', JSON.stringify(DB), 'application/json');
 ACT.restore = async el => { try { const o = JSON.parse(await el.files[0].text()); if (!o.transactions) throw new Error('不是有效的備份檔'); if (!await confirmBox('匯入將以備份檔取代目前本機資料，確定嗎？', { cls: 'bad' })) return; DB = o; SYNC_BASE = {}; migrate(); invalidate(); save(); render(); toast('已還原', 'ok'); } catch (e) { toast(errMsg(e), 'err'); } };
