@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.26.0';
+const VERSION = '3.27.0';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -876,10 +876,12 @@ function sharedBar() {
   if (left <= 10000) { cd.style.display = ''; cd.textContent = `${Math.ceil(left / 1000)} 秒後自動登出，點一下繼續`; } else cd.style.display = 'none';
 }
 setInterval(sharedBar, 500);
-ACT.kp = el => { const L = UI.login; if (!L.pin) L.pin = ''; const k = el.dataset.a; if (k === 'bk') L.pin = L.pin.slice(0, -1); else if (k === 'ok') return ACT.loginShared(); else if (L.pin.length < 8) L.pin += k; render(); };
-ACT.kpSeat = el => { UI.login.sid = el.dataset.a; UI.login.pin = ''; render(); };
-ACT.loginShared = async () => { const L = UI.login; if (!L.sid) return toast('請先點自己的座號', 'err'); if (!L.pin) return toast('請輸入密碼', 'err'); const sid = L.sid, pin = L.pin; L.pin = ''; await doStudentLogin(sid, hash(pin)); };
-addEventListener('keydown', e => { if (SES || !sharedMode() || !UI.login || UI.login.mode !== 'student' || !UI.login.sid || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (/^\d$/.test(e.key)) ACT.kp({ dataset: { a: e.key } }); else if (e.key === 'Backspace') ACT.kp({ dataset: { a: 'bk' } }); else if (e.key === 'Enter') ACT.loginShared(); });
+ACT.kpField = el => { UI.login.f = el.dataset.a; render(); };
+ACT.loginCname = el => { UI.login.cname = el.value; };
+ACT.kp = el => { const L = UI.login, f = L.f === 'pin' ? 'pin' : 'seat', k = el.dataset.a; L.seat = L.seat || ''; L.pin = L.pin || '';
+  if (k === 'bk') L[f] = L[f].slice(0, -1); else if (k === 'ok') { if (f === 'seat') { if (!L.seat) return toast('請輸入座號', 'err'); L.f = 'pin'; } else return ACT.loginShared(); } else if (L[f].length < (f === 'seat' ? 3 : 8)) L[f] += k; render(); };
+ACT.loginShared = async () => { const L = UI.login; const cn = ($('#lcname')?.value ?? L.cname ?? '').trim(); if (!cn) return toast('請先輸入班級', 'err'); if (!L.seat) return toast('請輸入座號', 'err'); if (!L.pin) return toast('請輸入密碼', 'err'); const seat = L.seat, pin = L.pin; L.pin = ''; L.seat = ''; L.f = 'seat'; await doStudentLogin2(cn, seat, hash(pin)); };
+addEventListener('keydown', e => { if (SES || !sharedMode() || !UI.login || UI.login.mode !== 'student' || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (/^\d$/.test(e.key)) ACT.kp({ dataset: { a: e.key } }); else if (e.key === 'Backspace') ACT.kp({ dataset: { a: 'bk' } }); else if (e.key === 'Enter') ACT.loginShared(); });
 ACT.toggleShop = () => run(() => { DB.meta.shopOpen = !DB.meta.shopOpen; touch(DB.meta); audit('SHOP_SWITCH', DB.meta.shopOpen ? '營業中' : '休館維護中'); }, DB.meta.shopOpen ? '🟢 商店已開張' : '🔴 商店已休館');
 
 /* ---------- 登入 ---------- */
@@ -889,19 +891,33 @@ function loginView() {
   const ss = rosterStudents(L.cls);
   return `<div class="login"><div class="logo">⚔️</div><h1 class="c" style="color:var(--amber);font-size:24px">冒險者學習紀錄所</h1><div class="c mut sm" style="margin-bottom:16px">ADVENTURER'S LOG V3.5</div>
   <div class="tabs"><button class="btn ${L.mode === 'student' ? 'on' : ''}" data-act="loginMode" data-a="student">🎒 冒險者登入</button><button class="btn ${L.mode === 'teacher' ? 'on' : ''}" data-act="loginMode" data-a="teacher">📜 教師登入</button></div>
-  <div class="card">${L.mode === 'student' ? (cls.length ? `
-    <label>班級</label><select id="lcls" data-chg="loginCls">${cls.map(c => `<option value="${c.id}" ${c.id === L.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-    ${sharedMode() ? `<label>點選你的座號</label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${ss.map(s => `<button class="btn ${L.sid === s.id ? 'pri' : ''}" style="padding:12px 0;font-size:18px" data-act="kpSeat" data-a="${s.id}">${s.seat}</button>`).join('')}</div>
-    ${L.sid ? `<label>密碼</label><div class="c" style="font-size:30px;letter-spacing:8px;min-height:40px">${'●'.repeat((L.pin || '').length) || '<span class="mut">····</span>'}</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bk', '0', 'ok'].map(k => `<button class="btn ${k === 'ok' ? 'pri' : ''}" style="padding:14px 0;font-size:20px" data-act="kp" data-a="${k}">${k === 'bk' ? '⌫' : k === 'ok' ? '進入' : k}</button>`).join('')}</div>` : ''}` : `<label>座號</label><select id="lseat">${ss.map(s => `<option value="${s.id}">${s.seat}號 ${esc(s.name)}</option>`).join('')}</select>
-    <label>4 位數密碼（預設 0000）</label><input id="lpin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+  <div class="card">${L.mode === 'student' ? `
+    ${(() => { if (L.cname === undefined) { try { L.cname = localStorage.getItem('advlog35_lastcls') || ''; } catch (e) { L.cname = ''; } } return ''; })()}
+    ${sharedMode() ? `<label>班級（輸入一次，這台裝置會記住）</label><input id="lcname" value="${esc(L.cname)}" placeholder="例：115806" autocomplete="off" data-chg="loginCname">
+    <div class="row" style="margin-top:8px;gap:8px"><div class="sp"><label>座號</label><div class="c" data-act="kpField" data-a="seat" style="font-size:28px;min-height:44px;border:2px solid ${L.f !== 'pin' ? 'var(--amber)' : 'var(--line, #334155)'};border-radius:10px;padding:4px">${esc(L.seat || '') || '<span class="mut">··</span>'}</div></div><div class="sp"><label>密碼</label><div class="c" data-act="kpField" data-a="pin" style="font-size:28px;letter-spacing:6px;min-height:44px;border:2px solid ${L.f === 'pin' ? 'var(--amber)' : 'var(--line, #334155)'};border-radius:10px;padding:4px">${'●'.repeat((L.pin || '').length) || '<span class="mut">····</span>'}</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bk', '0', 'ok'].map(k => `<button class="btn ${k === 'ok' ? 'pri' : ''}" style="padding:14px 0;font-size:20px" data-act="kp" data-a="${k}">${k === 'bk' ? '⌫' : k === 'ok' ? (L.f === 'pin' ? '進入' : '下一步') : k}</button>`).join('')}</div>` : `
+    <label>班級</label><input id="lcname" value="${esc(L.cname)}" placeholder="例：115806" autocomplete="off" data-chg="loginCname">
+    <label>座號</label><input id="lseat" inputmode="numeric" maxlength="3" placeholder="例：01" autocomplete="off">
+    <label>密碼（第一次登入是 0000，進去後要先改成自己的密碼）</label><input id="lpin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
     <div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginStudent">進入冒險</button></div>`}` :
-    `<div class="mut">尚無班級資料。若老師已設定雲端同步，請先點下方「雲端同步」貼上老師提供的連結；或請老師登入建立班級。</div>`) :
     `<label>教師密碼（初次預設 1234）</label><input id="lpin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginTeacher">登入教師後台</button></div>`}</div>
   <div class="row" style="justify-content:center"><button class="btn sm" data-act="syncNow">${ic('cloud', 'sm')} 雲端同步：${syncLabel()}</button><button class="btn sm" data-act="syncCfg">設定</button><button class="btn sm" data-act="installDlg">${ic('phone', 'sm')} 安裝 APP</button></div></div>`;
 }
 ACT.loginMode = el => { UI.login.mode = el.dataset.a; render(); };
 ACT.loginCls = el => { UI.login.cls = el.value; render(); };
-ACT.loginStudent = async () => { const sid = $('#lseat')?.value, ph = hash($('#lpin').value || ''); if (!sid) return toast('請選擇座號', 'err'); await doStudentLogin(sid, ph); };
+ACT.loginStudent = async () => { const cn = ($('#lcname')?.value || '').trim(), seat = ($('#lseat')?.value || '').trim(), pin = $('#lpin')?.value || ''; if (!cn) return toast('請輸入班級', 'err'); if (!seat) return toast('請輸入座號', 'err'); if (!pin) return toast('請輸入密碼', 'err'); await doStudentLogin2(cn, seat, hash(pin)); };
+const normCls = x => String(x || '').replace(/\s+/g, '').toLowerCase();
+async function doStudentLogin2(cname, seatTxt, ph) {   // 以班級名稱＋座號登入（雲端由伺服器比對，登入畫面不需要名冊）
+  const seat = parseInt(seatTxt, 10); if (!(seat > 0)) return toast('座號請輸入數字', 'err');
+  try { localStorage.setItem('advlog35_lastcls', cname); } catch (e) { }
+  if (syncOn()) {
+    try { const j = await rawCall('POST', 'slogin', { cname, seat, ph }); return await enterSession('student', ph, { ...j }); }
+    catch (e) { if (e.code === 'PIN' || e.code === 'LOCKED') return toast(e.message, 'err'); }   // 其餘情況（沒網路）退回本機驗證
+  }
+  const c = DB.classes.find(x => !x.deleted && !x.archived && normCls(x.name) === normCls(cname)), st = c && classStudents(c.id).find(x => x.seat === seat);
+  if (!st) return toast(syncOn() ? '連不上雲端，且這台裝置沒有你的資料，請確認網路後再試' : '班級或座號不正確', 'err');
+  return doStudentLogin(st.id, ph);
+}
 async function doStudentLogin(sid, ph) {
   if (syncOn()) {   // 有雲端：由伺服器驗證密碼（本機不再保存他人密碼）
     try { const j = await rawCall('POST', 'slogin', { sid, ph }); return await enterSession('student', ph, { ...j, sid }); }
@@ -2033,8 +2049,8 @@ ACT.goldAll = async () => {
 VIEWS.teacher.stu = () => {
   const cid = curCls(); const ss = cid ? classAll(cid) : []; const gs = DB.groups.filter(g => g.classId === cid && !g.deleted);
   return `<div class="card"><div class="row">${clsSelect()}<button class="btn sm" data-act="addClass">${ic('plus', 'sm')}新增班級</button>${cid ? `<button class="btn sm" data-act="addStudents">${ic('users', 'sm')}批次新增學生</button><button class="btn sm" data-act="autoGroup">分組</button><button class="btn sm" data-act="groupSettle">🏰 公庫結算</button><button class="btn sm" data-act="gradeUp">⬆️ 全班升年級</button><button class="btn sm" data-act="setClassGrade">🎓 整班設為 N 年級</button><button class="btn sm" data-act="setTutor">🎓 設定小老師</button><button class="btn sm" data-act="tutorPause">${(DB.meta.tutorOff || {})[cid] ? '▶️ 恢復小老師週津貼' : '⏸ 暫停小老師週津貼'}</button><button class="btn sm" data-act="setOut">🚪 設定不參與座號</button><button class="btn sm" data-act="pasteGroup">📋 貼表分組</button><button class="btn sm" data-act="fillGroup">➕ 補分未分組</button><button class="btn sm" data-act="renClass">✏️ 班級改名</button><button class="btn sm" data-act="archClass">📦 封存此班</button>` : ''}</div>${DB.classes.some(c => c.archived) ? `<div class="xs mut" style="margin-top:8px">已封存的班級（不出現在選單與學生登入畫面，資料保留）：${DB.classes.filter(c => c.archived).map(c => `<span class="chip">${esc(c.name)} <button class="btn sm" data-act="unarchClass" data-a="${c.id}" style="padding:2px 8px">還原</button></span>`).join(' ')}</div>` : ''}</div>
-  ${!cid ? '<div class="card c"><div style="font-size:40px">🏫</div><div class="mut">請先按上方「新增班級」建立班級，再用「批次新增學生」貼上名單。</div></div>' : `<div class="card" id="bulkBar" style="margin-bottom:10px"><div class="row"><b class="sm">批次操作</b><span class="chip">已選 <b id="selN">${[...(UI.sel || [])].filter(id => ss.some(s => s.id === id)).length}</b> 人</span><button class="btn sm" data-act="selAll">全選／取消</button><button class="btn sm" data-act="selUngrouped">選取未分組</button><select id="bulkG" style="padding:3px 6px;width:auto"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button class="btn pri sm" data-act="bulkGroup">把選取的人移到此組</button><select id="bulkY" style="padding:3px 6px;width:auto"><option value="">改年級…</option>${[7, 8, 9].map(g => `<option value="${g}">${g} 年級</option>`).join('')}</select><button class="btn sm" data-act="bulkGrade">套用年級</button></div></div>
-  <div class="scroll"><table class="tight"><tr><th><input type="checkbox" id="selHead" data-act="selAll"></th><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr${s.out ? ' style="opacity:.55"' : ''}><td><input type="checkbox" class="stsel" data-chg="selOne" data-a="${s.id}" ${(UI.sel || new Set()).has(s.id) ? 'checked' : ''}></td><td>${s.seat}</td><td>${esc(s.name)}${s.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}${s.out ? ' <span class="chip">不參與</span>' : ''}</td><td><select data-chg="stGrade" data-a="${s.id}">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
+  ${!cid ? '<div class="card c"><div style="font-size:40px">🏫</div><div class="mut">請先按上方「新增班級」建立班級，再用「批次新增學生」貼上名單。</div></div>' : `<div class="card" id="bulkBar" style="margin-bottom:10px"><div class="row"><b class="sm">批次操作</b><span class="chip">已選 <b id="selN">${[...(UI.sel || [])].filter(id => ss.some(s => s.id === id)).length}</b> 人</span><button class="btn sm" data-act="selAll">全選／取消</button><button class="btn sm" data-act="selUngrouped">選取未分組</button><select id="bulkG" style="padding:3px 6px;width:auto"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select><button class="btn pri sm" data-act="bulkGroup">把選取的人移到此組</button> <button class="btn sm" data-act="bulkPin">重設選取同學密碼為 0000</button><select id="bulkY" style="padding:3px 6px;width:auto"><option value="">改年級…</option>${[7, 8, 9].map(g => `<option value="${g}">${g} 年級</option>`).join('')}</select><button class="btn sm" data-act="bulkGrade">套用年級</button></div></div>
+  <div class="scroll"><table class="tight"><tr><th><input type="checkbox" id="selHead" data-act="selAll"></th><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr${s.out ? ' style="opacity:.55"' : ''}><td><input type="checkbox" class="stsel" data-chg="selOne" data-a="${s.id}" ${(UI.sel || new Set()).has(s.id) ? 'checked' : ''}></td><td>${s.seat}</td><td>${esc(s.name)}${s.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}${s.out ? ' <span class="chip">不參與</span>' : ''}</td><td><select data-chg="stGrade" data-a="${s.id}">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><span class="chip ${s.pin && s.pin !== hash('0000') ? 'e' : 'r'}">${s.pin && s.pin !== hash('0000') ? '已改密碼' : '預設0000'}</span> <button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
   <div class="card" style="margin-top:12px"><h3>🏰 小組</h3><div class="row">${gs.map(g => `<span class="chip a">${esc(g.name)}・${groupMembers(g.id).length} 人・公庫 ${gOre(g.id)}</span>`).join('') || '<span class="mut sm">尚無小組</span>'}<button class="btn sm" data-act="addGroup">${ic('plus', 'sm')}新增小組</button></div></div>`}`;
 };
 ACT.addClass = async () => { const f = await formBox('新增班級', [{ k: 'n', label: '班級名稱（建議含學年，例：115806）' }, { k: 'g', label: '這個班的年級（之後新增學生會預設用這個年級）', type: 'select', value: 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }]); if (!f || !f.n.trim()) return; run(() => { const c = touch({ id: uid('c'), name: f.n.trim(), grade: int(f.g) || 7 }); DB.classes.push(c); UI.cls = c.id; UI.sel = new Set(); audit('CLASS_ADD', c.name); }, '班級已建立'); };
@@ -2059,6 +2075,7 @@ ACT.bulkGroup = () => {
   const ss = selStudents(); if (!ss.length) return toast('請先勾選同學', 'err'); const gid = $('#bulkG').value, g = DB.groups.find(x => x.id === gid);
   run(() => { ss.forEach(s => { s.groupId = gid; touch(s); }); audit('GROUP_BULK', `${ss.length} 人 → ${g ? g.name : '未分組'}`); UI.sel = new Set(); }, `已把 ${ss.length} 人移到「${g ? g.name : '未分組'}」`);
 };
+ACT.bulkPin = async () => { const ss = selStudents(); if (!ss.length) return toast('請先勾選同學', 'err'); if (!await confirmBox(`把 ${ss.length} 位同學的密碼重設為 0000？他們下次登入要重新設定自己的密碼。`, { cls: 'bad' })) return; run(() => { ss.forEach(s => { s.pin = hash('0000'); touch(s); }); audit('PIN_BULK', `${ss.length} 人`); UI.sel = new Set(); }, `已重設 ${ss.length} 人的密碼`); };
 ACT.bulkGrade = () => {
   const ss = selStudents(), y = int($('#bulkY').value); if (!ss.length) return toast('請先勾選同學', 'err'); if (!y) return toast('請先選年級', 'err');
   run(() => { ss.forEach(s => { s.grade = y; touch(s); }); audit('GRADE_BULK', `${ss.length} 人 → ${y} 年級`); UI.sel = new Set(); }, `已把 ${ss.length} 人設為 ${y} 年級`);
