@@ -113,7 +113,7 @@ const BUILTIN_QUESTIONS = [{"id":"Q001","grade":7,"unit":"整數運算","difficu
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.25.0';
+const VERSION = '3.25.1';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -816,7 +816,7 @@ const NAV_S = [['home', '首頁', 'home'], ['pets', '夥伴', 'paw'], ['quiz', '
 
 function render() {
   const app = $('#app'); if (!app) return;
-  if (!SES) { app.innerHTML = loginView(); return; }
+  if (!SES) { app.innerHTML = loginView(); if (syncOn() && Date.now() - (window._rosterT || 0) > 20000) { window._rosterT = Date.now(); loadRoster(); } return; }
   if (SES.role === 'teacher') tutorAuto();
   else if (SES.role === 'student' && !UI._pinAsk && studentById(SES.studentId) && pinIsDefault(studentById(SES.studentId))) { UI._pinAsk = true; setTimeout(forcePin, 300); }
   const role = SES.role, nav = role === 'teacher' ? NAV_T : (studentById(SES.studentId)?.tutor ? NAV_S.concat([['tscore', '登記成績', 'coins']]) : NAV_S);
