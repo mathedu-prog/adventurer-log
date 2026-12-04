@@ -152,7 +152,7 @@ const UNIT_MIG = {"7|整數運算":["上1-2 整數的加減運算","上1-3 整�
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.30.0';
+const VERSION = '3.31.0';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -2147,7 +2147,7 @@ function arLoop() {
       if (UI.gh) { m = UI.gh.m; me = 0; ghostDrive(m); duelAuto(m, 0, duelSimOf(m)); if (!UI.gh.paid && duelSimOf(m).done) ghFinish(); }
       else if (SES.role === 'student') { const st = meSt(); m = st && arMy(st); if (m) { me = m.p1 === st.id ? 0 : 1; duelAuto(m, me, duelSimOf(m)); } }
       else { const cid = curCls(), t = cid && arLive(cid); if (t) m = t; }
-      if (m) { const S = duelSimOf(m), sig = arSig(m, S); if (sig !== _arSig) { _arSig = sig; render(); } else { const q = document.getElementById('arq'); if (q && S.qStart) q.textContent = Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000)); } }
+      if (m) { const S = duelSimOf(m); try { sndWatch(m, S, me, SES.role === 'teacher' && !!UI.bigAr && !UI.gh); } catch (e) { } const sig = arSig(m, S); if (sig !== _arSig) { _arSig = sig; render(); } else { const q = document.getElementById('arq'); if (q && S.qStart) q.textContent = Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000)); } }
     } catch (e) { console.error(e); }
     if (!UI.gh && _arN % 4 === 0 && duelOn() && !SYNC.busy) pushNow(true);
   }, 500);
@@ -2163,6 +2163,145 @@ document.addEventListener('visibilitychange', () => {   // 離開畫面紀錄（
 let _arHid = 0;
 const _renderA = render;
 render = function () { _renderA(); try { arLoop(); if (document.getElementById('scMk')) arScanAnim(); } catch (e) { console.error(e); } };
+
+/* ===== DUEL ARENA 音效系統 V1.0 =====
+   輕量化：全部用 Web Audio API 即時合成（零音檔、零 BGM、零載入）；事件由有效遊戲事件觸發，不等待音效結束。
+   控制：學生個人偏好（這台裝置）＋ 老師統一設定（全班開關、最大音量、學生可否調整、僅投影幕發聲、各模式是否允許）。
+   防重播：同一事件鍵只播一次（重新連線／重繪／重新同步不會重播）；同類音效 150ms 節流；最多同時 4 軌，高優先權可蓋過低優先權。 */
+const AUDIO_CONFIG = { BGM_ENABLED_V1: false, DEFAULT_VOLUME: 60, MAX_VOICES: 4, THROTTLE_MS: 150, DEDUP_KEEP: 400, MASTER_GAIN: .5 };
+/* 優先權：P1 大招 > P2 個人必殺 > P3 勝負 > P4 命中／Perfect > P5 答題／防守 > P6 Good／Weak／Miss／按鈕 */
+const SND = {
+  S01: { n: '按鈕', p: 6, d: .05 }, S02: { n: '對戰開始', p: 5, d: .5 }, S03: { n: '倒數', p: 5, d: .1 }, S04: { n: '答對', p: 5, d: .25 }, S05: { n: '答錯', p: 5, d: .2 },
+  S06: { n: '攻擊命中', p: 4, d: .3 }, S07: { n: 'Perfect', p: 4, d: .3 }, S08: { n: 'Good', p: 6, d: .2 }, S09: { n: 'Weak', p: 6, d: .2 }, S10: { n: 'Miss', p: 6, d: .2 },
+  S11: { n: '蓄力', p: 5, d: .4 }, S12: { n: '個人必殺', p: 2, d: .8 }, S13: { n: '勝利', p: 3, d: 1 }, S14: { n: '失敗', p: 3, d: 1 }, S15: { n: '防守成功', p: 5, d: .25 },
+  T01: { n: '紅隊聯盟大招', p: 1, d: 1.2 }, T02: { n: '白隊聯盟大招', p: 1, d: 1.2 }, T03: { n: '全班共同大招', p: 1, d: 1.2 },
+  T04: { n: 'Boss 普通攻擊', p: 4, d: .4 }, T05: { n: 'Boss 大招警告', p: 1, d: .6 }, T06: { n: 'Boss 大招爆發', p: 1, d: 1.5 }, T07: { n: 'Boss 被擊敗', p: 1, d: 1.5 }
+};
+const Snd = {
+  ctx: null, voices: [], last: {}, seen: [], seenSet: new Set(), hist: [], fail: 0,
+  prefs() { try { const j = JSON.parse(localStorage.getItem('adv_snd') || 'null'); if (j && typeof j.on === 'boolean') return { on: j.on, vol: clamp(int(j.vol), 0, 100) }; } catch (e) { } return { on: true, vol: AUDIO_CONFIG.DEFAULT_VOLUME }; },
+  savePrefs(p) { try { localStorage.setItem('adv_snd', JSON.stringify(p)); } catch (e) { } },
+  policy() { const c = (DB.meta && DB.meta.cfg) || {}; return { on: c.sndOn !== false, max: clamp(int(c.sndMax ?? 100), 0, 100), free: c.sndFree !== false, proj: !!c.sndProj, modes: { duel: c.sndDuel !== false, boss: c.sndBoss !== false } }; },
+  /* 這台裝置現在能不能出聲 */
+  allowed(mode, big) {
+    const pol = this.policy(), pr = this.prefs(), teacher = SES && SES.role === 'teacher';
+    if (!pol.on || pol.modes[mode] === false || this.volume() <= 0 || !pr.on) return false;
+    if (teacher) return !!big;                 // 老師的裝置只在大平板（投影）畫面發聲
+    return !pol.proj;                          // 「僅投影幕發聲」時學生端靜音
+  },
+  volume() { const pol = this.policy(), pr = this.prefs(); const v = pol.free || (SES && SES.role === 'teacher') ? Math.min(pr.vol, pol.max) : pol.max; return v / 100; },
+  unlock() { try { if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.ctx = new C(); } if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume().catch(() => { }); } catch (e) { this.fail++; } },
+  /* 播放。key：事件唯一鍵（同鍵只播一次）；mode：duel／boss；big：老師大平板 */
+  play(id, o = {}) {
+    try {
+      const def = SND[id]; if (!def) return false;
+      if (o.key) { if (this.seenSet.has(o.key)) return false; this.seenSet.add(o.key); this.seen.push(o.key); if (this.seen.length > AUDIO_CONFIG.DEDUP_KEEP) this.seenSet.delete(this.seen.shift()); }
+      if (!o.force && !this.allowed(o.mode || 'duel', !!o.big)) return false;
+      const t = Date.now(); if (this.last[id] && t - this.last[id] < AUDIO_CONFIG.THROTTLE_MS) return false; this.last[id] = t;
+      this.unlock(); const ctx = this.ctx; if (!ctx) return false;
+      const T = ctx.currentTime; this.voices = this.voices.filter(v => v.end > T);
+      if (this.voices.length >= AUDIO_CONFIG.MAX_VOICES) { const low = this.voices.slice().sort((a, b) => b.p - a.p)[0]; if (def.p < low.p) { try { low.g.gain.cancelScheduledValues(T); low.g.gain.setTargetAtTime(0, T, .01); } catch (e) { } low.end = T; this.voices = this.voices.filter(v => v !== low); } else return false; }
+      const g = ctx.createGain(); g.gain.value = this.volume() * AUDIO_CONFIG.MASTER_GAIN; g.connect(ctx.destination);
+      this.voices.push({ id, p: def.p, g, end: T + def.d + .05 });
+      synth(ctx, g, T + .005, id); this.hist.push({ id, key: o.key || '', t }); if (this.hist.length > 80) this.hist.shift(); return true;
+    } catch (e) { this.fail++; return false; }
+  }
+};
+/* ---------- 合成配方（極簡電子科技風 + 科幻戰鬥衝擊風）---------- */
+function synth(ctx, out, t, id) {
+  const tone = (at, f, d, type = 'sine', gain = .5, f2 = 0) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + Math.min(.01, d / 4)); g.gain.exponentialRampToValueAtTime(.0001, at + d); o.connect(g); g.connect(out); o.start(at); o.stop(at + d + .02); };
+  const noise = (at, d, gain = .4, f = 800, ftype = 'lowpass', f2 = 0) => { const n = Math.max(1, Math.floor(ctx.sampleRate * d)), b = ctx.createBuffer(1, n, ctx.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; const fl = ctx.createBiquadFilter(); fl.type = ftype; fl.frequency.setValueAtTime(f, at); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, at + d); const g = ctx.createGain(); g.gain.setValueAtTime(gain, at); g.gain.exponentialRampToValueAtTime(.0001, at + d); s.connect(fl); fl.connect(g); g.connect(out); s.start(at); s.stop(at + d + .02); };
+  const impact = (pitch, d, big) => { noise(t, d * .8, big ? .6 : .45, 1800 * pitch, 'lowpass', 120); tone(t, 110 * pitch, d, 'sawtooth', .5, 40 * pitch); tone(t, 55 * pitch, d, 'sine', .7, 30 * pitch); tone(t + d * .1, 330 * pitch, d * .7, 'square', .12, 660 * pitch); };
+  switch (id) {
+    case 'S01': tone(t, 1800, .05, 'square', .18); break;
+    case 'S02': tone(t, 220, .5, 'sawtooth', .22, 880); tone(t + .1, 330, .4, 'sine', .3, 660); break;
+    case 'S03': tone(t, 1320, .1, 'sine', .4); break;
+    case 'S04': tone(t, 660, .12, 'sine', .45); tone(t + .1, 990, .15, 'sine', .45); break;
+    case 'S05': tone(t, 190, .2, 'triangle', .5, 130); break;
+    case 'S06': noise(t, .15, .5, 2200, 'lowpass', 300); tone(t, 140, .3, 'sine', .6, 55); break;
+    case 'S07': tone(t, 1320, .14, 'sine', .4); tone(t + .1, 1760, .2, 'triangle', .45); break;
+    case 'S08': tone(t, 990, .2, 'sine', .4); break;
+    case 'S09': tone(t, 330, .2, 'triangle', .3, 280); break;
+    case 'S10': tone(t, 210, .18, 'square', .18, 120); break;
+    case 'S11': tone(t, 300, .4, 'sine', .35, 1200); tone(t + .05, 450, .35, 'triangle', .15, 1500); break;
+    case 'S12': impact(1, .8, true); tone(t, 200, .8, 'sawtooth', .25, 900); break;
+    case 'S13': [523, 659, 784, 1046].forEach((f, i) => tone(t + i * .15, f, .4, 'triangle', .4)); break;
+    case 'S14': [392, 330, 262, 196].forEach((f, i) => tone(t + i * .2, f, .35, 'triangle', .35)); break;
+    case 'S15': noise(t, .12, .3, 2500, 'highpass'); tone(t, 520, .25, 'sine', .4, 300); break;
+    case 'T01': impact(1, 1.2, true); break;
+    case 'T02': impact(1.25, 1.2, true); break;   // 紅白共用素材，用音高區分
+    case 'T03': impact(.9, 1.2, true); tone(t + .3, 440, .8, 'sine', .3, 880); break;
+    case 'T04': noise(t, .25, .45, 900, 'lowpass', 150); tone(t, 90, .4, 'sine', .7, 45); break;
+    case 'T05': [0, .3].forEach(k => tone(t + k, 150, .25, 'sawtooth', .4, 120)); break;
+    case 'T06': impact(.7, 1.5, true); tone(t, 60, 1.5, 'sine', .8, 30); break;
+    case 'T07': impact(1, .5, true); [523, 659, 784, 1046, 1318].forEach((f, i) => tone(t + .3 + i * .18, f, .5, 'triangle', .4)); break;
+  }
+}
+/* 瀏覽器限制：第一次點擊／觸控才能出聲；切回分頁時恢復 */
+['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, () => Snd.unlock(), { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Snd.ctx) Snd.unlock(); });
+
+/* ---------- 一對一對決：由重播狀態找出「新發生」的事件 ---------- */
+const sndW = {};   // 每場對決的已見進度（第一次看到時只記錄、不播放，避免重新連線重播）
+function sndWatch(m, S, me, big) {
+  const o = { mode: 'duel', big }, w = sndW[m.id] || (sndW[m.id] = { init: false, hist: 0, done: false, cd: '' });
+  const rows = duelRows(m), now = svNow();
+  const quiet = !w.init; w.init = true;
+  const P = (id, key) => { if (!quiet) Snd.play(id, { ...o, key: m.id + ':' + key }); else Snd.seenSet.add(m.id + ':' + key); };
+  if (!w.started) { w.started = true; if (!S.hist.length && !S.rounds.length && !S.done) Snd.play('S02', { ...o, key: m.id + ':start' }); else Snd.seenSet.add(m.id + ':start'); }
+  if (me >= 0) { const ev = (rows[me] || {}).ev || {}; Object.keys(ev).filter(k => /\.at$/.test(k)).forEach(k => ev[k].l.forEach((x, i) => { if (x.ok !== undefined) P(x.ok ? 'S04' : 'S05', k + i); })); }
+  for (; w.hist < S.hist.length; w.hist++) {
+    const rec = S.hist[w.hist], L = rec.L, k = rec.K; if (!L) continue;
+    const hit = L.dmg[0] > 0 || L.dmg[1] > 0;
+    if (L.sp === 's' || L.sp === 'f') P('S12', k + ':sp'); else if (hit) P('S06', k + ':hit');
+    if (me >= 0) {
+      const z = L.z[me]; P({ P: 'S07', G: 'S08', W: 'S09', M: 'S10' }[z], k + ':z');
+      if (L.mode === 'single' && me !== L.att && (z === 'P' || z === 'G')) P('S15', k + ':def');
+      if ((rec.gain[me] || 0) > 0 || (L.dc[me] || 0) > 0) P('S11', k + ':ch');
+    }
+  }
+  if (S.stage === 'q' && S.qStart && now < S.qStart) { const n = Math.ceil((S.qStart - now) / 1000); if (n >= 1 && n <= 3) P('S03', S.K + ':cd' + n); }
+  if (S.stage === 'sc' && S.scStart && now < S.scStart && me >= 0) { const n = Math.ceil((S.scStart - now) / 1000); if (n >= 1 && n <= 3) P('S03', S.K + ':scd' + n); }
+  if (S.done && !w.done) { w.done = true; P(me < 0 || S.winner === me ? 'S13' : 'S14', 'end'); }
+}
+/* ---------- 全班打怪物：答題與怪物狀態 ---------- */
+const _bossSubmitA = ACT.bossSubmit;
+ACT.bossSubmit = function (a, timeout) {
+  const before = UI.bs && UI.bs.stage, r = _bossSubmitA.apply(this, arguments);
+  try { const B = UI.bs; if (before === 'q' && B && B.stage === 'rev' && B.last) { const k = 'boss:' + now() + ':' + (B.q && B.q.id); if (B.last.ok) { Snd.play('S04', { mode: 'boss', key: k + 'a' }); Snd.play('S06', { mode: 'boss', key: k + 'h' }); } else Snd.play('S05', { mode: 'boss', key: k + 'a' }); } } catch (e) { }
+  return r;
+};
+const sndB = {};
+function sndBossWatch() {
+  try {
+    if (!SES) return; const cid = SES.role === 'teacher' ? (UI.bigBoss ? curCls() : null) : (meSt() || {}).classId; if (!cid) return;
+    const big = SES.role === 'teacher', r = bossRunsOf(cid).slice().sort((a, b) => b.startAt - a.startAt)[0]; if (!r) return;
+    const w = sndB[r.id] || (sndB[r.id] = { enrage: false, end: false, init: false }), quiet = !w.init; w.init = true;
+    if (r.status !== 'ended' && !w.enrage && bossState(r).morale <= 0) { w.enrage = true; if (!quiet) Snd.play('T05', { mode: 'boss', big, key: r.id + ':enrage' }); }
+    if (r.status === 'ended' && !w.end) { w.end = true; if (!quiet && now() - (r.endedAt || 0) < 60000) Snd.play(r.win ? 'T07' : 'S14', { mode: 'boss', big, key: r.id + ':end' }); }
+  } catch (e) { }
+}
+setInterval(sndBossWatch, 1000);
+
+/* ---------- 音效控制介面 ---------- */
+ACT.sndTog = () => { const p = Snd.prefs(); p.on = !p.on; Snd.savePrefs(p); Snd.unlock(); if (p.on) Snd.play('S08', { force: false, mode: 'duel', big: SES && SES.role === 'teacher' }); render(); };
+ACT.sndVol = el => { const p = Snd.prefs(); p.vol = clamp(int(el.value), 0, 100); Snd.savePrefs(p); Snd.unlock(); Snd.last.S08 = 0; Snd.play('S08', { mode: 'duel', big: true, force: false }); const e = document.getElementById('sndVolN'); if (e) e.textContent = p.vol + '%'; };
+ACT.sndTest = () => { Snd.unlock(); const ok = Snd.play('S07', { force: true }); if (!ok) toast('目前沒有出聲：請確認音效已開啟、音量大於 0，且老師沒有限制', 'err'); };
+ACT.sndPolTog = el => run(() => { const c = settings(), k = el.dataset.k, def = { sndOn: true, sndFree: true, sndDuel: true, sndBoss: true, sndProj: false }; if (!(k in def)) return; c[k] = !(c[k] ?? def[k]); touch(DB.meta); });
+ACT.sndPolMax = el => run(() => { settings().sndMax = clamp(int(el.value), 0, 100); touch(DB.meta); });
+function sndCard() {
+  const pr = Snd.prefs(), pol = Snd.policy(), teacher = SES && SES.role === 'teacher', vol = Math.round(Snd.volume() * 100);
+  const tg = (k, label, on) => `<button class="btn sm ${on ? 'pri' : ''}" data-act="sndPolTog" data-k="${k}">${on ? '✓ ' : ''}${label}</button>`;
+  let h = `<div class="card"><div class="row"><b>🔊 音效</b><span class="sp"></span><button class="btn sm ${pr.on ? 'pri' : ''}" data-act="sndTog">${pr.on ? '已開啟' : '已關閉'}</button><button class="btn sm" data-act="sndTest">試聽</button></div>
+  <div class="row" style="margin-top:8px;gap:10px"><span class="xs mut">音量</span><input type="range" min="0" max="100" value="${pr.vol}" data-chg="sndVol" class="sp" ${!teacher && !pol.free ? 'disabled' : ''}><b id="sndVolN" class="xs">${pr.vol}%</b></div>
+  <div class="xs mut" style="margin-top:6px">${!pol.on ? '老師已關閉全班音效。' : !teacher && pol.proj ? '老師設定為「僅投影幕發聲」，學生裝置不出聲。' : !teacher && !pol.free ? '老師固定了音量，學生不能自行調整。' : ''}${teacher ? '老師的裝置只在「大平板模式」發聲。' : ''}${pol.max < 100 ? `老師限制最大音量 ${pol.max}%（實際 ${vol}%）。` : ''} 音效與裝置的系統音量分開控制；關閉音效不影響任何遊戲功能。</div>`;
+  if (teacher) h += `<div class="xs b" style="margin-top:10px">老師統一設定（全班）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${tg('sndOn', '全班音效', pol.on)}${tg('sndProj', '僅投影幕發聲', pol.proj)}${tg('sndFree', '學生可自行調音量', pol.free)}${tg('sndDuel', '一對一對決有音效', pol.modes.duel)}${tg('sndBoss', '打怪物有音效', pol.modes.boss)}</div>
+  <div class="row" style="margin-top:8px;gap:10px"><span class="xs mut">全班最大音量</span><input type="range" min="0" max="100" value="${pol.max}" data-chg="sndPolMax" class="sp"><b class="xs">${pol.max}%</b></div>`;
+  return h + '</div>';
+}
+const _sndArS = VIEWS.student.arena, _sndArT = VIEWS.teacher.arena;
+VIEWS.student.arena = st => { const v = _sndArS(st); return (UI.gh || arMy(st)) ? v : v + sndCard(); };
+VIEWS.teacher.arena = () => _sndArT() + sndCard();
 /* =====================================================================
  * 介面層（二）：教師端 — 總覽、極速點名網格、採集、學生管理
  * ===================================================================== */
@@ -2758,6 +2897,9 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
     });
   };
 }
+
+/* 音效設定（老師統一設定）掛在設定頁最後 */
+{ const _setS = VIEWS.teacher.set; VIEWS.teacher.set = () => _setS() + sndCard(); }
 /* =====================================================================
  * 雲端同步（Google Apps Script）、PWA 熱更新、安裝教學與純 SVG QR Code、啟動
  * ===================================================================== */
