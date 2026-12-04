@@ -101,6 +101,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 .evt{position:fixed;inset:0;z-index:150;background:radial-gradient(circle,#3b2a00cc,#020617ee);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px;animation:fade .3s}
 .evt .big{font-size:84px;animation:pop .6s}
 @media print{.side,.bnav,.top,#toast,.noprint{display:none!important}body{background:#fff;color:#000}.card{border-color:#999;background:#fff}}
+.mtex,.mf,.ms{font-family:'Times New Roman','Noto Serif TC',serif;font-size:1.05em}.mtex i{font-style:italic}.mf{display:inline-block;vertical-align:middle;text-align:center;margin:0 .12em;line-height:1.25}.mf>.mn{display:block;padding:0 .2em;border-bottom:1.5px solid currentColor}.mf>.md{display:block;padding:0 .2em}.ms{white-space:nowrap}.ms>.mr{border-top:1.5px solid currentColor;padding:0 .12em;margin-left:.04em}.mrt{margin-right:-.15em}.msup{font-size:.72em;vertical-align:super;line-height:0}.msub{font-size:.72em;vertical-align:sub;line-height:0}.mo{text-decoration:overline}.marc{display:inline-block;position:relative;padding-top:.5em}.marc:before{content:'⌒';position:absolute;top:-.25em;left:0;right:0;text-align:center;line-height:1}.mvec{display:inline-block;position:relative}.mvec:before{content:'→';position:absolute;top:-.55em;left:0;right:0;text-align:center;font-size:.7em;line-height:1}.mfn{font-style:normal;margin-right:.1em}.qimg{max-width:100%;max-height:220px;border-radius:8px;background:#fff}
 </style>
 </head>
 <body>
@@ -152,7 +153,7 @@ const UNIT_MIG = {"7|整數運算":["上1-2 整數的加減運算","上1-3 整�
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.31.0';
+const VERSION = '3.32.0';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -455,6 +456,65 @@ const sAcct = id => 's:' + id, gAcct = id => 'g:' + id;
 const ore = sid => bal(sAcct(sid), 'ORE'), gold = sid => bal(sAcct(sid), 'GOLD');
 const gOre = gid => bal(gAcct(gid), 'ORE');
 const tagS = s => s ? `${esc(classById(s.classId)?.name || '')} ${s.seat}號 ${esc(s.name)}` : '（已移除）';
+
+/* ===== 算式排版（輕量 LaTeX 子集，離線、不需外部套件）=====
+   題目、選項、詳解都可用 $...$ 包住 LaTeX：\frac{a}{b}、\sqrt{x}、\sqrt[3]{x}、x^{2}、a_{n}、\pi、\times、\div、\pm、\le、\ge、\ne、\angle、\triangle、\circ、
+   \overline{AB}、\widehat{AB}、\vec{a}、\text{文字}、\left( \right)、\sin 等。$ 之外的文字照原樣顯示，另外把「純數字分數 3/4」與「^(n−1)」自動排成分數與上標。
+   單張附圖：題目的 img 欄位（https:// 網址，或 data:image/ 小圖）。 */
+const MATH_SYM = { pi: 'π', times: '×', div: '÷', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', angle: '∠', triangle: '△', circ: '°', degree: '°', cdot: '·', infty: '∞', alpha: 'α', beta: 'β', gamma: 'γ', theta: 'θ', delta: 'δ', Delta: 'Δ', lambda: 'λ', mu: 'μ', sigma: 'σ', omega: 'ω', phi: 'φ', parallel: '∥', perp: '⊥', sim: '∼', cong: '≅', because: '∵', therefore: '∴', to: '→', rightarrow: '→', Rightarrow: '⇒', leftrightarrow: '↔', in: '∈', cup: '∪', cap: '∩', subset: '⊂', ldots: '…', cdots: '⋯', square: '□', quad: ' ', qquad: '  ', '%': '%', '&': '&', ',': ' ', ';': ' ', ' ': ' ', '!': '', '{': '{', '}': '}', '\\': ' ', '$': '$', '#': '#', '_': '_' };
+const MATH_FN = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'lim', 'min', 'max'];
+function mathTex(src) {
+  let i = 0; const n = src.length;
+  const seq = stop => { let o = ''; while (i < n && src[i] !== stop) { o += post(atom()); } return o; };
+  const grp = () => { while (src[i] === ' ') i++; if (src[i] === '{') { i++; const r = seq('}'); i++; return r; } return atom(); };
+  const post = base => {
+    let sup = '', sub = '';
+    while (i < n && (src[i] === '^' || src[i] === '_')) { const k = src[i++]; const g = grp(); if (k === '^') sup = g; else sub = g; }
+    return base + (sub ? `<sub class="msub">${sub}</sub>` : '') + (sup ? `<sup class="msup">${sup}</sup>` : '');
+  };
+  const atom = () => {
+    if (i >= n) return ''; const c = src[i++];
+    if (c === '{') { const r = seq('}'); i++; return r; }
+    if (c === '\\') {
+      let name = ''; if (/[A-Za-z]/.test(src[i] || '')) { while (i < n && /[A-Za-z]/.test(src[i])) name += src[i++]; } else name = src[i++] || '';
+      if (name === 'frac' || name === 'dfrac') { const a = grp(), b = grp(); return `<span class="mf"><span class="mn">${a}</span><span class="md">${b}</span></span>`; }
+      if (name === 'sqrt') { let idx = ''; if (src[i] === '[') { i++; let t = ''; while (i < n && src[i] !== ']') t += src[i++]; i++; idx = `<sup class="msup mrt">${esc(t)}</sup>`; } const g = grp(); return `<span class="ms">${idx}√<span class="mr">${g}</span></span>`; }
+      if (name === 'overline' || name === 'bar') return `<span class="mo">${grp()}</span>`;
+      if (name === 'widehat' || name === 'hat') return `<span class="marc">${grp()}</span>`;
+      if (name === 'vec') return `<span class="mvec">${grp()}</span>`;
+      if (name === 'text' || name === 'mathrm' || name === 'mbox') { while (src[i] === ' ') i++; if (src[i] === '{') { i++; let t = ''; while (i < n && src[i] !== '}') t += src[i++]; i++; return esc(t); } return ''; }
+      if (name === 'left' || name === 'right') { const d = src[i++] || ''; return d === '.' ? '' : esc(d === '<' ? '〈' : d); }
+      if (MATH_FN.includes(name)) return `<span class="mfn">${name}</span>`;
+      if (name in MATH_SYM) return esc(MATH_SYM[name]);
+      return esc(name.length > 1 ? '\\' + name : name);
+    }
+    if (/[A-Za-z]/.test(c)) return `<i>${c}</i>`;
+    if (c === '-') return '−';
+    return esc(c);
+  };
+  try { const out = seq(); return out; } catch (e) { return esc(src); }
+}
+/* $ 之外的一般文字：排好數字分數與 ^ 上標，其餘照原樣（已跳脫）*/
+function mathPlain(s) {
+  let out = '', last = 0; const re = /(?<![\w/.])(\d+)\/(\d+)(?![\w/])|\^\(([^)]+)\)|\^([−-]?[A-Za-z0-9]+)/g; let m;
+  while ((m = re.exec(s))) {
+    out += esc(s.slice(last, m.index));
+    if (m[1] !== undefined) out += `<span class="mf"><span class="mn">${m[1]}</span><span class="md">${m[2]}</span></span>`; else out += `<sup class="msup">${esc(m[3] ?? m[4])}</sup>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
+/* 題目／選項／詳解的顯示：有 $...$ 就排版，沒有就只做數字分數與上標 */
+function mh(text) {
+  const s = String(text ?? ''); if (!s) return '';
+  const parts = s.split(/\$([^$]+)\$/);
+  return parts.map((p, k) => k % 2 ? `<span class="mtex">${mathTex(p)}</span>` : mathPlain(p)).join('');
+}
+const qh = mh;
+function qimg(q) {   // 單張附圖：只接受 https 網址或 data:image 小圖
+  const u = String((q && q.img) || ''); if (!/^(https:\/\/[^\s"'<>]+|data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+\/=]+)$/.test(u) || u.length > 600000) return '';
+  return `<div style="text-align:center;margin:8px 0"><img class="qimg" src="${u}" alt="附圖" loading="lazy"></div>`;
+}
 /* =====================================================================
  * 經濟層：夥伴、挖礦、小組獎勵、採集、商店、道具卡狀態機
  * ===================================================================== */
@@ -1099,9 +1159,9 @@ function quizPlay(st, Q) {
   const hintCards = cardsOf(st.id).filter(c => c.itemId === 'g_hint' && c.status === 'OWNED').length, fh = freeHintsLeft(st, Q);
   return `<div class="card"><div class="row"><b>第 ${Q.i + 1} / ${Q.qs.length} 題</b><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="sp"></span><button class="btn sm" data-act="quizHint" ${(hintCards || fh) && !Q.shown ? '' : 'disabled'}>💡 提示 ×${hintCards}${fh ? ` ＋免費 ${fh}` : ''}</button></div>
   <div class="bar" style="margin:10px 0"><i style="width:${Q.i / Q.qs.length * 100}%"></i></div>${typeof AWAY_NOTE !== 'undefined' ? AWAY_NOTE : ''}${Q.aw ? `<div class="xs" style="color:var(--amber)">你已離開畫面 ${Q.aw} 次（共 ${Q.as} 秒）</div>` : ''}
-  <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${esc(q.question)}</h3>
-  ${q.options.map((o, i) => { let cls = 'opt'; if (gone.includes(i)) cls += ' gone'; if (Q.shown) { if (i === q.answerIndex) cls += ' right'; else if (i === Q.sel) cls += ' wrong'; } else if (i === Q.sel) cls += ' sel'; return `<button class="${cls}" data-act="quizPick" data-a="${i}" ${Q.shown || gone.includes(i) ? 'disabled' : ''}>${'ABCD'[i]}． ${esc(o)}</button>`; }).join('')}
-  ${Q.shown ? `<div class="card" style="margin-top:10px;border-color:${Q.sel === q.answerIndex ? 'var(--emer)' : 'var(--red)'}"><b>${Q.sel === q.answerIndex ? '✅ 答對了！' : '❌ 再接再厲'}</b><div class="sm" style="margin-top:4px">詳解：${esc(q.explanation)}</div></div><button class="btn pri" style="width:100%" data-act="quizNext">${Q.i + 1 >= Q.qs.length ? '結算戰果' : '下一題'}</button>` : `<button class="btn pri" style="width:100%;margin-top:8px" data-act="quizSubmit" ${Q.sel === null ? 'disabled' : ''}>送出答案</button>`}</div>`;
+  <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}
+  ${q.options.map((o, i) => { let cls = 'opt'; if (gone.includes(i)) cls += ' gone'; if (Q.shown) { if (i === q.answerIndex) cls += ' right'; else if (i === Q.sel) cls += ' wrong'; } else if (i === Q.sel) cls += ' sel'; return `<button class="${cls}" data-act="quizPick" data-a="${i}" ${Q.shown || gone.includes(i) ? 'disabled' : ''}>${'ABCD'[i]}． ${qh(o)}</button>`; }).join('')}
+  ${Q.shown ? `<div class="card" style="margin-top:10px;border-color:${Q.sel === q.answerIndex ? 'var(--emer)' : 'var(--red)'}"><b>${Q.sel === q.answerIndex ? '✅ 答對了！' : '❌ 再接再厲'}</b><div class="sm" style="margin-top:4px">詳解：${qh(q.explanation)}</div></div><button class="btn pri" style="width:100%" data-act="quizNext">${Q.i + 1 >= Q.qs.length ? '結算戰果' : '下一題'}</button>` : `<button class="btn pri" style="width:100%;margin-top:8px" data-act="quizSubmit" ${Q.sel === null ? 'disabled' : ''}>送出答案</button>`}</div>`;
 }
 ACT.quizPick = el => { UI.quiz.sel = int(el.dataset.a); render(); };
 ACT.quizSubmit = () => { const Q = UI.quiz; Q.ans[Q.i] = Q.sel; Q.shown = true; render(); };
@@ -1117,7 +1177,7 @@ ACT.quizNext = () => {
 function quizResult(st, Q) {
   const r = Q.res;
   return `<div class="card c"><div style="font-size:56px">${r.pct >= 80 ? '🏆' : r.pct >= 60 ? '⚔️' : '🌱'}</div><h3 style="justify-content:center">答對 ${r.correct} / ${Q.qs.length} 題（${r.pct} 分）</h3><div style="font-size:24px" class="pos b">+${r.exp} EXP</div>${r.pv ? `<div class="xs mut">🔭 預習挑戰（EXP 減半）・本單元累計 ${r.total.c}/${r.total.n} 題</div>` : ''}${r.title ? `<div class="chip e" style="margin-top:6px">🎖️ 獲得稱號：${esc(r.title)}（+5 EXP）</div>` : ''}${r.noComp ? '<div class="xs mut">還沒有主戰夥伴，EXP 無處可灌注（請先孵化夥伴）</div>' : ''}${r.capped ? '<div class="xs mut">已達今日練習 EXP 上限</div>' : ''}<div class="xs mut">EXP 已灌注給主戰夥伴</div></div>
-  ${Q.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${Q.ans[i] === q.answerIndex ? 'e' : 'r'}">${Q.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${esc(q.unit)}</span></div><div style="margin:6px 0">${esc(q.question)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${esc(q.options[q.answerIndex])}</b>${Q.ans[i] !== q.answerIndex ? `　你的答案：${'ABCD'[Q.ans[i]]}．${esc(q.options[Q.ans[i]])}` : ''}</div><div class="xs mut" style="margin-top:4px">${esc(q.explanation)}</div></div>`).join('')}
+  ${Q.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${Q.ans[i] === q.answerIndex ? 'e' : 'r'}">${Q.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${esc(q.unit)}</span></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b>${Q.ans[i] !== q.answerIndex ? `　你的答案：${'ABCD'[Q.ans[i]]}．${qh(q.options[Q.ans[i]])}` : ''}</div><div class="xs mut" style="margin-top:4px">${qh(q.explanation)}</div></div>`).join('')}
   <button class="btn pri" style="width:100%" data-act="quizDone">再來一回</button>`;
 }
 ACT.quizDone = () => { UI.quiz = null; render(); };
@@ -1640,12 +1700,12 @@ function bossStudentView(st) {
     if (B.stage === 'pick') return head + me + `<div class="card"><b>選擇這一題的難度</b><div class="xs mut">難度越高傷害越大，但答錯扣的士氣也越多</div><div class="grid g3" style="margin-top:8px">${[1, 2, 3].map(d => `<button class="btn" style="padding:14px 6px" data-act="bossDiff" data-a="${d}"><div style="font-size:20px">${'★'.repeat(d)}</div><div class="xs">傷害 ×${BOSS_DIFF[d].m}</div><div class="xs mut">錯 −${BOSS_DIFF[d].loss} 士氣</div><div class="xs mut">${settings()['battleSec' + d] ?? BT_SEC[d]} 秒</div></button>`).join('')}</div><button class="btn sm" style="margin-top:10px" data-act="bossLeave">先休息一下</button>${AWAY_NOTE}</div>`;
     const q = B.q;
     if (B.stage === 'q') return head + me + `<div class="card"><div class="row"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(B.d)}</span><span class="sp"></span><b style="font-size:20px">⏱ <span id="bst">${Math.max(0, Math.ceil((B.deadline - now()) / 1000))}</span> 秒</b></div>
-    <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${esc(q.question)}</h3>
-    ${q.options.map((o, i) => `<button class="opt ${B.gone.includes(i) ? 'gone' : i === B.sel ? 'sel' : ''}" data-act="bossPick" data-a="${i}" ${B.gone.includes(i) ? 'disabled' : ''}>${'ABCD'[i]}． ${esc(o)}</button>`).join('')}
+    <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}
+    ${q.options.map((o, i) => `<button class="opt ${B.gone.includes(i) ? 'gone' : i === B.sel ? 'sel' : ''}" data-act="bossPick" data-a="${i}" ${B.gone.includes(i) ? 'disabled' : ''}>${'ABCD'[i]}． ${qh(o)}</button>`).join('')}
     <button class="btn pri" style="width:100%;margin-top:8px" data-act="bossSubmit" ${B.sel === null ? 'disabled' : ''}>出招！</button>${AWAY_NOTE}</div>`;
     const L = B.last;
     return head + me + `<div class="card"><b>${L.ok ? '✅ 命中！' : (L.timeout ? '⏱ 時間到' : '❌ 答錯了')}</b><div class="sm" style="margin-top:6px">${L.ok ? `對怪物造成 <b class="pos">${L.dm}</b> 傷害` : `全班士氣 <b class="neg">−${L.loss}</b>`}${L.heal ? `，全班士氣 +${L.heal}` : ''}</div>${L.tag.map(x => `<div class="xs" style="color:var(--amber)">✨ ${esc(x)}</div>`).join('')}
-    <div class="sm" style="margin-top:8px">正確答案：${'ABCD'[q.answerIndex]}．${esc(q.options[q.answerIndex])}<br>詳解：${esc(q.explanation)}</div></div><button class="btn pri" style="width:100%" data-act="bossNext">下一題</button>`;
+    <div class="sm" style="margin-top:8px">正確答案：${'ABCD'[q.answerIndex]}．${qh(q.options[q.answerIndex])}<br>詳解：${qh(q.explanation)}</div></div><button class="btn pri" style="width:100%" data-act="bossNext">下一題</button>`;
   }
   /* 戰鬥已結束：顯示戰果（最近一場、7 天內、自己有參戰） */
   const last = bossRunsOf(st.classId).filter(x => bossMine(x, st) && bossMine(x, st).n).pop();
@@ -1694,7 +1754,7 @@ function bossBoard(r, big) {
   const miss = r.status === 'ended' ? bossMissed(r, S) : [];
   return `<div class="card" style="border-color:var(--red)">${bossHead(r, big)}<div class="row xs mut" style="margin-top:8px"><span>參戰 ${joined} / 出席 ${(r.present || []).length} 人</span><span>累計答題 ${S.n}（答對 ${S.ok}${S.n ? '，' + Math.round(S.ok / S.n * 100) + '%' : ''}）</span></div></div>
   ${r.status === 'ended' ? '' : `<div class="card"><b>戰況</b>${feed}</div>`}${bossLists(r, big)}${bossAway(S)}
-  ${r.status === 'ended' ? `<div class="card"><h3>全班答錯率最高的題目</h3>${miss.map((x, i) => `<div style="margin:8px 0;padding-bottom:8px;border-bottom:1px solid var(--bd)"><div class="row xs"><span class="chip r">${i + 1}</span><span class="chip s">${esc(x.q.unit)}</span><span class="chip">答錯 ${x.w} / ${x.a}（${Math.round(x.rate * 100)}%）</span></div><div class="sm" style="margin-top:4px">${esc(x.q.question)}</div><div class="xs" style="color:var(--emer);margin-top:3px">正確答案：${'ABCD'[x.q.answerIndex]}．${esc(x.q.options[x.q.answerIndex])}</div><div class="xs mut">${esc(x.q.explanation)}</div></div>`).join('') || '<div class="xs mut">沒有答錯的題目，全班太強了！</div>'}</div>` : ''}`;
+  ${r.status === 'ended' ? `<div class="card"><h3>全班答錯率最高的題目</h3>${miss.map((x, i) => `<div style="margin:8px 0;padding-bottom:8px;border-bottom:1px solid var(--bd)"><div class="row xs"><span class="chip r">${i + 1}</span><span class="chip s">${esc(x.q.unit)}</span><span class="chip">答錯 ${x.w} / ${x.a}（${Math.round(x.rate * 100)}%）</span></div><div class="sm" style="margin-top:4px">${qh(x.q.question)}</div><div class="xs" style="color:var(--emer);margin-top:3px">正確答案：${'ABCD'[x.q.answerIndex]}．${qh(x.q.options[x.q.answerIndex])}</div><div class="xs mut">${qh(x.q.explanation)}</div></div>`).join('') || '<div class="xs mut">沒有答錯的題目，全班太強了！</div>'}</div>` : ''}`;
 }
 function bossAway(S) {
   const a = S.rows.filter(h => h.aw > 0).sort((x, y) => (y.as || 0) - (x.as || 0));
@@ -1867,7 +1927,7 @@ function arPickQs(cid, grade, bo) {
     let q = (low.length && Math.random() * 100 < pct) ? low[Math.floor(Math.random() * low.length)] : bag.pop();
     if (used.has(q.id) && used.size < pool.length) continue; used.add(q.id); if (used.size >= pool.length) used.clear();
     const idx = shuffle([0, 1, 2, 3]), opts = idx.map(k => q.options[k]);
-    qs.push({ id: q.id, question: q.question, options: opts, unit: q.unit, difficulty: q.difficulty || 2 }); c.push(idx.indexOf(q.answerIndex)); x.push(q.explanation || '');
+    qs.push({ id: q.id, question: q.question, img: /^https:\/\//.test(q.img || '') ? q.img : '', options: opts, unit: q.unit, difficulty: q.difficulty || 2 }); c.push(idx.indexOf(q.answerIndex)); x.push(q.explanation || '');
   }
   return { qs, keys: { c, x }, pool: pool.length };
 }
@@ -1969,7 +2029,7 @@ function arJudgeTxt(z) { return z ? `${z === 'P' ? '🎯' : z === 'G' ? '✅' : 
 function arReveal(m, S, rec, me) {
   const nm = arNames(m, S), info = arRevInfo(m, S, rec, me), q = rec.q, L = rec.L, A = rec.A;
   const who = i => i === me ? '你' : nm[i], att = A.mode === 'dual' ? '雙重攻擊！雙方同時答對' : A.mode === 'single' ? `${who(A.pri)}先答對，取得攻擊優先權` : '雙方都沒有答對，本題不產生攻擊';
-  const opts = q.options.map((o, i) => { const hit = info && i === info.c, mine = me >= 0 && rec.att[me].some(x => x.a === i), foe = me >= 0 && rec.att[1 - me].some(x => x.a === i); return `<div class="row xs" style="gap:8px;margin:3px 0;color:${hit ? 'var(--emer)' : 'var(--mut)'}"><b>${'ABCD'[i]}．${esc(o)}</b><span class="sp"></span>${hit ? '<span class="chip e">正解</span>' : ''}${mine ? '<span class="chip">你選</span>' : ''}${foe ? '<span class="chip">對手選</span>' : ''}</div>`; }).join('');
+  const opts = q.options.map((o, i) => { const hit = info && i === info.c, mine = me >= 0 && rec.att[me].some(x => x.a === i), foe = me >= 0 && rec.att[1 - me].some(x => x.a === i); return `<div class="row xs" style="gap:8px;margin:3px 0;color:${hit ? 'var(--emer)' : 'var(--mut)'}"><b>${'ABCD'[i]}．${qh(o)}</b><span class="sp"></span>${hit ? '<span class="chip e">正解</span>' : ''}${mine ? '<span class="chip">你選</span>' : ''}${foe ? '<span class="chip">對手選</span>' : ''}</div>`; }).join('');
   let combat = '';
   if (L) {
     const sp = L.sp === 's' ? `「${esc(m.ghost || !S.f ? '必殺技' : '必殺技')}」` : L.sp === 'f' ? '「終結一擊」' : '';
@@ -1977,7 +2037,7 @@ function arReveal(m, S, rec, me) {
       : `<div class="sm" style="margin-top:6px">${esc(who(L.att))}${sp}　攻擊 ${arJudgeTxt(L.z[L.att])}　／　${esc(who(1 - L.att))} 防守 ${arJudgeTxt(L.z[1 - L.att])}<br>對 ${esc(who(1 - L.att))} 造成 <b class="pos">${L.dmg[1 - L.att]}</b> 傷害${L.blocked ? '（終結一擊被 Perfect 格擋！）' : ''}</div>`;
   }
   const gain = [0, 1].map(i => (rec.gain[i] + (L ? L.dc[i] : 0))); const gtxt = `🔥 必殺蓄力：${esc(who(0))} +${gain[0]}%、${esc(who(1))} +${gain[1]}%`;
-  return `<div class="card"><div class="row xs"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="chip">第 ${rec.r} 局・第 ${rec.n + 1} 題</span></div><div style="margin:8px 0">${esc(q.question)}</div>${opts}
+  return `<div class="card"><div class="row xs"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="chip">第 ${rec.r} 局・第 ${rec.n + 1} 題</span></div><div style="margin:8px 0">${qh(q.question)}${qimg(q)}</div>${opts}
   <div class="sm" style="margin-top:6px"><b>${att}</b></div>${combat}<div class="xs mut" style="margin-top:4px">${gtxt}</div>${info && info.x ? `<div class="xs mut" style="margin-top:4px">詳解：${esc(info.x)}</div>` : ''}</div>`;
 }
 function arScanHtml(m, S, me, kind) {
@@ -2013,9 +2073,9 @@ function arPanel(m, S, me) {
       const q = S.q, started = S.qStart && dEl(m, S.qStart) >= 0, ev = i >= 0 ? ((duelRows(m)[i] || {}).ev || {}) : {}, my = (ev[S.K + '.at'] || { l: [] }).l, done = !!ev[S.K + '.fin'];
       if (!q) return box('等待開始…');
       if (!S.qStart || !started) { const cd = S.qStart ? Math.ceil(-dEl(m, S.qStart) / 1000) : 0; return box(`第 ${S.r} 局・第 ${S.n + 1} 題`, S.qStart ? `<span style="font-size:32px" id="arCd">${cd}</span>` : '同步中…'); }
-      if (i < 0) return `<div class="card"><div class="row xs"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="sp"></span><b>⏱ <span id="arq">${Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000))}</span> 秒</b></div><h3 style="font-size:20px;line-height:1.6;margin:10px 0">${esc(q.question)}</h3>${q.options.map((o, k) => `<div class="opt">${'ABCD'[k]}． ${esc(o)}</div>`).join('')}</div>`;
+      if (i < 0) return `<div class="card"><div class="row xs"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="sp"></span><b>⏱ <span id="arq">${Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000))}</span> 秒</b></div><h3 style="font-size:20px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}${q.options.map((o, k) => `<div class="opt">${'ABCD'[k]}． ${qh(o)}</div>`).join('')}</div>`;
       const left = Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000));
-      return `<div class="card"><div class="row"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="sp"></span><b style="font-size:20px">⏱ <span id="arq">${left}</span> 秒</b></div><h3 style="font-size:17px;line-height:1.6;margin:10px 0">${esc(q.question)}</h3>${q.options.map((o, k) => { const tried = my.find(x => x.a === k), bad = tried && tried.ok === 0, good = tried && tried.ok === 1; return `<button class="opt ${good ? 'sel' : bad ? 'gone' : ''}" data-act="arOpt" data-a="${k}" ${tried || done ? 'disabled' : ''}>${'ABCD'[k]}． ${esc(o)}${good ? ' ✅' : bad ? ' ❌' : tried ? ' …' : ''}</button>`; }).join('')}<div class="xs mut" style="margin-top:6px">${done ? '已鎖定，等待對手或時間結束…' : '答錯可以再選其他選項；先答對的人取得攻擊優先權。'}</div>${typeof AWAY_NOTE !== 'undefined' ? AWAY_NOTE : ''}</div>`;
+      return `<div class="card"><div class="row"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span><span class="sp"></span><b style="font-size:20px">⏱ <span id="arq">${left}</span> 秒</b></div><h3 style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}${q.options.map((o, k) => { const tried = my.find(x => x.a === k), bad = tried && tried.ok === 0, good = tried && tried.ok === 1; return `<button class="opt ${good ? 'sel' : bad ? 'gone' : ''}" data-act="arOpt" data-a="${k}" ${tried || done ? 'disabled' : ''}>${'ABCD'[k]}． ${qh(o)}${good ? ' ✅' : bad ? ' ❌' : tried ? ' …' : ''}</button>`; }).join('')}<div class="xs mut" style="margin-top:6px">${done ? '已鎖定，等待對手或時間結束…' : '答錯可以再選其他選項；先答對的人取得攻擊優先權。'}</div>${typeof AWAY_NOTE !== 'undefined' ? AWAY_NOTE : ''}</div>`;
     }
     case 'sp': {
       const att = S.A.pri, kn = S.canSp === 'f' ? '終結一擊' : '必殺技', left = Math.max(0, DC.SPECIAL_DECISION_WINDOW_SEC - dEl(m, S.spStart) / 1000);
@@ -2756,24 +2816,24 @@ VIEWS.teacher.bank = () => {
   const cnt = k => [...BUILTIN_QUESTIONS, ...DB.customQuestions.filter(q => !q.deleted)].filter(q => q.grade === k).length;
   return `<div class="card"><h3>${ic('book')}108 課綱題庫（共 ${BUILTIN_QUESTIONS.length + DB.customQuestions.filter(q => !q.deleted).length} 題，啟用 ${allQuestions().length}）</h3><div class="row"><button class="btn sm pri" data-act="qAdd">${ic('plus', 'sm')}新增單題</button><button class="btn sm" data-act="qImport">${ic('upload', 'sm')}批次匯入 JSON／CSV／試算表</button><button class="btn sm" data-act="qExport">${ic('down', 'sm')}匯出 JSON</button></div>
   <div class="tabs" style="margin-top:10px">${[7, 8, 9].map(k => `<button class="btn ${g === k ? 'on' : ''}" data-act="qGrade" data-a="${k}">${k} 年級（${cnt(k)}）</button>`).join('')}</div>
-  <div class="scroll"><table><tr><th>啟用</th><th>單元</th><th>題目</th><th>難</th></tr>${list.map(q => `<tr><td><input type="checkbox" style="width:auto" data-chg="qToggle" data-a="${q.id}" ${!DB.qState.off[q.id] && q.enabled !== false ? 'checked' : ''}></td><td class="xs">${esc(q.unit)}</td><td>${esc(q.question)}${q.source === 'custom' ? ' <span class="chip s">自訂</span>' : ''}</td><td>${'★'.repeat(q.difficulty)}</td></tr>`).join('')}</table></div></div>`;
+  <div class="scroll"><table><tr><th>啟用</th><th>單元</th><th>題目</th><th>難</th></tr>${list.map(q => `<tr><td><input type="checkbox" style="width:auto" data-chg="qToggle" data-a="${q.id}" ${!DB.qState.off[q.id] && q.enabled !== false ? 'checked' : ''}></td><td class="xs">${esc(q.unit)}</td><td>${qh(q.question)}${q.source === 'custom' ? ' <span class="chip s">自訂</span>' : ''}</td><td>${'★'.repeat(q.difficulty)}</td></tr>`).join('')}</table></div></div>`;
 };
 ACT.qGrade = el => { UI.bg = el.dataset.a; render(); };
 ACT.qToggle = el => run(() => { const id = el.dataset.a; if (el.checked) delete DB.qState.off[id]; else DB.qState.off[id] = 1; touch(DB.qState); audit('Q_TOGGLE', id); });
 function normQ(o) {
-  const q = { id: 'C' + uid('').slice(1), grade: int(o.grade), unit: String(o.unit || '自訂').trim(), difficulty: clamp(int(o.difficulty) || 1, 1, 3), question: String(o.question || '').trim(), options: (o.options || []).map(x => String(x).trim()), answerIndex: int(o.answerIndex), explanation: String(o.explanation || '').trim(), enabled: true, source: 'custom', _u: now() };
+  const q = { id: 'C' + uid('').slice(1), grade: int(o.grade), unit: String(o.unit || '自訂').trim(), difficulty: clamp(int(o.difficulty) || 1, 1, 3), question: String(o.question || '').trim(), options: (o.options || []).map(x => String(x).trim()), answerIndex: int(o.answerIndex), explanation: String(o.explanation || '').trim(), img: /^https:\/\/[^\s"'<>]+$/.test(String(o.img || '').trim()) ? String(o.img).trim() : '', enabled: true, source: 'custom', _u: now() };
   if (![7, 8, 9].includes(q.grade)) throw new Error('年級需為 7/8/9'); if (!q.question) throw new Error('缺題幹'); if (q.options.length !== 4 || q.options.some(x => !x)) throw new Error('需要 4 個選項'); if (q.answerIndex < 0 || q.answerIndex > 3) throw new Error('正解索引需為 0~3'); return q;
 }
 ACT.qAdd = async () => {
-  const f = await formBox('新增單題', [{ k: 'grade', label: '年級', type: 'select', value: UI.bg || 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }, { k: 'unit', label: '學習單元' }, { k: 'difficulty', label: '難易度', type: 'select', value: 2, options: [[1, '★ 易'], [2, '★★ 中'], [3, '★★★ 難']] }, { k: 'question', label: '題幹', type: 'textarea' }, { k: 'a', label: '選項 A（正確答案請放這裡之外的位置也可）' }, { k: 'b', label: '選項 B' }, { k: 'c', label: '選項 C' }, { k: 'd', label: '選項 D' }, { k: 'ans', label: '正解', type: 'select', options: [[0, 'A'], [1, 'B'], [2, 'C'], [3, 'D']] }, { k: 'ex', label: '詳細解析', type: 'textarea' }]); if (!f) return;
+  const f = await formBox('新增單題', [{ k: 'grade', label: '年級', type: 'select', value: UI.bg || 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }, { k: 'unit', label: '學習單元' }, { k: 'difficulty', label: '難易度', type: 'select', value: 2, options: [[1, '★ 易'], [2, '★★ 中'], [3, '★★★ 難']] }, { k: 'question', label: '題幹（算式可用 $\\frac{1}{2}$、$\\sqrt{3}$、$x^{2}$ 排版；沒有 $ 的 3/4 也會自動排成分數）', type: 'textarea' }, { k: 'img', label: '附圖網址（選填，https:// 開頭的一張圖）' }, { k: 'a', label: '選項 A（正確答案請放這裡之外的位置也可）' }, { k: 'b', label: '選項 B' }, { k: 'c', label: '選項 C' }, { k: 'd', label: '選項 D' }, { k: 'ans', label: '正解', type: 'select', options: [[0, 'A'], [1, 'B'], [2, 'C'], [3, 'D']] }, { k: 'ex', label: '詳細解析', type: 'textarea' }]); if (!f) return;
   run(() => { DB.customQuestions.push(normQ({ ...f, options: [f.a, f.b, f.c, f.d], answerIndex: f.ans, explanation: f.ex })); audit('Q_ADD', f.question.slice(0, 30)); }, '題目已新增');
 };
 ACT.qImport = async () => {
-  const f = await formBox('批次匯入題庫', [{ k: 'url', label: 'Google 試算表連結（選填，需公開檢視）' }, { k: 't', label: '或貼上 JSON 陣列／CSV', type: 'textarea', ph: 'CSV 欄位：年級,單元,難易度,題幹,A,B,C,D,正解(A-D),解析' }, { k: 'fh', type: 'html', html: '<label>或選擇檔案（.json / .csv / .xlsx）</label><input id="qfile" type="file" accept=".json,.csv,.xlsx,.txt">' }], '匯入'); if (!f) return;
+  const f = await formBox('批次匯入題庫', [{ k: 'url', label: 'Google 試算表連結（選填，需公開檢視）' }, { k: 't', label: '或貼上 JSON 陣列／CSV', type: 'textarea', ph: 'CSV 欄位：年級,單元,難易度,題幹,A,B,C,D,正解(A-D),解析,附圖網址(選填)；算式可用 $\\frac{1}{2}$' }, { k: 'fh', type: 'html', html: '<label>或選擇檔案（.json / .csv / .xlsx）</label><input id="qfile" type="file" accept=".json,.csv,.xlsx,.txt">' }], '匯入'); if (!f) return;
   try {
     let items = [], rows = null; const file = $('#qfile')?.files?.[0];
     if (f.url.trim()) rows = await fetchSheetCSV(f.url.trim()); else if (file) { if (/\.xls/i.test(file.name)) rows = await readXlsx(file); else { const tx = await file.text(); if (/\.json$/i.test(file.name) || /^\s*[\[{]/.test(tx)) items = JSON.parse(tx); else rows = parseCSV(tx); } } else if (f.t.trim()) { if (/^\s*[\[{]/.test(f.t)) items = JSON.parse(f.t); else rows = parseCSV(f.t); }
-    if (rows) { const body = /年級|grade/i.test(rows[0][0]) ? rows.slice(1) : rows; items = body.map(r => ({ grade: r[0], unit: r[1], difficulty: r[2], question: r[3], options: [r[4], r[5], r[6], r[7]], answerIndex: /^[A-Da-d]$/.test(String(r[8]).trim()) ? 'abcd'.indexOf(String(r[8]).trim().toLowerCase()) : int(r[8]) - (int(r[8]) >= 1 && int(r[8]) <= 4 ? 1 : 0), explanation: r[9] })); }
+    if (rows) { const body = /年級|grade/i.test(rows[0][0]) ? rows.slice(1) : rows; items = body.map(r => ({ grade: r[0], unit: r[1], difficulty: r[2], question: r[3], options: [r[4], r[5], r[6], r[7]], answerIndex: /^[A-Da-d]$/.test(String(r[8]).trim()) ? 'abcd'.indexOf(String(r[8]).trim().toLowerCase()) : int(r[8]) - (int(r[8]) >= 1 && int(r[8]) <= 4 ? 1 : 0), explanation: r[9], img: r[10] })); }
     if (!Array.isArray(items)) items = [items]; const ok = [], bad = []; items.forEach((o, i) => { try { ok.push(normQ(o)); } catch (e) { bad.push(`#${i + 1} ${e.message}`); } });
     if (!ok.length) throw new Error('沒有可匯入的題目。' + bad.slice(0, 3).join('；'));
     run(() => { DB.customQuestions.push(...ok); audit('Q_IMPORT', ok.length + ' 題'); }, `已匯入 ${ok.length} 題` + (bad.length ? `（略過 ${bad.length} 題）` : ''));
