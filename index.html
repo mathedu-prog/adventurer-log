@@ -72,6 +72,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 .seat .pt{font-size:12px;color:var(--amber)}.seat.leave{opacity:.6;border-style:dashed;background:#1e293b}.seat.leave .no{color:var(--mut)}
 /* 夥伴 */
 .pet{font-size:64px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6));display:inline-block;animation:bob 3s ease-in-out infinite}
+.pet .pimg{width:auto;display:block;max-width:100%}
 .pet.shiny{filter:drop-shadow(0 0 12px #fbbf24) saturate(1.5) hue-rotate(-10deg) brightness(1.15)}
 @keyframes bob{50%{transform:translateY(-6px)}}
 .stars{color:var(--amber);letter-spacing:2px}.stars .off{color:var(--s3)}
@@ -155,7 +156,7 @@ const UNIT_MIG = {"7|整數運算":["上1-2 整數的加減運算","上1-3 整�
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.36.0';
+const VERSION = '3.37.0';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -220,6 +221,8 @@ const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hid
 const STAR_TH = [0, 150, 380, 680, 1000];                      // 1~5 星 EXP 門檻
 const PRICE = { evolve: { 7: { ore: 140, gold: 100 }, 8: { ore: 240, gold: 180 } }, hatch: { ore: 100, gold: 80 }, shiny: { ore: 350, gold: 250 }, zodiac: { ore: 320, gold: 220 } };
 const MAX_COMP = 3;
+/* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
+const PET_ART = { mine: ['img/mine_1.webp', 'img/mine_2.webp', 'img/mine_3.webp'] };
 const LINES = {
   mine:   { name: '勤勉挖掘派', el: '土行', names: ['小土撥鼠', '穿山甲騎士', '大地巨象'], em: ['🦫', '🦔', '🐘'], pas: '訂正類任務 EXP +20%' },
   collect:{ name: '敏銳採集派', el: '金行', names: ['機靈松鼠', '獵豹斥候', '金雕領主'], em: ['🐿️', '🐆', '🦅'], pas: '線上練習 EXP +10%' },
@@ -683,6 +686,8 @@ function compDef(c) {
   const L = LINES[c.line], i = clamp(c.stage - 7, 0, 2);
   return { name: L.names[i], em: L.em[i], pas: L.pas, aura: {}, tag: L.name + '・' + L.el };
 }
+const compArt = c => c.kind === 'zoo' && PET_ART[c.line] ? PET_ART[c.line][clamp(c.stage - 7, 0, 2)] || '' : '';
+const artImg = (src, em, px) => src ? `<img class="pimg" src="${src}" alt="${em}" style="height:${px}px" onerror="this.replaceWith(document.createTextNode('${em}'))">` : em;
 const compExp = c => bal('x:' + c.id, 'EXP');
 function compStars(c) {   // 星等 = 本階段 EXP（扣除進化基準）對照門檻
   const e = Math.max(0, compExp(c) - (c.baseExp || 0)); let s = 1;
@@ -1210,7 +1215,7 @@ ACT.loginTeacher = async () => {
 const money = (n, cur) => `<span class="${cur === 'ORE' ? 'ore' : 'gold'} b">${n}</span>`;
 function petBox(c, big = false) {
   const d = compDef(c); const s = compStars(c);
-  return `<div class="pet ${c.shiny ? 'shiny' : ''}" style="font-size:${big ? 72 : 56}px">${d.em}</div>`;
+  return `<div class="pet ${c.shiny ? 'shiny' : ''}" style="font-size:${big ? 72 : 56}px">${artImg(compArt(c), d.em, big ? 120 : 92)}</div>`;
 }
 function expBar(c) { const s = compStars(c); const pct = s.next ? Math.round((s.exp - STAR_TH[s.star - 1]) / (s.next - STAR_TH[s.star - 1]) * 100) : 100; return `<div class="bar am"><i style="width:${pct}%"></i></div><div class="xs mut">${s.exp} EXP${s.next ? ' / 下一星 ' + s.next : '（滿星）'}</div>`; }
 function shopBanner() { return shopOpen() ? '' : `<div class="banner">${ic('lock')}<b>🔒 老師已暫時關閉商店（上課專注時段）</b></div>`; }
@@ -1472,7 +1477,7 @@ function battleStats(sid) {
 }
 function mkFighter(c, name, star) {
   const cc = star ? { ...c, _star: star } : c, s = compStats(cc);
-  return { name, em: compDef(c).em, elem: compElem(c), line: c.kind === 'zoo' ? c.line : '', zid: c.kind === 'zodiac' ? c.zid : '', hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd, streak: 0, shield: false, timeCut: 0, retryUsed: false };
+  return { name, em: compDef(c).em, art: compArt(c), elem: compElem(c), line: c.kind === 'zoo' ? c.line : '', zid: c.kind === 'zodiac' ? c.zid : '', hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd, streak: 0, shield: false, timeCut: 0, retryUsed: false };
 }
 function balanceFighters(a, b, capPct = .15) {   // 公平化：任一屬性差距不超過 capPct（競技場對決 5%）
   ['hp', 'atk', 'def', 'spd'].forEach(k => { const cap = Math.round(Math.min(a[k], b[k]) * (1 + capPct)); if (a[k] > cap) a[k] = cap; if (b[k] > cap) b[k] = cap; });
@@ -2166,7 +2171,7 @@ const arSideTxt = s => s === 'L' ? '左側' : '右側';
 function arNames(m, S) { return [arName(m.p1), m.ghost ? m.gc.name : arName(m.p2)]; }
 function arFighterBox(m, S, i, me, col, nm) {
   const f = S.f && S.f[i], R = S.R || duelNewRound(), side = S.sides ? S.sides[i] : '';
-  const em = f ? `<div style="font-size:40px">${f.em}</div>` : '<div style="font-size:40px">❔</div>';
+  const em = f ? `<div style="font-size:40px">${artImg(f.art, f.em, 56)}</div>` : '<div style="font-size:40px">❔</div>';
   return `<div style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
 }
 function arHead(m, S, me) {
