@@ -153,7 +153,7 @@ const UNIT_MIG = {"7|整數運算":["上1-2 整數的加減運算","上1-3 整�
 /* =====================================================================
  * 冒險者學習紀錄所 V3.5 — 核心層：工具、圖示、常數、資料庫、不可竄改流水帳
  * ===================================================================== */
-const VERSION = '3.32.0';
+const VERSION = '3.32.1';
 const LS_SHARED = 'advlog35_shared';
 const sharedMode = () => { try { return localStorage.getItem(LS_SHARED) === '1'; } catch (e) { return false; } };
 const LS_DB = 'advlog35_db', LS_CFG = 'advlog35_cfg', LS_SES = 'advlog35_ses';
@@ -2228,7 +2228,7 @@ render = function () { _renderA(); try { arLoop(); if (document.getElementById('
    輕量化：全部用 Web Audio API 即時合成（零音檔、零 BGM、零載入）；事件由有效遊戲事件觸發，不等待音效結束。
    控制：學生個人偏好（這台裝置）＋ 老師統一設定（全班開關、最大音量、學生可否調整、僅投影幕發聲、各模式是否允許）。
    防重播：同一事件鍵只播一次（重新連線／重繪／重新同步不會重播）；同類音效 150ms 節流；最多同時 4 軌，高優先權可蓋過低優先權。 */
-const AUDIO_CONFIG = { BGM_ENABLED_V1: false, DEFAULT_VOLUME: 60, MAX_VOICES: 4, THROTTLE_MS: 150, DEDUP_KEEP: 400, MASTER_GAIN: .5 };
+const AUDIO_CONFIG = { BGM_ENABLED_V1: false, DEFAULT_VOLUME: 80, MAX_VOICES: 4, THROTTLE_MS: 150, DEDUP_KEEP: 400, MASTER_GAIN: 1 };
 /* 優先權：P1 大招 > P2 個人必殺 > P3 勝負 > P4 命中／Perfect > P5 答題／防守 > P6 Good／Weak／Miss／按鈕 */
 const SND = {
   S01: { n: '按鈕', p: 6, d: .05 }, S02: { n: '對戰開始', p: 5, d: .5 }, S03: { n: '倒數', p: 5, d: .1 }, S04: { n: '答對', p: 5, d: .25 }, S05: { n: '答錯', p: 5, d: .2 },
