@@ -644,8 +644,140 @@ Object.assign(RC_GEN, {
     if (r() < .5) { const c = rcPick(r, 2, 5), V = rcOne(r, ['x', 'a', 'y']); return [`展開 $(${c}${V})^{${n}}$，結果為何？`, `$${c ** n}${V}^{${n}}$`, [[`$${c * n}${V}^{${n}}$`, '把指數乘在係數上，而不是係數乘方'], [`$${c}${V}^{${n}}$`, '係數沒有一起乘方'], [`$${c ** n}${V}$`, '變數的指數漏掉了'], `$${c + n}${V}^{${n}}$`], '【(ab)ⁿ = aⁿbⁿ】括號裡每一個因數（包含係數）都要乘方。', `$(${c}${V})^{${n}}=${c}^{${n}}\\times ${V}^{${n}}=${c ** n}${V}^{${n}}$。`]; }
     const m = rcPick(r, 2, 4); return [`展開 $(x^{${m}}y)^{${n}}$，結果為何？`, `$x^{${m * n}}y^{${n}}$`, [[`$x^{${m + n}}y^{${n}}$`, '指數相加而不是相乘'], [`$x^{${m * n}}y$`, '漏掉 y 的乘方'], [`$x^{${m}}y^{${n}}$`, '只對括號外面的 y 乘方，x 沒有'], `$x^{${m * n}}y^{${m * n}}$`], '【(aᵇ)ⁿ = aᵇⁿ，(ab)ⁿ = aⁿbⁿ】括號裡每個因式的指數都要乘上 n。', `$(x^{${m}}y)^{${n}}=x^{${m}\\times ${n}}y^{${n}}=x^{${m * n}}y^{${n}}$。`]; }]
 });
+/* ===== 108 課綱圖形題：盒狀圖（D-9-1）、線對稱（S-7-4、S-7-5、S-8-11）、展開圖（S-9-13）=====
+   全部用 SVG 現場繪圖，數字隨機，答案由程式計算。 */
+const rcNum = v => String(+(+v).toFixed(2));
+const rc1 = v => +(+v).toFixed(1);
+const rcQuart = x => { const n = x.length, h = n >> 1, med = a => { const m = a.length; return m % 2 ? a[(m - 1) / 2] : (a[m / 2 - 1] + a[m / 2]) / 2; }; return { q1: med(x.slice(0, h)), q2: med(x), q3: med(x.slice(n - h)) }; };   // 資料個數為奇數時，中位數不算進上下兩半
+const rcPg = (pts, fill = '#eef4ff') => `<polygon points="${pts.map(p => rc1(p[0]) + ',' + rc1(p[1])).join(' ')}" fill="${fill}" stroke="#111" stroke-width="2"/>`;
+const rcLn = (x1, y1, x2, y2, o = 'stroke="#111" stroke-width="2"') => `<line x1="${rc1(x1)}" y1="${rc1(y1)}" x2="${rc1(x2)}" y2="${rc1(y2)}" ${o}/>`;
+const rcDash = (x1, y1, x2, y2, c = '#dc2626') => rcLn(x1, y1, x2, y2, `stroke="${c}" stroke-width="2" stroke-dasharray="6 4"`);
+const rcRt = (x, y, dx, dy) => `<path d="M${rc1(x + dx * 10)},${rc1(y)} L${rc1(x + dx * 10)},${rc1(y + dy * 10)} L${rc1(x)},${rc1(y + dy * 10)}" fill="none" stroke="#111"/>`;   // 直角記號：頂點 (x,y)，往 dx、dy 方向
+const rcBoxSvg = (mn, q1, md, q3, mx, unit) => {
+  const lo = Math.floor((mn - 5) / 10) * 10, hi = Math.ceil((mx + 5) / 10) * 10, X0 = 30, W = 270, X = v => rc1(X0 + (v - lo) * W / (hi - lo));
+  let g = '';
+  for (let v = lo; v <= hi; v += 5) g += rcLn(X(v), 22, X(v), 86, 'stroke="#e5e7eb"');
+  g += rcLn(X0, 86, X0 + W, 86, 'stroke="#111" stroke-width="1.5"');
+  for (let v = lo; v <= hi; v += 10) g += rcLn(X(v), 86, X(v), 91, 'stroke="#111"') + rcTx(X(v), 106, v, 'text-anchor="middle" font-size="12"');
+  g += rcLn(X(mn), 54, X(q1), 54) + rcLn(X(q3), 54, X(mx), 54) + rcLn(X(mn), 42, X(mn), 66) + rcLn(X(mx), 42, X(mx), 66);
+  g += `<rect x="${X(q1)}" y="34" width="${rc1(X(q3) - X(q1))}" height="40" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>` + rcLn(X(md), 34, X(md), 74, 'stroke="#dc2626" stroke-width="3"');
+  g += rcTx(X0 + W, 124, '（' + unit + '）', 'text-anchor="end" font-size="11"');
+  return rcSvg(X0 + W + 20, 132, g);
+};
+const rcNetPyrSvg = (a, h) => {
+  const k = Math.min(12, 230 / (a + 2 * h)), s = a * k, L = h * k, cx = 140, cy = 140, x1 = cx - s / 2, x2 = cx + s / 2, y1 = cy - s / 2, y2 = cy + s / 2;
+  let g = rcPg([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], '#fde68a') + rcPg([[x1, y1], [x2, y1], [cx, y1 - L]]) + rcPg([[x2, y1], [x2, y2], [x2 + L, cy]]) + rcPg([[x1, y2], [x2, y2], [cx, y2 + L]]) + rcPg([[x1, y1], [x1, y2], [x1 - L, cy]]);
+  g += rcDash(cx, y1 - L, cx, y1) + rcTx(cx + 6, y1 - L / 2 + 4, '斜高 ' + h, 'font-size="12" fill="#b91c1c"') + rcTx(cx, y2 - 6, a, 'text-anchor="middle" font-size="13"') + rcTx(8, 272, '（單位：公分）', 'font-size="11"');
+  return rcSvg(280, 280, g);
+};
+const rcNetPrismSvg = (a, b, c, h) => {
+  const k = Math.min(16, 290 / (a + b + c)), H = 2 * a * k + h * k + 46, x0 = (320 - (a + b + c) * k) / 2, yR = a * k + 14, xb = x0 + a * k;
+  let g = '', x = x0;
+  [a, b, c].forEach(w => { g += `<rect x="${rc1(x)}" y="${rc1(yR)}" width="${rc1(w * k)}" height="${rc1(h * k)}" fill="#fde68a" stroke="#111" stroke-width="2"/>` + rcTx(x + w * k / 2, yR + 16, w, 'text-anchor="middle" font-size="13"'); x += w * k; });
+  g += rcPg([[xb, yR], [xb + b * k, yR], [xb, yR - a * k]]) + rcPg([[xb, yR + h * k], [xb + b * k, yR + h * k], [xb + b * k, yR + h * k + a * k]]);
+  g += rcTx(xb - 5, yR - a * k / 2 + 4, a, 'text-anchor="end" font-size="13"') + rcTx(x0 + a * k / 2, yR + h * k / 2 + 4, 'h=' + h, 'text-anchor="middle" font-size="12" fill="#b91c1c"') + rcTx(8, H - 8, '（單位：公分）', 'font-size="11"');
+  return rcSvg(320, Math.round(H), g);
+};
+const rcNetConeSvg = (r, l, ang, showAng) => {
+  const ks = 90 / l, R = r * ks, cy = 115, th = ang * Math.PI / 180, c1 = 14 + R, sx = 14 + 2 * R + 22 + (ang > 180 ? -90 * Math.cos(th / 2) : 0);
+  const p1 = [sx + 90 * Math.cos(-th / 2), cy + 90 * Math.sin(-th / 2)], p2 = [sx + 90 * Math.cos(th / 2), cy + 90 * Math.sin(th / 2)];
+  let g = `<circle cx="${rc1(c1)}" cy="${cy}" r="${rc1(R)}" fill="#fde68a" stroke="#111" stroke-width="2"/>` + rcLn(c1, cy, c1 + R, cy) + rcTx(c1 + R / 2, cy - 6, 'r=' + r, 'text-anchor="middle" font-size="12" fill="#b91c1c"');
+  g += `<path d="M${rc1(sx)},${cy} L${rc1(p1[0])},${rc1(p1[1])} A90,90 0 ${ang > 180 ? 1 : 0} 1 ${rc1(p2[0])},${rc1(p2[1])} Z" fill="#eef4ff" stroke="#111" stroke-width="2"/>`;
+  g += rcTx((sx + p1[0]) / 2 + 4, (cy + p1[1]) / 2 - 4, '母線 ' + l, 'font-size="12" fill="#b91c1c"') + (showAng ? rcTx(sx + 22, cy + 5, '?', 'font-size="18" font-weight="bold" fill="#b91c1c"') : '') + rcTx(8, 222, '（單位：公分）', 'font-size="11"');
+  return rcSvg(Math.round(sx + 104), 230, g);
+};
+const rcSymAxis = (x, y1, y2) => rcDash(x, y1, x, y2) + rcTx(x + 6, y1 + 10, 'L', 'font-size="14" font-weight="bold" fill="#dc2626"');
+const RC_CN = { 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八' };
+Object.assign(RC_GEN, {
+  BOX_DATA: ['stats', 3, (r) => {
+    const n = rcOne(r, [7, 8, 9, 11, 12]); let x = null, Q = null;
+    for (let t = 0; t < 40 && !x; t++) { const a = []; let v = rcPick(r, 3, 25); for (let i = 0; i < n; i++) { a.push(v); v += rcPick(r, 1, 7); } const q = rcQuart(a); if ([q.q1, q.q2, q.q3].every(Number.isInteger)) { x = a; Q = q; } }
+    if (!x) return null;
+    const { q1, q2, q3 } = Q, mn = x[0], mx = x[n - 1], h = n >> 1, sh = x.slice(); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
+    const head = `有 ${n} 筆資料（已隨機排列）：${sh.join('、')}。`, how = '【先由小到大排好，再切成上下兩半】中位數是 Q₂；下半部的中位數是 Q₁，上半部的中位數是 Q₃（資料個數是奇數時，中位數不算進上下兩半）。四分位距 = Q₃ − Q₁。';
+    const ex = `排序後：${x.join('、')}。中位數 Q₂ = ${q2}；下半部 ${x.slice(0, h).join('、')} 的中位數 Q₁ = ${q1}；上半部 ${x.slice(n - h).join('、')} 的中位數 Q₃ = ${q3}。`;
+    const t = rcOne(r, ['iqr', 'iqr', 'q1', 'q3', 'q2']);
+    if (t === 'iqr') return [head + '則這組資料的四分位距為何？', q3 - q1, [[mx - mn, '把四分位距算成全距（最大值減最小值）'], [q3 - q2, '只算了 Q₃ 與中位數的差'], [q2 - q1, '只算了中位數與 Q₁ 的差'], [q3 + q1, '把相減做成相加']], how, ex + `四分位距 = ${q3} − ${q1} = ${q3 - q1}。`];
+    if (t === 'q1') return [head + '則第一四分位數 Q₁ 為何？', q1, [[q2, '把整組資料的中位數當成 Q₁'], [mn, '把最小值當成 Q₁'], [q3, '把 Q₁ 與 Q₃ 弄反'], [x[Math.floor(n / 4)], '用「個數的四分之一」直接數位置']], how, ex];
+    if (t === 'q3') return [head + '則第三四分位數 Q₃ 為何？', q3, [[q2, '把整組資料的中位數當成 Q₃'], [mx, '把最大值當成 Q₃'], [q1, '把 Q₁ 與 Q₃ 弄反'], [x[Math.ceil(3 * n / 4) - 1], '用「個數的四分之三」直接數位置']], how, ex];
+    const avg = x.reduce((a, b) => a + b, 0) / n;
+    return [head + '則這組資料的中位數為何？', q2, [[rcNum(avg), '把平均數當成中位數'], [q1, '取到下半部的中位數'], [q3, '取到上半部的中位數'], [rcNum((mn + mx) / 2), '把最小值與最大值的中點當成中位數']], '【中位數要先排序】個數是奇數取正中間那個；個數是偶數取中間兩個的平均。', ex];
+  }],
+  BOX_FIG: ['stats', 3, (r) => {
+    let v = null;
+    for (let t = 0; t < 30 && !v; t++) { const a = [5 * rcPick(r, 2, 8)]; for (let i = 0; i < 4; i++) a.push(a[i] + rcOne(r, [5, 10, 15, 20])); if (a[4] <= 100) v = a; }
+    if (!v) return null;
+    const [mn, q1, md, q3, mx] = v, unit = '分', svg = rcBoxSvg(mn, q1, md, q3, mx, unit), t = rcOne(r, ['iqr', 'range', 'med', 'pct']);
+    const how = '【盒狀圖由左到右依序是】最小值、Q₁、中位數 Q₂、Q₃、最大值。盒子的左右邊是 Q₁、Q₃，盒內的粗線是中位數，兩端的線連到最小值與最大值。';
+    if (t === 'iqr') return [`如圖為某次測驗成績的盒狀圖（單位：${unit}），則四分位距為多少？`, q3 - q1, [[mx - mn, '把四分位距算成全距'], [q3 - md, '只算了 Q₃ 與中位數的差'], [md - q1, '只算了中位數與 Q₁ 的差'], [q3, '直接讀盒子的右邊界']], how, `Q₁ = ${q1}、Q₃ = ${q3}，四分位距 = ${q3} − ${q1} = ${q3 - q1}。`, svg];
+    if (t === 'range') return [`如圖為某次測驗成績的盒狀圖（單位：${unit}），則全距為多少？`, mx - mn, [[q3 - q1, '把全距算成四分位距'], [mx - q1, '從 Q₁ 算到最大值'], [q3 - mn, '從最小值算到 Q₃'], [mx, '直接讀最大值']], how, `全距 = 最大值 − 最小值 = ${mx} − ${mn} = ${mx - mn}。`, svg];
+    if (t === 'med') return [`如圖為某次測驗成績的盒狀圖（單位：${unit}），則中位數為多少？`, md, [[q1, '把盒子的左邊界當成中位數'], [q3, '把盒子的右邊界當成中位數'], [rcNum((q1 + q3) / 2), '把盒子的正中央當成中位數（中位數不一定在盒子中間）'], [rcNum((mn + mx) / 2), '把全距的中點當成中位數']], how, `盒內的粗線就是中位數，讀出來是 ${md}。`, svg];
+    const N = rcOne(r, [20, 40, 60, 80, 100]);
+    return [`如圖為某班 ${N} 位同學的成績盒狀圖（單位：${unit}），成績落在 Q₁ 到 Q₃ 之間（盒子的部分）的同學約有幾位？`, N / 2, [[N / 4, '只算了一個四分位區間（25%）'], [N * 3 / 4, '算成 75%'], [N, '以為盒子涵蓋全部的人']], '【四分位數把資料分成四等份】Q₁ 以下約 25%、Q₁ 到 Q₂ 約 25%、Q₂ 到 Q₃ 約 25%、Q₃ 以上約 25%。', `Q₁ 到 Q₃ 包含中間兩份，約占 50%，${N} × 50% = ${N / 2} 位。`, svg];
+  }],
+  SYM_SHAPE: ['geometry', 2, (r) => {
+    const cx = 100, cy = 90, reg = n => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n + (n % 2 ? 0 : Math.PI / n); return [cx + 70 * Math.sin(a), cy - 70 * Math.cos(a)]; });
+    const n = rcPick(r, 3, 8), regular = r() < .55;
+    let name, k, pts, wr, ex;
+    if (regular) { name = '正' + (n === 3 ? '三角形' : n === 4 ? '方形' : RC_CN[n] + '邊形'); k = n; pts = reg(n); wr = [[n % 2 ? 1 : n / 2, '只算了過頂點（或只算過邊中點）的那一類'], [2 * n, '把每個頂點與每條邊各算一次'], [n + 1, '多數了一條'], [n - 1, '少數了一條']]; ex = `正 n 邊形有 n 條對稱軸，所以${name}有 ${n} 條。`; }
+    else {
+      const o = rcOne(r, [0, 1, 2, 3]);
+      if (o === 0) { name = '等腰三角形（三邊不等長）'; k = 1; pts = [[100, 20], [60, 140], [140, 140]]; wr = [[3, '把等腰三角形當成正三角形'], [2, '以為兩條腰各有一條'], [0, '以為沒有對稱軸']]; ex = '等腰三角形只有一條對稱軸：頂角的角平分線，也是底邊的中垂線。'; }
+      else if (o === 1) { name = '菱形（四個角不是直角）'; k = 2; pts = [[100, 25], [150, 90], [100, 155], [50, 90]]; wr = [[4, '把菱形當成正方形'], [1, '只算了一條'], [3, '多算了一條']]; ex = '菱形的兩條對角線就是對稱軸，共 2 條（過邊中點的線不是對稱軸）。'; }
+      else if (o === 2) { name = '箏形'; k = 1; pts = [[100, 20], [145, 70], [100, 160], [55, 70]]; wr = [[2, '把箏形當成菱形'], [4, '把箏形當成正方形'], [0, '以為沒有對稱軸']]; ex = '箏形只有一條對稱軸：連接兩個「相等鄰邊的交點」的那條對角線。'; }
+      else { name = '等腰梯形'; k = 1; pts = [[75, 40], [125, 40], [160, 140], [40, 140]]; wr = [[2, '以為兩底的中垂線與一條對角線都是對稱軸'], [0, '以為梯形沒有對稱軸'], [4, '把等腰梯形當成正方形']]; ex = '等腰梯形只有一條對稱軸：通過上下兩底中點的那條直線。'; }
+    }
+    return [`如圖是一個${name}，它共有幾條對稱軸？`, k, wr, '【把圖形對折，兩邊能完全重疊的折線就是對稱軸】逐一檢查：過頂點的、過邊中點的各有幾條。', ex, rcSvg(200, 180, rcPg(pts))];
+  }],
+  SYM_PROP: ['geometry', 2, (r) => {
+    const t = rcOne(r, ['pt', 'pt2', 'tri', 'tri2', 'iso1', 'iso2', 'iso3']);
+    if (t === 'pt' || t === 'pt2') {
+      const d = rcPick(r, 2, 9), s = 14, ax = 150, ay = 70, g = rcSymAxis(ax, 12, 128) + rcLn(ax - d * s, ay, ax + d * s, ay, 'stroke="#6b7280" stroke-width="1.5" stroke-dasharray="3 3"') + rcRt(ax, ay, -1, -1) + `<circle cx="${ax - d * s}" cy="${ay}" r="4" fill="#111"/><circle cx="${ax + d * s}" cy="${ay}" r="4" fill="#111"/><circle cx="${ax}" cy="${ay}" r="3" fill="#dc2626"/>` + rcTx(ax - d * s - 4, ay - 10, 'A', 'text-anchor="end" font-weight="bold"') + rcTx(ax + d * s + 4, ay - 10, 'A′', 'font-weight="bold"') + rcTx(ax + 6, ay + 18, 'M', 'font-size="12"');
+      const svg = rcSvg(300, 140, g), ex = '對稱點的連線會被對稱軸垂直平分，所以 AM = A′M，AA′ = 2 × AM。';
+      if (t === 'pt') return [`如圖，點 A′ 是點 A 對直線 L 的對稱點，AA′ 與 L 相交於 M。若 A 到直線 L 的距離（AM）為 ${d} 公分，則 AA′ 長幾公分？`, 2 * d, [[d, '把 AM 當成整條 AA′'], [4 * d, '多乘了一次 2']], '【對稱點的連線被對稱軸垂直平分】M 是 AA′ 的中點。', ex + ` AA′ = 2 × ${d} = ${2 * d}。`, svg];
+      return [`如圖，點 A′ 是點 A 對直線 L 的對稱點，AA′ 與 L 相交於 M。若 AA′ = ${2 * d} 公分，則 A 到直線 L 的距離是多少公分？`, d, [[2 * d, '沒有除以 2'], [4 * d, '把除以 2 做成乘以 2']], '【對稱點的連線被對稱軸垂直平分】M 是 AA′ 的中點。', ex + ` AM = ${2 * d} ÷ 2 = ${d}。`, svg];
+    }
+    if (t === 'tri' || t === 'tri2') {
+      const s = rcPick(r, 3, 12), th = 10 * rcPick(r, 3, 8), A = [70, 28], B = [38, 128], C = [116, 112], m = P => [300 - P[0], P[1]];
+      const g = rcSymAxis(150, 8, 150) + rcPg([A, B, C]) + rcPg([m(A), m(B), m(C)], '#fef3c7') + rcTx(A[0], A[1] - 6, 'A', 'text-anchor="middle" font-weight="bold"') + rcTx(B[0] - 4, B[1] + 16, 'B', 'text-anchor="middle" font-weight="bold"') + rcTx(C[0] + 4, C[1] + 16, 'C', 'text-anchor="middle" font-weight="bold"') + rcTx(300 - A[0], A[1] - 6, 'A′', 'text-anchor="middle" font-weight="bold"') + rcTx(300 - B[0] + 4, B[1] + 16, 'B′', 'text-anchor="middle" font-weight="bold"') + rcTx(300 - C[0] - 4, C[1] + 16, 'C′', 'text-anchor="middle" font-weight="bold"');
+      const svg = rcSvg(300, 160, g);
+      if (t === 'tri') return [`如圖，△A′B′C′ 與 △ABC 對稱於直線 L。若 AB = ${s} 公分，則 A′B′ 的長度是多少公分？`, s, [[2 * s, '以為對稱後長度變兩倍'], [s + 2, '以為對稱後長度會改變']], '【線對稱的圖形：對稱線段等長、對稱角相等】翻折不改變形狀與大小。', `對稱線段等長，所以 A′B′ = AB = ${s} 公分。`, svg];
+      return [`如圖，△A′B′C′ 與 △ABC 對稱於直線 L。若 ∠B = ${th}°，則 ∠B′ 是幾度？`, th + '°', [[(180 - th) + '°', '把對稱角當成補角'], [(90 - th) + '°', '把對稱角當成餘角'], [(2 * th) + '°', '以為對稱後角度變兩倍'], [(th / 2) + '°', '以為對稱後角度減半']], '【線對稱的圖形：對稱線段等長、對稱角相等】', `對稱角相等，所以 ∠B′ = ∠B = ${th}°。`, svg];
+    }
+    const th = 4 * rcPick(r, 8, 26), m = rcPick(r, 3, 9);   // 頂角 32°～104°（偶數）
+    const g = rcPg([[150, 20], [60, 150], [240, 150]]) + rcDash(150, 20, 150, 150) + rcRt(150, 150, 1, -1) + rcTx(150, 14, 'A', 'text-anchor="middle" font-weight="bold"') + rcTx(52, 160, 'B', 'text-anchor="middle" font-weight="bold"') + rcTx(248, 160, 'C', 'text-anchor="middle" font-weight="bold"') + rcTx(150, 168, 'D', 'text-anchor="middle" font-weight="bold"');
+    const svg = rcSvg(300, 176, g), head = '如圖，△ABC 中 AB = AC，AD 是它的對稱軸，D 在 BC 上。';
+    if (t === 'iso1') return [head + `若頂角 ∠BAC = ${th}°，則 ∠BAD 是幾度？`, (th / 2) + '°', [[th + '°', '把整個頂角當成 ∠BAD'], [(90 - th / 2) + '°', '算成了底角的餘角'], [((180 - th) / 2) + '°', '把底角當成 ∠BAD']], '【等腰三角形的對稱軸平分頂角】', `對稱軸 AD 平分頂角，∠BAD = ${th}° ÷ 2 = ${th / 2}°。`, svg];
+    if (t === 'iso2') return [head + `若 BC = ${2 * m} 公分，則 BD 是多少公分？`, m, [[2 * m, '把 BD 當成整條 BC'], [m * 2 + 2, ''], [m + 1, '']], '【對稱軸垂直平分底邊】D 是 BC 的中點。', `D 是 BC 的中點，BD = ${2 * m} ÷ 2 = ${m} 公分。`, svg];
+    return [head + `若頂角 ∠BAC = ${th}°，則底角 ∠B 是幾度？`, ((180 - th) / 2) + '°', [[(180 - th) + '°', '忘了再除以 2'], [th + '°', '把頂角當成底角'], ['90°', '把對稱軸與底邊的夾角當成底角'], [(90 + th / 2) + '°', '']], '【等腰三角形兩底角相等】三角形內角和 180°，兩個底角平分剩下的度數。', `兩底角相等，∠B = (180° − ${th}°) ÷ 2 = ${(180 - th) / 2}°。`, svg];
+  }],
+  NET_PYR: ['geometry', 3, (r) => {
+    if (r() < .4) {
+      const [half, H, sl] = rcOne(r, [[3, 4, 5], [4, 3, 5], [5, 12, 13], [6, 8, 10], [8, 6, 10], [12, 5, 13]]), a = 2 * half;
+      return [`正四角錐的底面是邊長 ${a} 公分的正方形，它的高（頂點到底面的距離）為 ${H} 公分，則表面積是多少平方公分？`, a * a + 2 * a * sl, [[a * a + 2 * a * H, '把高當成斜高（側面三角形的高）'], [2 * a * sl, '漏了底面'], [a * a + 4 * a * sl, '側面三角形的面積沒有除以 2']], '【先求斜高】斜高、高、底邊的一半構成直角三角形，用畢氏定理；表面積 = 底面積 + 4 個三角形。', `斜高 = √(${H}² + ${half}²) = ${sl}。表面積 = ${a}² + 4 × (½ × ${a} × ${sl}) = ${a * a} + ${2 * a * sl} = ${a * a + 2 * a * sl}。`];
+    }
+    const a = rcOne(r, [4, 5, 6, 8, 10]), h = rcPick(r, Math.floor(a / 2) + 2, 12), ask = rcOne(r, ['all', 'all', 'side']), svg = rcNetPyrSvg(a, h);
+    if (ask === 'all') return [`如圖是一個正四角錐的展開圖，底面是邊長 ${a} 公分的正方形，每個側面三角形的高（斜高）為 ${h} 公分，則這個正四角錐的表面積是多少平方公分？`, a * a + 2 * a * h, [[2 * a * h, '漏了底面'], [a * a + 4 * a * h, '側面三角形的面積沒有除以 2'], [a * a + a * h, '只算了一個側面'], [4 * a * h, '漏了底面，而且三角形面積沒有除以 2']], '【表面積 = 展開圖所有面的面積加起來】1 個正方形 + 4 個全等三角形。', `底面 ${a}² = ${a * a}；每個側面 ½ × ${a} × ${h} = ${a * h / 2}，4 個共 ${2 * a * h}。表面積 = ${a * a} + ${2 * a * h} = ${a * a + 2 * a * h}。`, svg];
+    return [`如圖是一個正四角錐的展開圖，底面是邊長 ${a} 公分的正方形，每個側面三角形的高（斜高）為 ${h} 公分，則這個正四角錐的「側面積」是多少平方公分？`, 2 * a * h, [[a * a + 2 * a * h, '把底面也算進去（那是表面積）'], [4 * a * h, '三角形面積沒有除以 2'], [a * h, '只算了一個側面'], [a * a, '只算了底面']], '【側面積只算側面】4 個全等三角形，三角形面積 = 底 × 高 ÷ 2。', `每個側面 ½ × ${a} × ${h} = ${a * h / 2}，4 個共 ${2 * a * h} 平方公分。`, svg];
+  }],
+  NET_CONE: ['geometry', 3, (r) => {
+    const [p, q] = rcOne(r, [[1, 2], [1, 3], [1, 4], [1, 5], [2, 3], [2, 5], [3, 4], [3, 5], [4, 5]]), k = p === 1 ? rcPick(r, 2, 3) : rcPick(r, 1, 2), rad = p * k, l = q * k, ang = 360 * p / q;
+    if (r() < .5) return [`如圖是一個直圓錐的展開圖，底圓半徑 ${rad} 公分，母線（斜邊）長 ${l} 公分，則這個圓錐的表面積是多少平方公分？`, `${rad * (rad + l)}π`, [[`${rad * l}π`, '只算了側面（扇形）面積，漏了底面'], [`${rad * rad + 2 * rad * l}π`, '把側面積算成 2πrl（那是圓柱的算法）'], [`${l * (rad + l)}π`, '把半徑與母線弄混'], [`${rad * rad}π`, '只算了底面']], '【表面積 = 底圓面積 + 側面（扇形）面積】側面積 = π × 底半徑 × 母線。', `底面 π × ${rad}² = ${rad * rad}π；側面 π × ${rad} × ${l} = ${rad * l}π；表面積 = ${rad * rad}π + ${rad * l}π = ${rad * (rad + l)}π。`, rcNetConeSvg(rad, l, ang, false)];
+    return [`如圖是一個直圓錐的展開圖，底圓半徑 ${rad} 公分，母線長 ${l} 公分，則側面展開的扇形圓心角是幾度？`, ang + '°', [[(180 * p / q) + '°', '把整圈當成 180° 來算'], [(360 * (q - p) / q) + '°', '用「母線減半徑」算比例'], [(360 - ang) + '°', '算成缺口的角度'], [(2 * ang < 360 ? 2 * ang : ang / 2) + '°', '多乘了 2（或少乘了 2）']], '【扇形的弧長 = 底圓的周長】2π × 母線 × (圓心角 ÷ 360) = 2π × 底半徑，所以 圓心角 = 360° × 半徑 ÷ 母線。', `圓心角 = 360° × ${rad} ÷ ${l} = ${ang}°。`, rcNetConeSvg(rad, l, ang, true)];
+  }],
+  NET_PRISM: ['geometry', 3, (r) => {
+    if (r() < .3) {
+      const n = rcPick(r, 3, 8), pyr = r() < .5, nm = RC_CN[n];
+      if (!pyr) return [`直${nm}角柱的展開圖（兩個底面加上所有側面）共有幾個面？`, n + 2, [[n + 1, '只算了一個底面'], [2 * n, '以為每個側面都有上下兩個'], [n, '漏了兩個底面'], [n + 3, '多算了一個面']], '【直 n 角柱有兩個 n 邊形底面，和 n 個長方形側面】', `2 個底面 + ${n} 個側面 = ${n + 2} 個面。`];
+      return [`正${nm}角錐的展開圖共有幾個面？`, n + 1, [[n, '漏了底面'], [n + 2, '多算了一個底面'], [2 * n, '以為每個側面都有兩個'], [n + 3, '']], '【正 n 角錐有 1 個 n 邊形底面，和 n 個三角形側面】', `1 個底面 + ${n} 個側面 = ${n + 1} 個面。`];
+    }
+    const [a, b, c] = rcOne(r, [[3, 4, 5], [5, 12, 13], [6, 8, 10]]), h = rcPick(r, 4, 10), P = a + b + c, ans = a * b + P * h;
+    return [`如圖是一個直角柱的展開圖，底面是兩股長為 ${a}、${b} 公分，斜邊 ${c} 公分的直角三角形，柱高 ${h} 公分，則這個直角柱的表面積是多少平方公分？`, ans, [[P * h, '只算了側面積，漏了兩個底面'], [a * b / 2 + P * h, '只算了一個底面'], [2 * a * b + P * h, '底面三角形的面積沒有除以 2'], [a * b * h / 2, '把體積當成表面積']], '【表面積 = 2 × 底面積 + 側面積】側面展開成長方形，面積 = 底面周長 × 柱高。', `底面積 = ½ × ${a} × ${b} = ${a * b / 2}；側面積 = (${a} + ${b} + ${c}) × ${h} = ${P * h}；表面積 = 2 × ${a * b / 2} + ${P * h} = ${ans}。`, rcNetPrismSvg(a, b, c, h)];
+  }]
+});
 const RC_CONCEPTS = Object.fromEntries(Object.entries(RC_GEN).map(([k, g]) => [k, { dom: g[0], lv: g[1] }]));
 const RC_NAME = { SCI_NOTE: '科學記號', NEG_EXP: '負指數', POW_PROD: '積的乘方 (ab)ⁿ', TRI_EXT: '三角形外角', PARALLEL: '平行線截角', BAR_CHART: '長條圖判讀', HISTOGRAM: '直方圖判讀', COORD_PT: '坐標讀點', COORD_TRI: '坐標平面三角形面積', ...RC_NAME_X, INT_OPS: '整數四則', PERCENT: '折扣與百分率', RATIO: '比例式', GCD: '最大公因數', FRAC_ADD: '分數加法', EXP_LAW: '指數律', SQRT: '根號化簡', SQRT_ADD: '根號加減', LINEAR_EQ_1: '一元一次方程式', LINEAR_EQ_2: '含括號的方程式', POLY_ADD: '多項式加減', FACTOR: '平方差因式分解', EXPAND: '乘法展開', INEQ: '一元一次不等式', INEQ_NEG: '不等式（除以負數）', XY_SUM: '乘法公式應用', QUADRANT: '坐標象限', PYTH: '畢氏定理', ANGLE: '三角形內角和', AREA: '梯形面積', DIST: '兩點距離', POLY_ANGLE: '多邊形角度', REFLECT: '對稱點', SIMILAR: '相似形面積', MEDIAN: '中位數', MEDIAN6: '中位數（偶數個）', MEAN: '平均數', MODE: '眾數', PROB: '簡單機率', MEAN_ADD: '平均數變化' };
+Object.assign(RC_NAME, { BOX_DATA: '四分位數與四分位距', BOX_FIG: '盒狀圖判讀', SYM_SHAPE: '圖形的對稱軸數', SYM_PROP: '線對稱的性質', NET_PYR: '正角錐展開圖與表面積', NET_CONE: '圓錐展開圖', NET_PRISM: '直角柱展開圖與表面積' });
 /* 無限出題：每次抽到這個考點，就用新的亂數種子現場產生一題（題號帶種子，作答紀錄仍可追蹤）*/
 function rcFreshQ(con) {
   const g = RC_GEN[con]; if (!g) return null;
