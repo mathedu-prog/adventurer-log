@@ -1236,6 +1236,7 @@ function settlePreview(st, qs, answers, hintsUsed, away, unit) {   // 預習挑�
   const tx = base > 0 ? grantExp(st, base, `預習挑戰 ${unit} ${correct}/${qs.length}`, 'QX:' + batch, { date: today(), pvBase: base }) : null;
   DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: answers, hints: hintsUsed, freeHint: 0, pv: unit, ...(away && away.aw ? { aw: away.aw, as: away.as } : {}) }));
   const mine = DB.attempts.filter(a => a.studentId === st.id && a.pv === unit), tn = mine.reduce((x, a) => x + a.n, 0), tc = mine.reduce((x, a) => x + a.correct, 0);
+  qs.forEach((q, i) => { if (answers[i] !== q.answerIndex) wbAdd(st, q, 'preview'); });
   let title = '';
   if (tn >= 10 && tc / tn >= .8 && !refLive(`PV:${st.id}:${unit}`) && activeComp(st)) { try { if (grantExp(st, 5, `先行者：預習「${unit}」達標`, `PV:${st.id}:${unit}`, { date: today(), title: '先行者', unit })) title = '先行者'; } catch (e) { invalidate(); } }
   return { correct, pct, exp: tx ? base : 0, noComp: base > 0 && !tx, capped: raw > room, pv: true, title, total: { n: tn, c: tc } };
@@ -1248,6 +1249,7 @@ function settleQuiz(st, qs, answers, hintsUsed, freeHint = 0, away = null) {   /
   const mult = 1 + expMult(st, 'quiz') + (first && hasLine(st, 'water') ? .10 : 0), exp = Math.round(base * mult);
   const tx = exp > 0 ? grantExp(st, exp, `線上練習 ${correct}/${qs.length}`, 'QX:' + batch, { date: today(), quizBase: base }) : null;
   DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: answers, hints: hintsUsed, freeHint, ...(away && away.aw ? { aw: away.aw, as: away.as } : {}) }));
+  qs.forEach((q, i) => { if (answers[i] !== q.answerIndex) wbAdd(st, q, 'practice'); });
   return { correct, pct, exp: tx ? exp : 0, noComp: exp > 0 && !tx, capped: raw > room };
 }
 
@@ -2719,6 +2721,7 @@ function sndWatch(m, S, me, big) {
 const _bossSubmitA = ACT.bossSubmit;
 ACT.bossSubmit = function (a, timeout) {
   const before = UI.bs && UI.bs.stage, r = _bossSubmitA.apply(this, arguments);
+  try { const B = UI.bs; if (before === 'q' && B && B.stage === 'rev' && B.last && !B.last.ok && B.q && B.q.options) { const st = meSt(); if (st) { wbAdd(st, B.q, 'boss'); save(); } } } catch (e) { }
   try { const B = UI.bs; if (before === 'q' && B && B.stage === 'rev' && B.last) { const k = 'boss:' + now() + ':' + (B.q && B.q.id); if (B.last.ok) { Snd.play('S04', { mode: 'boss', key: k + 'a' }); Snd.play('S06', { mode: 'boss', key: k + 'h' }); } else Snd.play('S05', { mode: 'boss', key: k + 'a' }); } } catch (e) { }
   return r;
 };
@@ -2828,11 +2831,13 @@ function rcSelect(st, o) {
 }
 /* ---------- 結算 ---------- */
 function rcSettle(st, R) {
+  if (R.kind === 'review') return wbSettle(st, R);
   const { kind, qs, ans, star, squad } = R, tier = kind === 'star' ? (R.tier || 1) : 0, correct = qs.filter((q, i) => ans[i] === q.answerIndex).length, pct = Math.round(correct / qs.length * 100), batch = uid('rc');
   const raw = correct * RC_CFG.EXP, room = Math.max(0, rcCap() - rcExpToday(st.id)), base = Math.min(raw, room), pass = kind === 'star' && correct >= (tier === 3 ? 5 : RC_CFG.PASS);
   const mainIn = kind !== 'star' || (squad || []).includes(st.activeId), comp = activeComp(st);
   const before = kind === 'star' ? rcLit(st.id).size : 0, bestBefore = kind === 'star' ? (rcTierInfo(st.id).b[star] || 0) : 0;
   DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: ans.slice(), hints: 0, freeHint: 0, rc: kind, ...(kind === 'star' ? { star, pass, tier, res: !!R.res } : {}), rcq: qs.map((q, i) => [q.id, q.domain, q.conceptId, ans[i] === q.answerIndex ? 1 : 0, ans[i] !== q.answerIndex && q.mis && q.mis[ans[i]] ? q.mis[ans[i]] : '']) }));
+  qs.forEach((q, i) => { if (ans[i] !== q.answerIndex) wbAdd(st, q, kind === 'star' ? 'star' : 'train'); });
   let granted = 0;
   if (base > 0 && comp && mainIn) { const tx = grantExp(st, base, kind === 'star' ? `北斗七星・${RC_STARS[star - 1]} ${correct}/${qs.length}` : `練功坊 ${correct}/${qs.length}`, 'RC:' + batch, { date: today(), rcExp: base, rc: kind, ...(kind === 'star' ? { star } : {}) }); if (tx) granted = base; }
   let title = '', newLit = false;
@@ -2841,13 +2846,79 @@ function rcSettle(st, R) {
   if (kind === 'star' && pass) { newTier = tier > bestBefore; if (tier >= 2 && comp) { const b = rcTierInfo(st.id).b; if ([1, 2, 3, 4, 5, 6, 7].every(n => (b[n] || 0) >= tier)) { const nm = tier === 3 ? '北斗金冕' : '北斗銀甲', key = 'RCTIER' + tier + ':' + st.id; if (!refLive(key)) { try { if (grantExp(st, 1, `北斗七星七星皆達${RC_TIER[tier].name}：${nm}`, key, { date: today(), title: nm })) tierTitle = nm; } catch (e) { invalidate(); } } } } }
   return { correct, pct, granted, raw, capped: raw > room, noComp: !comp, mainOut: !mainIn, pass, newLit, title, tier, newTier, tierTitle };
 }
+/* ===== 錯題本（探索區第一階段）：自動收錯題；「我懂了」後 2 天、再 7 天各回顧一次，連對兩次移出；只給夥伴 EXP（共用每日上限）；學生不能自己出題 ===== */
+const WB_DAY = 86400000, WB_STEP = [2, 7], WB_CAP = 40, WB_BATCH = 5, WB_SRC = { practice: '線上練習', preview: '預習', star: '北斗七星', train: '練功坊', boss: '擂臺戰' };
+const rcDm = q => RC_DOM[q.domain] || { icon: '📖', name: q.name || q.unit || '題庫' };
+const wbOf = st => st.wb || (st.wb = { items: [], done: 0 });
+const wbDueList = st => wbOf(st).items.filter(x => x.kn && x.due <= now());
+function wbAdd(st, q, src) {
+  try {
+    if (!st || !q || !Array.isArray(q.options) || q.answerIndex == null) return;
+    const gen = q.conceptId && RC_GEN[q.conceptId], key = gen ? 'c:' + q.conceptId : 'q:' + q.id, w = wbOf(st);
+    const img = typeof q.img === 'string' && q.img.length <= 600 ? q.img : '';
+    const snap = { question: String(q.question || '').slice(0, 400), options: q.options.map(o => String(o).slice(0, 120)), answerIndex: q.answerIndex, explanation: String(q.explanation || '').slice(0, 320), img, fig: q.img && !img ? 1 : 0, lv: q.lv || q.difficulty || 2 };
+    const it = w.items.find(x => x.key === key);
+    if (it) Object.assign(it, { snap, stage: 0, kn: 0, due: 0, miss: (it.miss || 1) + 1, ts: now(), src });
+    else { w.items.push({ key, src, name: gen ? rcName(q.conceptId) : (q.unit || '題庫'), con: gen ? q.conceptId : '', snap, stage: 0, kn: 0, due: 0, miss: 1, t0: now(), ts: now() }); while (w.items.length > WB_CAP) w.items.shift(); }
+    touch(st);
+  } catch (e) { console.error(e); }
+}
+function wbQ(it) {   // 回顧用題目：程式題型出新的數字，題庫題用原題
+  if (it.con) { const f = rcFreshQ(it.con); if (f) { f.wbKey = it.key; return f; } }
+  const s = it.snap; if (!s) return null;
+  return { id: 'WB_' + it.key, domain: 'wb', conceptId: 'WB', name: it.name, lv: s.lv, question: s.question, options: s.options, answerIndex: s.answerIndex, explanation: s.explanation, img: s.img, wbKey: it.key };
+}
+function wbSettle(st, R) {
+  const { qs, ans } = R, correct = qs.filter((q, i) => ans[i] === q.answerIndex).length, pct = Math.round(correct / qs.length * 100), batch = uid('rc');
+  const raw = correct * RC_CFG.EXP, room = Math.max(0, rcCap() - rcExpToday(st.id)), base = Math.min(raw, room), comp = activeComp(st), w = wbOf(st);
+  const rq = qs.map((q, i) => [q, i]).filter(([q]) => q.domain !== 'wb');
+  DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: ans.slice(), hints: 0, freeHint: 0, rc: 'review', rcq: rq.map(([q, i]) => [q.id, q.domain, q.conceptId, ans[i] === q.answerIndex ? 1 : 0, ans[i] !== q.answerIndex && q.mis && q.mis[ans[i]] ? q.mis[ans[i]] : '']) }));
+  let granted = 0; if (base > 0 && comp) { const tx = grantExp(st, base, `錯題回顧 ${correct}/${qs.length}`, 'RC:' + batch, { date: today(), rcExp: base, rc: 'review' }); if (tx) granted = base; }
+  let cleared = 0, again = 0;
+  qs.forEach((q, i) => {
+    const it = w.items.find(x => x.key === q.wbKey); if (!it) return;
+    if (ans[i] === q.answerIndex) { it.stage = (it.stage || 0) + 1; if (it.stage >= WB_STEP.length) { w.items.splice(w.items.indexOf(it), 1); w.done = (w.done || 0) + 1; cleared++; } else it.due = now() + WB_STEP[it.stage] * WB_DAY; }
+    else { it.stage = 0; it.due = now() + WB_STEP[0] * WB_DAY; it.miss = (it.miss || 1) + 1; again++; }
+  });
+  touch(st);
+  return { correct, pct, granted, raw, capped: raw > room, noComp: !comp, mainOut: false, pass: false, tier: 0, cleared, again };
+}
+function wbCard(st) {
+  const w = wbOf(st), nNew = w.items.filter(x => !x.kn).length, due = wbDueList(st).length;
+  return `<div class="card" style="border-color:#8e6bd6"><h3>📒 錯題本</h3><div class="mut sm">練習、預習、北斗七星、練功坊與擂臺戰答錯的題目會自動收進來。看懂之後按「我懂了」，2 天後、7 天後各回顧一次，連續答對就移出。回顧只給夥伴 EXP（答對 1 題 ${RC_CFG.EXP}，與練功坊共用每日上限）。</div>
+  <div class="row" style="margin:8px 0;gap:6px;flex-wrap:wrap"><span class="chip ${nNew ? 'r' : ''}">待弄懂 ${nNew}</span><span class="chip ${due ? 'a' : ''}">可回顧 ${due}</span><span class="chip">收藏中 ${w.items.length} / ${WB_CAP}</span><span class="chip e">已學會 ${w.done || 0}</span></div>
+  <div class="row" style="gap:8px"><button class="btn sp" data-act="wbOpen">打開錯題本</button><button class="btn pri sp" data-act="wbStart" ${due ? '' : 'disabled'}>${due ? `開始錯題回顧（${Math.min(due, WB_BATCH)} 題）` : '目前沒有要回顧的題目'}</button></div></div>`;
+}
+function wbView(st) {
+  const w = wbOf(st), t = now(), L = w.items.slice().sort((a, b) => (a.kn - b.kn) || ((a.due || 0) - (b.due || 0)));
+  return `<div class="card" style="border-color:#8e6bd6"><h3>📒 錯題本</h3><div class="xs mut">先看懂解析，再按「我懂了」開始計時。不用急，錯題不會消失，只會等你。</div></div>` + (L.map(it => {
+    const s = it.snap || {}, state = !it.kn ? '<span class="chip r">待弄懂</span>' : it.due <= t ? '<span class="chip a">可回顧</span>' : `<span class="chip">${dstr(it.due)} 回顧</span>`;
+    return `<details class="card"><summary class="row" style="gap:6px;cursor:pointer"><span class="chip s">${esc(WB_SRC[it.src] || '題庫')}</span><b class="sm">${esc(it.name)}</b><span class="xs mut">錯 ${it.miss || 1} 次</span><span class="sp"></span>${state}<span class="chip">${it.stage ? '第 2 次回顧' : '第 1 次回顧'}</span></summary>
+    <div style="margin:8px 0">${qh(s.question || '')}${s.img ? qimg({ img: s.img }) : ''}${s.fig ? '<div class="xs mut">（這題有圖，回顧時會看到新的圖）</div>' : ''}</div>
+    <div class="sm">正解：<b class="pos">${'ABCD'[s.answerIndex]}． ${qh((s.options || [])[s.answerIndex] || '')}</b></div><div class="sm mut" style="margin-top:4px">解析：${qh(s.explanation || '')}</div>${it.con ? '<div class="xs mut" style="margin-top:4px">回顧時會出同考點、換了數字的新題。</div>' : ''}
+    ${it.kn ? '' : `<button class="btn pri" style="margin-top:8px;width:100%" data-act="wbKnow" data-a="${esc(it.key)}">✅ 我懂了</button>`}</details>`;
+  }).join('') || '<div class="card c mut">目前沒有錯題，繼續保持！</div>');
+}
+ACT.wbOpen = () => { UI.rc = { stage: 'wb' }; render(); };
+ACT.wbKnow = el => run(() => { const st = meSt(), it = wbOf(st).items.find(x => x.key === el.dataset.a); if (!it || it.kn) return; it.kn = 1; it.stage = it.stage || 0; it.due = now() + WB_STEP[it.stage] * WB_DAY; touch(st); });
+ACT.wbStart = () => {
+  const st = meSt(); if (!st) return; const qs = wbDueList(st).sort((a, b) => a.due - b.due).slice(0, WB_BATCH).map(wbQ).filter(Boolean);
+  if (!qs.length) return toast('目前沒有要回顧的題目', 'err');
+  UI.rc = { stage: 'play', kind: 'review', qs, i: 0, ans: [], sel: null, shown: false, hp: 0 }; render();
+};
+const wbCnt = s => { const w = wbOf(s), n = w.items.filter(x => !x.kn).length, d = wbDueList(s).length; return `<span class="${n ? 'neg' : 'mut'}">${n}</span>／<span class="${d ? 'b' : 'mut'}">${d}</span>／${w.items.length}`; };
+function wbTop(ss) {
+  const m = {}; ss.forEach(s => wbOf(s).items.forEach(it => { const x = m[it.name] || (m[it.name] = { n: 0, miss: 0 }); x.n++; x.miss += it.miss || 1; }));
+  const top = Object.entries(m).sort((a, b) => b[1].n - a[1].n || b[1].miss - a[1].miss).slice(0, 8);
+  return top.length ? `<div class="xs b" style="margin-top:10px">錯題本裡全班最多人收著的考點／單元</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${top.map(([k, v]) => `<span class="chip r">${esc(k)}　${v.n} 人</span>`).join('')}</div>` : '';
+}
 /* ---------- 學生畫面 ---------- */
 const _rcQuizV = VIEWS.student.quiz;
 VIEWS.student.quiz = st => {
   if (UI.rc && UI.rc.stage !== 'menu') return rcRun(st);
   const b = _rcQuizV(st);
   if (UI.quiz && UI.quiz.stage !== 'setup') return b;
-  return b + rcAnchorCard() + rcEntry(st);
+  return b + wbCard(st) + rcAnchorCard() + rcEntry(st);
 };
 const rcAnchorCard = () => `<div class="card" style="border-color:#7c6bd6"><h3>⏳ 時光迴廊・錨界</h3><div class="mut sm">時間靜止的結界，每天翻開一頁日曆，解開今天的數學謎題。全年級都可以進入。</div><div class="row" style="margin-top:10px"><a class="btn pri" href="${esc(rcAnchor())}" target="_blank" rel="noopener">進入時光迴廊</a><span class="xs mut">（另開分頁，不影響這裡的資料）</span></div></div>`;
 function rcEntry(st) {
@@ -2868,6 +2939,7 @@ function rcRun(st) {
   if (R.stage === 'tsetup') return head + rcTrainSetup(st, R);
   if (R.stage === 'ssel') return head + rcStarSel(st, R);
   if (R.stage === 'squad') return head + rcSquadView(st, R);
+  if (R.stage === 'wb') return head + wbView(st);
   if (R.stage === 'play') return rcPlay(st, R);
   if (R.stage === 'result') return rcResult(st, R);
   return head;
@@ -2913,7 +2985,7 @@ ACT.rcStarGo = () => { const st = meSt(), R = UI.rc, tier = R.tier || 1, qs = rc
 function rcPlay(st, R) {
   const q = R.qs[R.i], star = R.kind === 'star', dmg = R.res ? RC_CFG.DMG_RES : RC_CFG.DMG, ok = R.shown && R.sel === q.answerIndex;
   const bossBar = star ? `<div class="row" style="margin-top:6px"><span class="xs b">👹 ${RC_STARS[R.star - 1]}守衛</span><span class="sp"></span><span class="xs">HP ${Math.max(0, R.hp)} / ${R.hpMax || RC_CFG.HP}</span></div><div class="bar" style="margin:4px 0"><i style="width:${Math.max(0, R.hp) / (R.hpMax || RC_CFG.HP) * 100}%;background:#c0392b"></i></div>` : '';
-  return `<div class="card" style="border-color:${star ? '#c9a227' : '#1fb59a'}"><div class="row"><b>${star ? '⭐ ' + RC_STARS[R.star - 1] + (R.tier > 1 ? '・' + RC_TIER[R.tier].name : '') : '🏋️ 練功坊'}　第 ${R.i + 1} / ${R.qs.length} 題</b><span class="chip s">${RC_DOM[q.domain].icon} ${RC_DOM[q.domain].name}</span><span class="chip">L${q.lv}</span>${star && R.tier === 3 ? `<span class="chip r" id="rcTm">⏱ ${Math.max(0, Math.ceil((R.dl - Date.now()) / 1000))}</span>` : ''}</div>${bossBar}
+  return `<div class="card" style="border-color:${star ? '#c9a227' : '#1fb59a'}"><div class="row"><b>${star ? '⭐ ' + RC_STARS[R.star - 1] + (R.tier > 1 ? '・' + RC_TIER[R.tier].name : '') : R.kind === 'review' ? '📒 錯題回顧' : '🏋️ 練功坊'}　第 ${R.i + 1} / ${R.qs.length} 題</b><span class="chip s">${rcDm(q).icon} ${esc(rcDm(q).name)}</span><span class="chip">L${q.lv}</span>${star && R.tier === 3 ? `<span class="chip r" id="rcTm">⏱ ${Math.max(0, Math.ceil((R.dl - Date.now()) / 1000))}</span>` : ''}</div>${bossBar}
   <div class="bar" style="margin:8px 0"><i style="width:${R.i / R.qs.length * 100}%"></i></div>
   <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}
   ${q.options.map((o, i) => { let cls = 'opt'; if (R.shown) { if (!star && i === q.answerIndex) cls += ' right'; else if (i === R.sel) cls += ok ? ' right' : ' wrong'; } else if (i === R.sel) cls += ' sel'; return `<button class="${cls}" data-act="rcPick" data-a="${i}" ${R.shown ? 'disabled' : ''}>${'ABCD'[i]}． ${qh(o)}</button>`; }).join('')}
@@ -2932,12 +3004,13 @@ ACT.rcWeakStart = () => { const st = meSt(); if (!st || !rcAccess(st)) return; i
 setInterval(() => { const R = UI.rc; if (!R || R.stage !== 'play' || R.kind !== 'star' || R.tier !== 3 || R.shown) return; const left = Math.ceil((R.dl - Date.now()) / 1000); if (left <= 0) { R.sel = -1; R.ans[R.i] = -1; R.shown = true; render(); return; } const el = document.getElementById('rcTm'); if (el) el.textContent = '⏱ ' + left; }, 250);
 function rcResult(st, R) {
   const o = R.out, star = R.kind === 'star', nx = rcNext(st.id);
-  return `<div class="card c"><div style="font-size:56px">${star ? (o.pass ? '🌟' : '🛡️') : (o.pct >= 80 ? '🏆' : '⚔️')}</div><h3 style="justify-content:center">${star ? (o.pass ? `${RC_STARS[R.star - 1]}守衛被擊敗！${o.tier > 1 ? '（' + RC_TIER[o.tier].name + '）' : ''}` : `守衛還剩 ${Math.max(0, R.hp)} HP，再接再厲`) : '練功完成'}</h3>
+  return `<div class="card c"><div style="font-size:56px">${star ? (o.pass ? '🌟' : '🛡️') : (o.pct >= 80 ? '🏆' : '⚔️')}</div><h3 style="justify-content:center">${star ? (o.pass ? `${RC_STARS[R.star - 1]}守衛被擊敗！${o.tier > 1 ? '（' + RC_TIER[o.tier].name + '）' : ''}` : `守衛還剩 ${Math.max(0, R.hp)} HP，再接再厲`) : R.kind === 'review' ? '錯題回顧完成' : '練功完成'}</h3>
   <div>答對 ${o.correct} / ${R.qs.length} 題（${o.pct} 分）</div><div style="font-size:24px" class="pos b">+${o.granted} EXP</div>
   ${o.capped ? `<div class="xs mut">今日 EXP 已達 ${rcCap()} 上限，多出來的沒有計入；仍可繼續練習。</div>` : ''}${o.noComp ? '<div class="xs" style="color:var(--amber)">你還沒有夥伴，沒有得到 EXP。</div>' : ''}${o.mainOut ? '<div class="xs" style="color:var(--amber)">主戰夥伴沒有出征，這次沒有 EXP。</div>' : ''}
+  ${o.cleared ? `<div class="chip e" style="margin-top:6px">🎓 ${o.cleared} 題已學會，移出錯題本</div>` : ''}${o.again ? `<div class="chip r" style="margin-top:6px">🔁 ${o.again} 題再答錯，2 天後再回顧</div>` : ''}
   ${o.newLit ? `<div class="chip a" style="margin-top:6px">⭐ 點亮「${RC_STARS[R.star - 1]}」！</div>` : ''}${o.title ? '<div class="chip e" style="margin-top:6px">👑 獲得「北斗星君」徽章</div>' : ''}${o.newTier && o.tier < 3 ? `<div class="chip a" style="margin-top:6px">🔓 解鎖「${RC_STARS[R.star - 1]}」的${RC_TIER[o.tier + 1].name}</div>` : ''}${o.tierTitle ? `<div class="chip e" style="margin-top:6px">👑 獲得「${o.tierTitle}」稱號</div>` : ''}</div>
-  ${R.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${R.ans[i] === q.answerIndex ? 'e' : 'r'}">${R.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${RC_DOM[q.domain].icon} ${esc(rcName(q.conceptId))}</span></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b>${R.ans[i] === -1 ? '　⏰ 逾時未答' : R.ans[i] !== q.answerIndex ? `　你選：${'ABCD'[R.ans[i]]}． ${qh(q.options[R.ans[i]])}` : ''}</div>${R.ans[i] !== q.answerIndex && q.mis && q.mis[R.ans[i]] ? `<div class="sm" style="margin-top:4px">🔎 可能的迷思：${esc(q.mis[R.ans[i]])}</div>` : ''}<div class="sm mut" style="margin-top:4px">解析：${qh(q.explanation)}</div></div>`).join('')}
-  <div class="row"><button class="btn sp" data-act="rcBack">回試煉</button><button class="btn pri sp" data-act="rcOpen" data-a="${R.kind}">${star ? (nx <= 7 ? '繼續挑戰' : '再次挑戰') : '再練一回'}</button></div>`;
+  ${R.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${R.ans[i] === q.answerIndex ? 'e' : 'r'}">${R.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${rcDm(q).icon} ${esc(q.domain === 'wb' ? (q.name || '題庫') : rcName(q.conceptId))}</span></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b>${R.ans[i] === -1 ? '　⏰ 逾時未答' : R.ans[i] !== q.answerIndex ? `　你選：${'ABCD'[R.ans[i]]}． ${qh(q.options[R.ans[i]])}` : ''}</div>${R.ans[i] !== q.answerIndex && q.mis && q.mis[R.ans[i]] ? `<div class="sm" style="margin-top:4px">🔎 可能的迷思：${esc(q.mis[R.ans[i]])}</div>` : ''}<div class="sm mut" style="margin-top:4px">解析：${qh(q.explanation)}</div></div>`).join('')}
+  <div class="row"><button class="btn sp" data-act="rcBack">回試煉</button><button class="btn pri sp" data-act="${R.kind === 'review' ? 'wbStart' : 'rcOpen'}" data-a="${R.kind}">${R.kind === 'review' ? '再回顧一批' : star ? (nx <= 7 ? '繼續挑戰' : '再次挑戰') : '再練一回'}</button></div>`;
 }
 /* ===== 老師端：減C 管理 ===== */
 const RC_PROMPT = `你是台灣國中教育會考數學命題老師。請依 108 課綱，為「國中會考前 15 題（四選一）」原創（或模仿題型但全新數字與情境）出 N 題，輸出為 JSON 陣列，不要其他文字。
@@ -2954,8 +3027,9 @@ VIEWS.teacher.rc = () => {
   <div class="xs mut" style="margin-top:6px">九年級預設開放；七、八年級看到的是「九年級傳說隱藏封印」。想讓某班先試用，就打開「這個班不限年級」。獎勵只有夥伴 EXP，練功坊與北斗七星合併每日上限 ${rcCap()} EXP。</div>
   <div class="row" style="margin-top:8px;gap:8px"><span class="xs">⏳ 錨界連結：</span><span class="xs mut" style="word-break:break-all">${esc(rcAnchor())}</span><button class="btn sm" data-act="rcAnchorSet">修改</button></div>
   <div style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><img src="${RC_QR}" alt="錨界每日入口 QR" style="width:140px;border-radius:8px;background:#fff"><div class="xs mut">投影給全班掃描，直接進入「錨界・每日入口」。</div></div></div>
-  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id), TI = rcTierInfo(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => rcMark(l.has(n) ? (TI.b[n] || 1) : 0)).join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td></tr>`; }).join('') || '<tr><td colspan=6 class="mut">尚無學生</td></tr>'}</table></div>
+  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th><th>錯題本（未懂／待回顧／共）</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id), TI = rcTierInfo(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => rcMark(l.has(n) ? (TI.b[n] || 1) : 0)).join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td><td>${wbCnt(s)}</td></tr>`; }).join('') || '<tr><td colspan=7 class="mut">尚無學生</td></tr>'}</table></div>
   <div class="row" style="margin-top:10px;gap:6px">${Object.values(RC_DOM).map(d => { const x = dom[d.key]; return `<span class="chip">${d.icon} ${d.name}　${x ? Math.round(x.c / x.t * 100) + '%（' + x.t + ' 題）' : '尚無資料'}</span>`; }).join('')}</div>
+  ${wbTop(ss)}
   ${topMis.length ? `<div class="xs b" style="margin-top:10px">全班最常見的迷思</div><div style="margin-top:4px">${topMis.map(([k, n]) => { const [c, m] = k.split('|'); return `<div class="sm">🔎 ${esc(rcName(c))}：${esc(m)}　<b>${n}</b> 人次</div>`; }).join('')}</div>` : ''}
   ${weakCon.length ? `<div class="xs b" style="margin-top:10px">全班較弱的考點（至少 5 題）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${weakCon.map(([c, v]) => `<span class="chip r">${esc(rcName(c))}　${Math.round(v.c / v.t * 100)}%（${v.t}）</span>`).join('')}</div>` : ''}</div>
   <div class="card"><h3>減C 題庫（內建 ${Object.keys(RC_GEN).length} 個考點・無限出題；自訂 ${cust.filter(q => !q.rc.pend).length} 筆）</h3><div class="xs mut">內建考點每次出題都會用新的數字現場產生，答案由程式計算，學生不會重複做到同一題。「無限出題題型」也是一樣：存下你的題型模板，每次抽到都自動換數字。自訂的固定題需要核准後才會出現在學生端。</div>
