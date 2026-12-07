@@ -299,7 +299,7 @@ let IDX = null;         // 由流水帳衍生的索引（餘額、冒領檢查�
 
 function newDB() {
   return {
-    schema: 35, meta: { shopOpen: true, teacherPin: hash('1234'), pinChanged: false, _u: 0, cfg: { ...CFG_DEFAULT }, term: 1 },
+    schema: 35, meta: { shopOpen: false, teacherPin: hash('1234'), pinChanged: false, _u: 0, cfg: { ...CFG_DEFAULT }, term: 1 },
     classes: [], students: [], groups: [], tasks: TASK_DEFAULT.map(t => ({ ...t, _u: 0 })),
     transactions: [], auditLogs: [], harvests: [], monsterLog: [], inventory: [], bossRuns: [], bossHits: [], arenaMatches: [], arenaMoves: [], arenaKeys: [], scoreDrafts: [],
     shopItems: SHOP_DEFAULT.map(s => ({ ...s, stock: null, _u: 0 })),
