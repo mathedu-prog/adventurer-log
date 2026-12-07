@@ -775,9 +775,107 @@ Object.assign(RC_GEN, {
     return [`如圖是一個直角柱的展開圖，底面是兩股長為 ${a}、${b} 公分，斜邊 ${c} 公分的直角三角形，柱高 ${h} 公分，則這個直角柱的表面積是多少平方公分？`, ans, [[P * h, '只算了側面積，漏了兩個底面'], [a * b / 2 + P * h, '只算了一個底面'], [2 * a * b + P * h, '底面三角形的面積沒有除以 2'], [a * b * h / 2, '把體積當成表面積']], '【表面積 = 2 × 底面積 + 側面積】側面展開成長方形，面積 = 底面周長 × 柱高。', `底面積 = ½ × ${a} × ${b} = ${a * b / 2}；側面積 = (${a} + ${b} + ${c}) × ${h} = ${P * h}；表面積 = 2 × ${a * b / 2} + ${P * h} = ${ans}。`, rcNetPrismSvg(a, b, c, h)];
   }]
 });
+/* ===== 第 3 層（銜接）考點：108 課綱 N-7-2、N-7-8、N-8-1、N-8-5、A-8-3、A-8-7、F-9-2、S-9-3、S-9-5、S-9-7、D-9-2 ===== */
+const rcMn = v => String(v).replace('-', '−');
+const rcPiS = (p, q) => { const g = rcGcd(p, q); p /= g; q /= g; return q === 1 ? `${p}π` : `$\\frac{${p}}{${q}}\\pi$`; };
+const rcTerm = (c, v, first) => c === 0 ? '' : (c < 0 ? '-' : (first ? '' : '+')) + (Math.abs(c) === 1 && v ? '' : Math.abs(c)) + v;
+const rcP2 = (a, b, c) => rcTerm(a, 'x^{2}', true) + rcTerm(b, 'x') + rcTerm(c, '');
+const rcP1 = (a, b) => rcTerm(a, 'x', true) + rcTerm(b, '');
+const rcSimSvg = (x, y) => {
+  const A = [150, 20], B = [40, 150], C = [260, 150], t = x / (x + y), D = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])], E = [A[0] + t * (C[0] - A[0]), A[1] + t * (C[1] - A[1])];
+  return rcSvg(300, 176, rcPg([A, B, C]) + rcLn(D[0], D[1], E[0], E[1], 'stroke="#dc2626" stroke-width="2.5"') + [['A', A, 0, -6], ['B', B, -10, 16], ['C', C, 10, 16], ['D', D, -12, 4], ['E', E, 12, 4]].map(([n, P, dx, dy]) => rcTx(P[0] + dx, P[1] + dy, n, 'text-anchor="middle" font-weight="bold"')).join(''));
+};
+const rcChordSvg = (r, d) => {
+  const R = 70, cx = 110, cy = 80, dp = d / r * R, hp = Math.sqrt(R * R - dp * dp), yy = cy + dp;
+  return rcSvg(220, 172, `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#eef4ff" stroke="#111" stroke-width="2"/>` + rcLn(cx - hp, yy, cx + hp, yy) + rcLn(cx, cy, cx, yy, 'stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"') + rcRt(cx, yy, 1, -1) + `<circle cx="${cx}" cy="${cy}" r="3" fill="#111"/>` + rcTx(cx - 14, cy - 4, 'O', 'font-weight="bold"') + rcTx(cx - hp - 6, yy + 4, 'A', 'text-anchor="end" font-weight="bold"') + rcTx(cx + hp + 6, yy + 4, 'B', 'font-weight="bold"') + rcTx(cx + 6, yy + 16, 'M', 'font-size="12"'));
+};
+const rcSecSvg = (r, ang) => {
+  const R = 80, cx = 100, cy = 100, th = ang * Math.PI / 180, p2 = [cx + R * Math.cos(th), cy - R * Math.sin(th)];
+  return rcSvg(200, 200, `<path d="M${cx},${cy} L${cx + R},${cy} A${R},${R} 0 ${ang > 180 ? 1 : 0} 0 ${rc1(p2[0])},${rc1(p2[1])} Z" fill="#fde68a" stroke="#111" stroke-width="2"/>` + rcTx(cx + R / 2, cy + 16, 'r = ' + r, 'text-anchor="middle" font-size="12" fill="#b91c1c"') + rcTx(cx + 24, cy - 8, ang + '°', 'font-size="12"'));
+};
+Object.assign(RC_GEN, {
+  SQ_SMALLEST: ['number', 3, (r) => {
+    const m = rcOne(r, [2, 3, 5, 6, 7, 10, 11, 14, 15]), s = rcPick(r, 2, 6), n = m * s * s;
+    return [`${n} 乘以一個最小的正整數 k，使乘積是某個整數的平方，則 k = ？`, m, [[m * s, '把平方因子也一起乘進去'], [n, '以為要乘上自己'], [s, '把平方根的部分當成答案'], [m * m, '']], '【質因數分解，看哪些質因數的次方是奇數】把每個質因數都補成偶數次方，補上的那些乘起來就是最小的 k。', `${n} = ${m} × ${s}²，其中 ${m} 的每個質因數都只有 1 次方，所以只要再乘 ${m}，就變成 (${m} × ${s})²。k = ${m}。`];
+  }],
+  SCI_MUL: ['number', 3, (r) => {
+    const a = rcPick(r, 2, 9), b = rcPick(r, 2, 9), p = rcPick(r, 2, 6) * (r() < .5 ? 1 : -1), q = rcPick(r, 2, 6) * (r() < .5 ? 1 : -1), pr = a * b; if (pr < 10) return null;
+    const c = pr / 10, k = p + q + 1, S = (m, e) => `$${rcNum(m)}\\times 10^{${e}}$`;
+    return [`計算 $(${a}\\times 10^{${p}})\\times(${b}\\times 10^{${q}})$ 的值，並用科學記號表示，結果為何？`, S(c, k), [[S(pr, p + q), '乘出來的首項不在 1 到 10 之間，不是標準的科學記號'], [S(c, p + q), '化成標準形式時，忘了把指數加 1'], [S(c, p * q + 1), '把指數相乘，而不是相加'], [S(c, p + q - 1), '調整指數的方向弄反']], '【先乘係數、再乘 10 的次方】10 的次方相乘是指數相加；最後要把係數化成 1 到 10 之間。', `係數 ${a} × ${b} = ${pr}，10 的次方 ${p} + ${q} = ${p + q}，所以是 ${pr} × 10^${p + q} = ${rcNum(c)} × 10^${k}。`];
+  }],
+  FRAC_MIX: ['number', 3, (r) => {
+    const fr = () => { const q = rcOne(r, [2, 3, 4, 5, 6]); return [rcPick(r, 1, q - 1), q]; };
+    const A = fr(), B = fr(), C = fr(), add = ([p1, q1], [p2, q2]) => [p1 * q2 + p2 * q1, q1 * q2], mul = ([p1, q1], [p2, q2]) => [p1 * p2, q1 * q2], inv = ([p, q]) => [q, p], neg = ([p, q]) => [-p, q], T = ([p, q]) => rcFrT(p, q), M = ([p, q]) => rcFrM(p, q);
+    if (r() < .5) return [`計算 $${M(A)}-${M(B)}\\times${M(C)}$ 的值為何？`, T(add(A, neg(mul(B, C)))), [[T(mul(add(A, neg(B)), C)), '沒有先算乘法，從左邊直接算到右邊'], [T(add(A, mul(B, C))), '把減號變成加號'], [T(mul(B, C)), '漏掉第一項']], '【先乘除，後加減】先把乘法算出來，再做減法；分數相減要先通分。', `先算 ${T(B)} × ${T(C)} = ${T(mul(B, C))}，再算 ${T(A)} − ${T(mul(B, C))} = ${T(add(A, neg(mul(B, C))))}。`];
+    return [`計算 $${M(A)}+${M(B)}\\div${M(C)}$ 的值為何？`, T(add(A, mul(B, inv(C)))), [[T(mul(add(A, B), inv(C))), '沒有先算除法，從左邊直接算到右邊'], [T(add(A, mul(B, C))), '把除號當成乘號'], [T(add(A, mul(inv(B), C))), '把被除數與除數弄反']], '【先乘除，後加減】除以分數，等於乘以它的倒數。', `先算 ${T(B)} ÷ ${T(C)} = ${T(mul(B, inv(C)))}，再算 ${T(A)} + ${T(mul(B, inv(C)))} = ${T(add(A, mul(B, inv(C))))}。`];
+  }],
+  AP_SUM: ['number', 3, (r) => {
+    const a = rcNz(r, -6, 12), d = rcNz(r, -4, 6), n = rcPick(r, 8, 20), an = a + (n - 1) * d, S = n * (a + an) / 2;
+    return [`等差數列 ${[a, a + d, a + 2 * d].map(rcMn).join('、')}、…，共 ${n} 項，則這 ${n} 項的總和是多少？`, S, [[n * (a + an), '忘了除以 2'], [(n - 1) * (2 * a + (n - 2) * d) / 2, '項數少算了一項'], [n * an / 2, '漏掉首項，用 n × 末項 ÷ 2'], [S + d, '']], '【等差級數求和】先求末項（首項 + (項數 − 1) × 公差），再用（首項 + 末項）× 項數 ÷ 2。', `公差 ${d}，末項 = ${a} + ${n - 1} × ${d} = ${an}。總和 = (${a} + ${an}) × ${n} ÷ 2 = ${S}。`];
+  }],
+  SQRT_SQ: ['number', 3, (r) => {
+    const p = rcPick(r, 1, 5), m = rcOne(r, [2, 3, 5, 6, 7]), sg = r() < .5 ? 1 : -1, rest = p * p + m, co = 2 * p * sg, F = (a, b) => `$${a}${b >= 0 ? '+' : '-'}${Math.abs(b)}\\sqrt{${m}}$`;
+    return [`計算 $(${p}${sg > 0 ? '+' : '-'}\\sqrt{${m}})^{2}$ 的值為何？`, F(rest, co), [[`$${rest}$`, '漏了中間的乘積項'], [F(rest, co / 2), '中間項漏乘 2'], [F(p * p + m * m, co), '把 (√' + m + ')² 當成 ' + m * m], [F(rest, -co), '中間項的正負號弄反']], '【完全平方公式】(a ± b)² = a² ± 2ab + b²，其中 (√m)² = m。', `(${p}${sg > 0 ? '+' : '−'}√${m})² = ${p}² ${sg > 0 ? '+' : '−'} 2 × ${p} × √${m} + ${m} = ${rest} ${sg > 0 ? '+' : '−'} ${2 * p}√${m}。`];
+  }],
+  QUAD_SOL: ['algebra', 3, (r) => {
+    const r1 = rcNz(r, -8, 8), r2 = rcNz(r, -8, 8); if (r1 === r2 || r1 + r2 === 0) return null;
+    const b = -(r1 + r2), c = r1 * r2, eq = `$${rcP2(1, b, c)}=0$`, f = v => `(x${v > 0 ? '-' : '+'}${Math.abs(v)})`, big = Math.max(r1, r2), sm = Math.min(r1, r2), ex = `因式分解：${f(r1)}${f(r2)} = 0，所以 x = ${r1} 或 x = ${r2}。`;
+    const how = '【因式分解法】找兩個數，相乘等於常數項、相加等於 x 的係數；每個因式等於 0 就是一個解。';
+    const t = rcOne(r, ['big', 'sm', 'set']);
+    if (t === 'big') return [`一元二次方程式 ${eq} 的較大解為何？`, big, [[sm, '取到較小的解'], [-big, '解的正負號弄反'], [-sm, '取到較小解，且正負號弄反'], [Math.abs(c), '']], how, ex];
+    if (t === 'sm') return [`一元二次方程式 ${eq} 的較小解為何？`, sm, [[big, '取到較大的解'], [-sm, '解的正負號弄反'], [-big, '取到較大解，且正負號弄反'], [Math.abs(c), '']], how, ex];
+    const S = (u, v) => `x = ${rcMn(u)} 或 x = ${rcMn(v)}`;
+    return [`解一元二次方程式 ${eq}，其解為何？`, S(r1, r2), [[S(-r1, -r2), '兩個解的正負號都弄反'], [S(r1, -r2), '只弄反了一個解的正負號'], [S(-r1, r2), '只弄反了一個解的正負號'], [S(b, c), '把係數當成解']], how, ex];
+  }],
+  QUAD_VERTEX: ['algebra', 3, (r) => {
+    const t = rcOne(r, ['ext', 'axis', 'comp']), h = rcNz(r, -6, 6), k = rcNz(r, -8, 8);
+    if (t === 'comp') { const hb = rcNz(r, -4, 4), b = 2 * hb, c = rcPick(r, -5, 9), mv = c - hb * hb; return [`二次函數 $y=${rcP2(1, b, c)}$ 的最小值為何？`, mv, [[c, '直接取常數項'], [c + hb * hb, '配方時，補上的平方項該減掉卻加上去'], [-hb, '把頂點的 x 坐標當成最小值'], [hb * hb - c, '']], '【配方法】x² + bx + c = (x + b/2)² + c − (b/2)²，平方項最小是 0。', `y = (x ${hb > 0 ? '+' : '−'} ${Math.abs(hb)})² ${mv >= 0 ? '+' : '−'} ${Math.abs(mv)}，平方最小是 0，所以最小值是 ${mv}。`]; }
+    const a = rcOne(r, [1, 2, -1, -2]), f = `$y=${a === 1 ? '' : a === -1 ? '-' : a}(x${h > 0 ? '-' : '+'}${Math.abs(h)})^{2}${k >= 0 ? '+' : '-'}${Math.abs(k)}$`;
+    if (t === 'axis') return [`二次函數 ${f} 的圖形，對稱軸為哪一條直線？`, `x = ${rcMn(h)}`, [[`x = ${rcMn(-h)}`, '括號裡的符號要反過來看'], [`x = ${rcMn(k)}`, '把頂點的 y 坐標當成對稱軸'], [`y = ${rcMn(k)}`, '把對稱軸寫成水平線']], '【頂點式 y = a(x − h)² + k】頂點是 (h, k)，對稱軸是 x = h。', `括號裡是 x ${h > 0 ? '−' : '+'} ${Math.abs(h)}，所以 h = ${h}，對稱軸是 x = ${h}。`];
+    return [`二次函數 ${f} 有${a > 0 ? '最小' : '最大'}值，這個值為何？`, k, [[h, '把頂點的 x 坐標當成極值'], [-k, '正負號弄反'], [a * k, '多乘了 a'], [-h, '']], '【頂點式 y = a(x − h)² + k】a > 0 時開口向上，頂點是最低點；a < 0 時開口向下，頂點是最高點。', `a ${a > 0 ? '> 0，開口向上，有最小值' : '< 0，開口向下，有最大值'}，就是頂點的 y 坐標 k = ${k}。`];
+  }],
+  POLY_DIV: ['algebra', 3, (r) => {
+    const d = rcOne(r, [1, 2, 3]), p = rcOne(r, [1, 2, 3]), e = rcNz(r, -5, 5), q = rcNz(r, -5, 5), A = d * p, B = d * q + e * p, C = e * q, Q = rcP1(p, q), W = v => `$${v}$`;
+    if (d === p && e === q) return null;
+    return [`計算 $(${rcP2(A, B, C)})\\div(${rcP1(d, e)})$，商式為何？`, W(Q), [[W(rcP1(p, -q)), '常數項的正負號弄反'], [W(rcP1(d, e)), '把除式當成商式'], [W(rcP1(A, q)), '商式的首項直接取被除式的首項'], [W(rcP1(p, q + (q > 0 ? 1 : -1))), '常數項算錯']], '【多項式的除法】先用最高次項相除求商的首項，乘回去、相減，再繼續除；也可以反過來檢查：商 × 除式 = 被除式。', `(${rcP1(d, e)})(${Q}) = ${rcP2(A, B, C)}，所以商式是 ${Q}。`];
+  }],
+  FRAC_EQ: ['algebra', 3, (r) => {
+    const x0 = rcNz(r, -6, 8), a = rcPick(r, 2, 6), c = rcPick(r, 2, 6); if (a === c) return null;
+    const t = rcPick(r, -2, 5), u = rcPick(r, -2, 5), b = a * t - x0, d = c * u - x0, X = v => v === 0 ? 'x' : 'x' + (v > 0 ? '+' : '-') + Math.abs(v), rhs = t + u;
+    return [`解方程式 $\\frac{${X(b)}}{${a}}+\\frac{${X(d)}}{${c}}=${rhs}$，x = ？`, x0, [[-x0, '解的正負號弄反'], [rcFr(rhs - c * b - a * d, a + c), '去分母時，等號右邊沒有跟著乘'], [x0 + 1, ''], [x0 - 1, '']], '【等號兩邊同乘分母的最小公倍數】把分母去掉，再用移項、合併解一元一次方程式。', `兩邊同乘 ${a * c / rcGcd(a, c)}，去分母後解得 x = ${x0}。代回去檢查：(${x0}${b >= 0 ? '+' : ''}${b}) ÷ ${a} + (${x0}${d >= 0 ? '+' : ''}${d}) ÷ ${c} = ${t} + ${u} = ${rhs}。`];
+  }],
+  FACTOR_CROSS: ['algebra', 3, (r) => {
+    const p = rcNz(r, -7, 7), q = rcNz(r, -7, 7); if (Math.abs(p) === Math.abs(q)) return null;
+    const F = (u, v, k = 1) => `$(${k === 1 ? '' : k}x${u > 0 ? '+' : '-'}${Math.abs(u)})(x${v > 0 ? '+' : '-'}${Math.abs(v)})$`;
+    if (r() < .55) return [`將 $${rcP2(1, p + q, p * q)}$ 因式分解，結果為何？`, F(p, q), [[F(-p, -q), '兩個數的正負號都弄反'], [F(p, -q), '只弄反了一個數的正負號'], [F(-p, q), '只弄反了一個數的正負號']], '【十字交乘】找兩個數，相乘等於常數項、相加等於一次項係數。', `${p} × ${q} = ${p * q}，${p} + ${q} = ${p + q}，所以 = (x ${p > 0 ? '+' : '−'} ${Math.abs(p)})(x ${q > 0 ? '+' : '−'} ${Math.abs(q)})。`];
+    return [`將 $${rcP2(2, 2 * q + p, p * q)}$ 因式分解，結果為何？`, F(p, q, 2), [[F(q, p, 2), '十字交乘時，兩個常數放錯位置'], [F(-p, -q, 2), '兩個數的正負號都弄反'], [`$(x${2 * p > 0 ? '+' : '-'}${Math.abs(2 * p)})(x${q > 0 ? '+' : '-'}${Math.abs(q)})$`, '把 2 配到常數項']], '【十字交乘】首項係數 2 只能拆成 2 × 1；常數項的兩個因數要試放左右，使交叉相乘相加等於一次項係數。', `(2x ${p > 0 ? '+' : '−'} ${Math.abs(p)})(x ${q > 0 ? '+' : '−'} ${Math.abs(q)}) 展開：2x² + (${2 * q} ${p > 0 ? '+' : '−'} ${Math.abs(p)})x + ${p * q}，一次項係數正好是 ${2 * q + p}。`];
+  }],
+  SECTOR: ['geometry', 3, (r) => {
+    const R = rcPick(r, 3, 12), ang = rcOne(r, [40, 60, 72, 90, 120, 135, 150, 180, 240, 270]), arc = r() < .5, svg = rcSecSvg(R, ang);
+    if (arc) return [`如圖，半徑 ${R} 公分、圓心角 ${ang}° 的扇形，弧長為多少公分？（用 π 表示）`, rcPiS(R * ang, 180), [[rcPiS(R * ang, 360), '弧長公式漏了 2（周長是 2πr）'], [rcPiS(R * R * ang, 360), '用成扇形面積的公式'], [rcPiS(2 * R, 1), '把整個圓的周長當成弧長'], [rcPiS(R * ang, 90), '多乘了 2']], '【弧長 = 圓周長 × 圓心角 ÷ 360】圓周長是 2πr。', `弧長 = 2π × ${R} × ${ang}/360 = ${rcPiS(R * ang, 180)}。`, svg];
+    return [`如圖，半徑 ${R} 公分、圓心角 ${ang}° 的扇形，面積為多少平方公分？（用 π 表示）`, rcPiS(R * R * ang, 360), [[rcPiS(R * ang, 180), '用成弧長的公式'], [rcPiS(R * R, 1), '把整個圓的面積當成扇形面積'], [rcPiS(R * R * ang, 180), '多乘了 2'], [rcPiS(R * R * ang, 720), '多除了 2']], '【扇形面積 = 圓面積 × 圓心角 ÷ 360】圓面積是 πr²。', `扇形面積 = π × ${R}² × ${ang}/360 = ${rcPiS(R * R * ang, 360)}。`, svg];
+  }],
+  SIM_LEN: ['geometry', 3, (r) => {
+    const x = rcPick(r, 1, 6), y = rcPick(r, 1, 6), k = rcPick(r, 1, 4), z = (x + y) * k, de = x * k;
+    return [`如圖，△ABC 中，D 在 AB 上、E 在 AC 上，且 DE ∥ BC。若 AD = ${x}、DB = ${y}、BC = ${z}，則 DE = ？`, de, [[rcFr(z * x, y), '把比例用成 AD : DB'], [y * k, '把 DB 當成 AD 來算比例'], [z - de, '算成了 BC − DE'], [z, '']], '【平行線截比例線段】DE ∥ BC，所以 △ADE ∽ △ABC，AD : AB = DE : BC，注意 AB = AD + DB。', `AB = ${x} + ${y} = ${x + y}。${x} : ${x + y} = DE : ${z}，DE = ${z} × ${x} ÷ ${x + y} = ${de}。`, rcSimSvg(x, y)];
+  }],
+  CHORD_DIST: ['geometry', 3, (r) => {
+    const [R, d, h] = rcOne(r, [[5, 3, 4], [5, 4, 3], [10, 6, 8], [10, 8, 6], [13, 5, 12], [13, 12, 5], [15, 9, 12], [15, 12, 9], [17, 8, 15], [17, 15, 8], [25, 7, 24], [25, 20, 15]]), svg = rcChordSvg(R, d);
+    const how = '【圓心到弦的垂線會平分這條弦】圓心 O、弦的中點 M 和弦的一端 A 構成直角三角形，用畢氏定理。';
+    if (r() < .5) return [`如圖，圓 O 的半徑為 ${R}，弦 AB 與圓心 O 的距離（弦心距）OM = ${d}，則弦 AB 的長度為何？`, 2 * h, [[h, '只算了弦的一半'], [2 * (R - d), '把 R − d 當成半弦長'], [R - d, ''], [2 * d, '']], how, `AM = √(${R}² − ${d}²) = ${h}，所以 AB = 2 × ${h} = ${2 * h}。`, svg];
+    return [`如圖，圓 O 的半徑為 ${R}，弦 AB 的長度為 ${2 * h}，則圓心 O 到弦 AB 的距離 OM 為何？`, d, [[h, '把半弦長當成弦心距'], [R - h, ''], [R - d + 1, ''], [R, '']], how, `AM = ${2 * h} ÷ 2 = ${h}，OM = √(${R}² − ${h}²) = ${d}。`, svg];
+  }],
+  PROB_TREE: ['stats', 3, (r) => {
+    const a = rcPick(r, 2, 5), b = rcPick(r, 2, 5), n = a + b, rep = r() < .5, same = r() < .5, T = rcFrT;
+    const dn = rep ? n * n : n * (n - 1), sm = rep ? a * a + b * b : a * (a - 1) + b * (b - 1), df = 2 * a * b, ask = same ? sm : df, other = same ? df : sm;
+    const alt = rep ? (same ? a * (a - 1) + b * (b - 1) : df) : (same ? a * a + b * b : df), altD = rep ? n * (n - 1) : n * n;
+    return [`袋中有 ${a} 顆紅球、${b} 顆白球，球的大小形狀都相同。從袋中任取一球，${rep ? '記下顏色後放回，再任取一球' : '不放回，再任取一球'}，則兩球${same ? '顏色相同' : '顏色不同'}的機率為何？`, T(ask, dn), [[T(other, dn), '算成了相反的事件'], [T(alt, altD), rep ? '把放回當成不放回' : '把不放回當成放回，第二次的球數沒有少 1'], [T(same ? a * (rep ? a : a - 1) : a * b, dn), same ? '只算了兩球都是紅球' : '只算了「先紅後白」一種情形']], '【畫樹狀圖，列出所有情形】' + (rep ? '放回，每次都是 ' + n + ' 顆球。' : '不放回，第二次只剩 ' + (n - 1) + ' 顆球。') + '再數符合的情形。', `全部情形 ${dn} 種；${same ? '同色：紅紅 ' + (rep ? a * a : a * (a - 1)) + ' + 白白 ' + (rep ? b * b : b * (b - 1)) + ' = ' + sm : '不同色：紅白 ' + a * b + ' + 白紅 ' + a * b + ' = ' + df} 種。機率 = ${T(ask, dn)}。`];
+  }]
+});
 const RC_CONCEPTS = Object.fromEntries(Object.entries(RC_GEN).map(([k, g]) => [k, { dom: g[0], lv: g[1] }]));
 const RC_NAME = { SCI_NOTE: '科學記號', NEG_EXP: '負指數', POW_PROD: '積的乘方 (ab)ⁿ', TRI_EXT: '三角形外角', PARALLEL: '平行線截角', BAR_CHART: '長條圖判讀', HISTOGRAM: '直方圖判讀', COORD_PT: '坐標讀點', COORD_TRI: '坐標平面三角形面積', ...RC_NAME_X, INT_OPS: '整數四則', PERCENT: '折扣與百分率', RATIO: '比例式', GCD: '最大公因數', FRAC_ADD: '分數加法', EXP_LAW: '指數律', SQRT: '根號化簡', SQRT_ADD: '根號加減', LINEAR_EQ_1: '一元一次方程式', LINEAR_EQ_2: '含括號的方程式', POLY_ADD: '多項式加減', FACTOR: '平方差因式分解', EXPAND: '乘法展開', INEQ: '一元一次不等式', INEQ_NEG: '不等式（除以負數）', XY_SUM: '乘法公式應用', QUADRANT: '坐標象限', PYTH: '畢氏定理', ANGLE: '三角形內角和', AREA: '梯形面積', DIST: '兩點距離', POLY_ANGLE: '多邊形角度', REFLECT: '對稱點', SIMILAR: '相似形面積', MEDIAN: '中位數', MEDIAN6: '中位數（偶數個）', MEAN: '平均數', MODE: '眾數', PROB: '簡單機率', MEAN_ADD: '平均數變化' };
 Object.assign(RC_NAME, { BOX_DATA: '四分位數與四分位距', BOX_FIG: '盒狀圖判讀', SYM_SHAPE: '圖形的對稱軸數', SYM_PROP: '線對稱的性質', NET_PYR: '正角錐展開圖與表面積', NET_CONE: '圓錐展開圖', NET_PRISM: '直角柱展開圖與表面積' });
+Object.assign(RC_NAME, { SQ_SMALLEST: '平方數與質因數', SCI_MUL: '科學記號的乘法', FRAC_MIX: '分數四則混合運算', AP_SUM: '等差級數求和', SQRT_SQ: '根式的平方展開', QUAD_SOL: '一元二次方程式（因式分解）', QUAD_VERTEX: '二次函數的頂點與極值', POLY_DIV: '多項式的除法', FRAC_EQ: '含分數的一元一次方程式', FACTOR_CROSS: '十字交乘因式分解', SECTOR: '弧長與扇形面積', SIM_LEN: '平行線截比例線段', CHORD_DIST: '弦心距與弦長', PROB_TREE: '樹狀圖與古典機率' });
 /* 無限出題：每次抽到這個考點，就用新的亂數種子現場產生一題（題號帶種子，作答紀錄仍可追蹤）*/
 function rcFreshQ(con) {
   const g = RC_GEN[con]; if (!g) return null;
@@ -2688,6 +2786,11 @@ function rcStats(sid) {
 const rcExpToday = sid => DB.transactions.filter(t => t.kind === 'EXP' && t.meta && t.meta.studentId === sid && t.meta.rcExp && t.meta.date === today() && !t.reversalOf && !isReversed(t.id)).reduce((a, t) => a + t.meta.rcExp, 0);
 const rcLit = sid => { const s = new Set(); DB.attempts.forEach(a => { if (a.studentId === sid && a.rc === 'star' && a.pass) s.add(a.star); }); return s; };
 const rcNext = sid => { const l = rcLit(sid); let n = 1; while (l.has(n) && n <= 7) n++; return n; };   // 下一個可挑戰的星（1～7；8＝全亮）
+/* ---------- 北斗七星階級：一階（現行）／二階（難度 +1、無錦囊）／三階（以 L3 為主、限時、全對）；只留星色、最佳成績與稱號，不增加 EXP ---------- */
+const RC_TIER = { 1: { name: '一階', col: '#cd7f32', rule: '' }, 2: { name: '二階', col: '#c0c8d4', rule: '難度 +1・作答中不顯示救命錦囊' }, 3: { name: '三階', col: '#f5c542', rule: '以 L3 為主・每題限時 60 秒・需 5 題全對', sec: 60 } };
+const rcMark = t => t ? `<span style="color:${RC_TIER[t].col}${t === 3 ? ';text-shadow:0 0 6px #f59e0b' : ''}">★</span>` : '☆';
+const rcTierInfo = sid => { const b = {}, n = {}; DB.attempts.forEach(a => { if (a.studentId === sid && a.rc === 'star' && a.pass) { const t = a.tier || 1; b[a.star] = Math.max(b[a.star] || 0, t); (n[a.star] = n[a.star] || [0, 0, 0, 0])[t]++; } }); return { b, n }; };
+const rcBestScore = (sid, star, tier) => DB.attempts.reduce((m, a) => a.studentId === sid && a.rc === 'star' && a.star === star && (a.tier || 1) === tier ? Math.max(m, a.correct || 0) : m, 0);
 function rcResonance(st, ids) { const el = new Set(); ids.forEach(id => { const c = compOf(st, id); if (c && c.kind === 'zoo') el.add(compElem(c)); }); return el.size >= 3; }   // 生肖神獸不計入三種五行
 /* ---------- 自適應抽題 ---------- */
 const rcNarrow = (arr, fn) => { const f = arr.filter(fn); return f.length ? f : arr; };
@@ -2712,7 +2815,8 @@ function rcDraw(pool, slots, recent) {
 const rcAutoLv = () => { const r = Math.random(); return r < .4 ? 1 : r < .85 ? 2 : 3; };
 function rcSelect(st, o) {
   const pool = rcCands(), S = rcStats(st.id), doms = Object.keys(RC_DOM), n = o.count || 5;
-  if (o.kind === 'star') { const dd = rcShuf(doms); return rcDraw(pool, RC_LAYER[o.star - 1].map((lv, i) => ({ lv, dom: dd[i % 4] })), S.recent); }
+  if (o.kind === 'star') { const dd = rcShuf(doms), tr = o.tier || 1; return rcDraw(pool, RC_LAYER[o.star - 1].map((lv, i) => ({ lv: tr === 1 ? lv : tr === 2 ? Math.min(3, lv + 1) : 3, dom: dd[i % 4] })), S.recent); }
+  if (o.type === 'weakcon') { const ok = new Set(pool.map(c => c.conceptId)), cs = Object.entries(S.con).filter(([c, v]) => v.total >= 2 && ok.has(c)).sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total || b[1].total - a[1].total).slice(0, n).map(x => x[0]), slots = cs.map(c => ({ cons: [c] })); while (slots.length < n) slots.push({ dom: rcShuf(doms)[0], lv: rcAutoLv() }); return rcDraw(pool, slots, S.recent); }
   const lvOf = () => o.lv ? +o.lv : rcAutoLv();
   if (o.type === 'domain') return rcDraw(pool, Array.from({ length: n }, () => ({ dom: o.dom, lv: lvOf() })), S.recent);
   if (o.type === 'random' || S.n < 10) { const dd = rcShuf(doms); return rcDraw(pool, Array.from({ length: n }, (_, i) => ({ dom: dd[i % 4], lv: lvOf() })), S.recent); }   // 冷啟動保護：資料不足時四領域平均，不過早判定弱點
@@ -2724,16 +2828,18 @@ function rcSelect(st, o) {
 }
 /* ---------- 結算 ---------- */
 function rcSettle(st, R) {
-  const { kind, qs, ans, star, squad } = R, correct = qs.filter((q, i) => ans[i] === q.answerIndex).length, pct = Math.round(correct / qs.length * 100), batch = uid('rc');
-  const raw = correct * RC_CFG.EXP, room = Math.max(0, rcCap() - rcExpToday(st.id)), base = Math.min(raw, room), pass = kind === 'star' && correct >= RC_CFG.PASS;
+  const { kind, qs, ans, star, squad } = R, tier = kind === 'star' ? (R.tier || 1) : 0, correct = qs.filter((q, i) => ans[i] === q.answerIndex).length, pct = Math.round(correct / qs.length * 100), batch = uid('rc');
+  const raw = correct * RC_CFG.EXP, room = Math.max(0, rcCap() - rcExpToday(st.id)), base = Math.min(raw, room), pass = kind === 'star' && correct >= (tier === 3 ? 5 : RC_CFG.PASS);
   const mainIn = kind !== 'star' || (squad || []).includes(st.activeId), comp = activeComp(st);
-  const before = kind === 'star' ? rcLit(st.id).size : 0;
-  DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: ans.slice(), hints: 0, freeHint: 0, rc: kind, ...(kind === 'star' ? { star, pass, res: !!R.res } : {}), rcq: qs.map((q, i) => [q.id, q.domain, q.conceptId, ans[i] === q.answerIndex ? 1 : 0, ans[i] !== q.answerIndex && q.mis && q.mis[ans[i]] ? q.mis[ans[i]] : '']) }));
+  const before = kind === 'star' ? rcLit(st.id).size : 0, bestBefore = kind === 'star' ? (rcTierInfo(st.id).b[star] || 0) : 0;
+  DB.attempts.push(touch({ id: batch, studentId: st.id, ts: now(), grade: st.grade, n: qs.length, correct, qids: qs.map(q => q.id), ans: ans.slice(), hints: 0, freeHint: 0, rc: kind, ...(kind === 'star' ? { star, pass, tier, res: !!R.res } : {}), rcq: qs.map((q, i) => [q.id, q.domain, q.conceptId, ans[i] === q.answerIndex ? 1 : 0, ans[i] !== q.answerIndex && q.mis && q.mis[ans[i]] ? q.mis[ans[i]] : '']) }));
   let granted = 0;
   if (base > 0 && comp && mainIn) { const tx = grantExp(st, base, kind === 'star' ? `北斗七星・${RC_STARS[star - 1]} ${correct}/${qs.length}` : `練功坊 ${correct}/${qs.length}`, 'RC:' + batch, { date: today(), rcExp: base, rc: kind, ...(kind === 'star' ? { star } : {}) }); if (tx) granted = base; }
   let title = '', newLit = false;
   if (kind === 'star') { const lit = rcLit(st.id); newLit = pass && lit.size > before; if (lit.size >= 7 && comp && !refLive('RCSTAR:' + st.id)) { try { if (grantExp(st, 1, '北斗七星全數點亮：北斗星君徽章', 'RCSTAR:' + st.id, { date: today(), title: '北斗星君' })) title = '北斗星君'; } catch (e) { invalidate(); } } }
-  return { correct, pct, granted, raw, capped: raw > room, noComp: !comp, mainOut: !mainIn, pass, newLit, title };
+  let tierTitle = '', newTier = false;
+  if (kind === 'star' && pass) { newTier = tier > bestBefore; if (tier >= 2 && comp) { const b = rcTierInfo(st.id).b; if ([1, 2, 3, 4, 5, 6, 7].every(n => (b[n] || 0) >= tier)) { const nm = tier === 3 ? '北斗金冕' : '北斗銀甲', key = 'RCTIER' + tier + ':' + st.id; if (!refLive(key)) { try { if (grantExp(st, 1, `北斗七星七星皆達${RC_TIER[tier].name}：${nm}`, key, { date: today(), title: nm })) tierTitle = nm; } catch (e) { invalidate(); } } } } }
+  return { correct, pct, granted, raw, capped: raw > room, noComp: !comp, mainOut: !mainIn, pass, newLit, title, tier, newTier, tierTitle };
 }
 /* ---------- 學生畫面 ---------- */
 const _rcQuizV = VIEWS.student.quiz;
@@ -2747,12 +2853,13 @@ const rcAnchorCard = () => `<div class="card" style="border-color:#7c6bd6"><h3>�
 function rcEntry(st) {
   if (!rcOn()) return '';
   if (!rcAccess(st)) return `<div class="card c"><div style="font-size:40px">🔒</div><b>九年級傳說隱藏封印</b><div class="xs mut" style="margin-top:4px">據說升上九年級之後，封印才會解開……</div></div>`;
-  const lit = rcLit(st.id), used = rcExpToday(st.id), cap = rcCap(), nx = rcNext(st.id);
+  const lit = rcLit(st.id), used = rcExpToday(st.id), cap = rcCap(), nx = rcNext(st.id), TI = rcTierInfo(st.id);
   return `<div class="card"><h3>🌌 會考迷宮・破壁試煉</h3><div class="mut sm">只獲得夥伴 EXP（答對 1 題 ${RC_CFG.EXP}），練功坊與北斗七星合併每日上限 ${cap} EXP。今日已獲得 <b class="pos">${used}</b> / ${cap}。到上限後仍可繼續刷題、看解析、累積能力統計。</div>
-  <div class="row" style="margin:10px 0;gap:6px">${RC_STARS.map((s, i) => `<span class="chip ${lit.has(i + 1) ? 'a' : ''}" title="${s}">${lit.has(i + 1) ? '★' : '☆'} ${s}</span>`).join('')}${lit.size >= 7 ? '<span class="chip e">👑 北斗星君</span>' : ''}</div>
+  <div class="row" style="margin:10px 0;gap:6px">${RC_STARS.map((s, i) => `<span class="chip ${lit.has(i + 1) ? 'a' : ''}" title="${s}">${rcMark(TI.b[i + 1] || 0)} ${s}</span>`).join('')}${lit.size >= 7 ? '<span class="chip e">👑 北斗星君</span>' : ''}</div>
   <div class="grid2">
   <div class="card" style="border-color:#1fb59a"><b style="color:#1fb59a">🏋️ 練功坊</b><div class="xs mut" style="margin:4px 0 8px">常駐開放、無限刷題、不扣血、不點亮星辰。弱點特訓／指定領域／綜合隨機。</div><button class="btn pri" style="width:100%;background:#1fb59a;border-color:#1fb59a" data-act="rcOpen" data-a="train">進入練功坊</button></div>
-  <div class="card" style="border-color:#c9a227"><b style="color:#c9a227">⭐ 北斗七星</b><div class="xs mut" style="margin:4px 0 8px">每層 5 題，答對 ${RC_CFG.PASS} 題以上通關並永久點亮。${nx <= 7 ? `下一層：${RC_STARS[nx - 1]}` : '七星全亮！'}</div><button class="btn pri" style="width:100%;background:#c9a227;border-color:#c9a227;color:#111" data-act="rcOpen" data-a="star">${nx <= 7 ? '挑戰北斗七星' : '重溫七星'}</button></div></div></div>`;
+  <div class="card" style="border-color:#c9a227"><b style="color:#c9a227">⭐ 北斗七星</b><div class="xs mut" style="margin:4px 0 8px">每層 5 題，答對 ${RC_CFG.PASS} 題以上通關並永久點亮；點亮後還有二階、三階。${nx <= 7 ? `下一層：${RC_STARS[nx - 1]}` : '七星全亮！'}</div><button class="btn pri" style="width:100%;background:#c9a227;border-color:#c9a227;color:#111" data-act="rcOpen" data-a="star">${nx <= 7 ? '挑戰北斗七星' : '重溫七星'}</button></div></div>
+  <div class="card" style="border-color:#e0457b;margin-top:8px"><b style="color:#e0457b">🎯 弱點試煉</b><div class="xs mut" style="margin:4px 0 8px">5 題全部取自你答對率最低的考點，專門補洞。需先作答滿 10 題。</div><button class="btn pri" style="width:100%;background:#e0457b;border-color:#e0457b" data-act="rcWeakStart">挑戰弱點試煉</button></div></div>`;
 }
 ACT.rcOpen = el => { const st = meSt(); if (!st || !rcAccess(st)) return; UI.rc = { stage: el.dataset.a === 'train' ? 'tsetup' : 'ssel', kind: el.dataset.a }; render(); };
 ACT.rcBack = () => { UI.rc = null; render(); };
@@ -2782,44 +2889,54 @@ ACT.rcTrainStart = () => {
   UI.rc = { stage: 'play', kind: 'train', type, dom, qs, i: 0, ans: [], sel: null, shown: false, hp: 0 }; render();
 };
 function rcStarSel(st, R) {
-  const lit = rcLit(st.id), nx = rcNext(st.id);
-  return `<div class="card" style="border-color:#c9a227"><h3>⭐ 北斗七星・正式試煉</h3><div class="mut sm">依序挑戰七層星宿守衛。每層 5 題，答對 ${RC_CFG.PASS} 題以上通關，永久點亮；失敗不扣已點亮的星。作答中看不到正解，5 題結束才公布完整詳解。已點亮的星可以重複挑戰（每次新題組）。</div>
-  <div style="margin-top:10px">${RC_STARS.map((s, i) => { const n = i + 1, ok = lit.has(n), open = n <= nx; return `<button class="opt ${ok ? 'right' : ''}" data-act="rcStarPick" data-a="${n}" ${open ? '' : 'disabled'}>${ok ? '★' : open ? '☆' : '🔒'} 第 ${n} 層・${s}${ok ? '（已點亮，可重複挑戰）' : open ? '（可挑戰）' : '（先通過上一層）'}</button>`; }).join('')}</div></div>`;
+  const nx = rcNext(st.id), TI = rcTierInfo(st.id);
+  const row = (s, i) => {
+    const n = i + 1, b = TI.b[n] || 0;
+    const btn = t => {
+      const open = t === 1 ? n <= nx : b >= t - 1, done = b >= t, c = (TI.n[n] || [])[t] || 0, bs = rcBestScore(st.id, n, t), sub = !open ? '🔒' : done ? `通關 ${c} 次・最佳 ${bs}/5` : bs ? `最佳 ${bs}/5` : '可挑戰';
+      return `<button class="opt ${done ? 'right' : ''}" style="flex:1;min-width:0;text-align:center;padding:8px 4px" data-act="rcStarPick" data-a="${n}" data-t="${t}" ${open ? '' : 'disabled'}>${rcMark(done ? t : 0)} ${RC_TIER[t].name}<div class="xs mut">${sub}</div></button>`;
+    };
+    return `<div style="margin-top:10px"><b>${rcMark(b)} 第 ${n} 層・${s}</b><div class="row" style="gap:6px;margin-top:4px">${[1, 2, 3].map(btn).join('')}</div></div>`;
+  };
+  return `<div class="card" style="border-color:#c9a227"><h3>⭐ 北斗七星・正式試煉</h3><div class="mut sm">依序挑戰七層星宿守衛。每層 5 題，一階答對 ${RC_CFG.PASS} 題以上通關並永久點亮。點亮後可重複挑戰更高階級（每次都是新題組）：<br>🥈 二階：難度提高一級，作答中不顯示救命錦囊，答對 ${RC_CFG.PASS} 題過關。<br>🥇 三階：以 L3 為主，每題限時 60 秒，需 5 題全對。<br>階級只留下星色、最佳成績與稱號，不增加 EXP；失敗不會扣掉已有的星。作答中看不到正解，5 題結束才公布完整詳解。</div>${RC_STARS.map(row).join('')}</div>`;
 }
-ACT.rcStarPick = el => { const st = meSt(), n = int(el.dataset.a); if (n > rcNext(st.id)) return; const comps = st.companions || []; if (!comps.length) return toast('你還沒有夥伴，請先到商店孵化一隻', 'err'); const sq = [st.activeId].concat(comps.map(c => c.id).filter(id => id !== st.activeId)).slice(0, 3); UI.rc = { stage: 'squad', kind: 'star', star: n, squad: sq }; render(); };
+ACT.rcStarPick = el => { const st = meSt(), n = int(el.dataset.a), t = int(el.dataset.t) || 1, TI = rcTierInfo(st.id); if (n > rcNext(st.id) || (t > 1 && (TI.b[n] || 0) < t - 1)) return; const comps = st.companions || []; if (!comps.length) return toast('你還沒有夥伴，請先到商店孵化一隻', 'err'); const sq = [st.activeId].concat(comps.map(c => c.id).filter(id => id !== st.activeId)).slice(0, 3); UI.rc = { stage: 'squad', kind: 'star', star: n, tier: t, squad: sq }; render(); };
 function rcSquadView(st, R) {
   const res = rcResonance(st, R.squad), main = activeComp(st);
-  return `<div class="card" style="border-color:#c9a227"><h3>⭐ 第 ${R.star} 層・${RC_STARS[R.star - 1]}：出征隊伍</h3><div class="mut sm">最多 3 隻，出征後不能更換。<b>主戰夥伴（${main ? esc(compDef(main).name) : '—'}）必須在隊伍裡才能獲得這次的 EXP。</b>隊伍有三種不同五行的動物園夥伴會觸發「三靈共鳴」，每次答對傷害 +15%（生肖神獸不算第六種五行）。</div>
+  return `<div class="card" style="border-color:#c9a227"><h3>⭐ 第 ${R.star} 層・${RC_STARS[R.star - 1]}（${RC_TIER[R.tier || 1].name}）：出征隊伍</h3>${R.tier > 1 ? `<div class="chip r" style="margin-bottom:6px">${RC_TIER[R.tier].rule}</div>` : ''}<div class="mut sm">最多 3 隻，出征後不能更換。<b>主戰夥伴（${main ? esc(compDef(main).name) : '—'}）必須在隊伍裡才能獲得這次的 EXP。</b>隊伍有三種不同五行的動物園夥伴會觸發「三靈共鳴」，每次答對傷害 +15%（生肖神獸不算第六種五行）。</div>
   ${(st.companions || []).map(c => `<button class="opt ${R.squad.includes(c.id) ? 'sel' : ''}" data-act="rcSquadTog" data-a="${c.id}">${R.squad.includes(c.id) ? '☑' : '☐'} ${compDef(c).em} ${esc(compDef(c).name)} ${elemChip(c)}${c.id === st.activeId ? ' <span class="chip a">主戰</span>' : ''}</button>`).join('')}
   <div class="row" style="margin:8px 0"><span class="chip ${res ? 'e' : ''}">${res ? '✨ 三靈共鳴：傷害 ' + RC_CFG.DMG_RES : '未共鳴：傷害 ' + RC_CFG.DMG}</span>${R.squad.includes(st.activeId) ? '' : '<span class="chip r">主戰夥伴不在隊伍，這次不會得到 EXP</span>'}</div>
   <button class="btn pri" style="width:100%;background:#c9a227;border-color:#c9a227;color:#111" data-act="rcStarGo" ${R.squad.length ? '' : 'disabled'}>出征！</button></div>`;
 }
 ACT.rcSquadTog = el => { const R = UI.rc, id = el.dataset.a, i = R.squad.indexOf(id); if (i >= 0) R.squad.splice(i, 1); else if (R.squad.length < 3) R.squad.push(id); else return toast('隊伍最多 3 隻', 'err'); render(); };
-ACT.rcStarGo = () => { const st = meSt(), R = UI.rc, qs = rcSelect(st, { kind: 'star', star: R.star }); if (qs.length < 5) return toast('題庫不足，請通知老師', 'err'); UI.rc = { stage: 'play', kind: 'star', star: R.star, squad: R.squad.slice(), res: rcResonance(st, R.squad), qs, i: 0, ans: [], sel: null, shown: false, hp: RC_CFG.HP }; render(); };
+ACT.rcStarGo = () => { const st = meSt(), R = UI.rc, tier = R.tier || 1, qs = rcSelect(st, { kind: 'star', star: R.star, tier }); if (qs.length < 5) return toast('題庫不足，請通知老師', 'err'); const hp = tier === 3 ? 125 : RC_CFG.HP; UI.rc = { stage: 'play', kind: 'star', star: R.star, tier, squad: R.squad.slice(), res: rcResonance(st, R.squad), qs, i: 0, ans: [], sel: null, shown: false, hp, hpMax: hp, dl: Date.now() + (RC_TIER[tier].sec || 0) * 1000 }; render(); };
 function rcPlay(st, R) {
   const q = R.qs[R.i], star = R.kind === 'star', dmg = R.res ? RC_CFG.DMG_RES : RC_CFG.DMG, ok = R.shown && R.sel === q.answerIndex;
-  const bossBar = star ? `<div class="row" style="margin-top:6px"><span class="xs b">👹 ${RC_STARS[R.star - 1]}守衛</span><span class="sp"></span><span class="xs">HP ${Math.max(0, R.hp)} / ${RC_CFG.HP}</span></div><div class="bar" style="margin:4px 0"><i style="width:${Math.max(0, R.hp)}%;background:#c0392b"></i></div>` : '';
-  return `<div class="card" style="border-color:${star ? '#c9a227' : '#1fb59a'}"><div class="row"><b>${star ? '⭐ ' + RC_STARS[R.star - 1] : '🏋️ 練功坊'}　第 ${R.i + 1} / ${R.qs.length} 題</b><span class="chip s">${RC_DOM[q.domain].icon} ${RC_DOM[q.domain].name}</span><span class="chip">L${q.lv}</span></div>${bossBar}
+  const bossBar = star ? `<div class="row" style="margin-top:6px"><span class="xs b">👹 ${RC_STARS[R.star - 1]}守衛</span><span class="sp"></span><span class="xs">HP ${Math.max(0, R.hp)} / ${R.hpMax || RC_CFG.HP}</span></div><div class="bar" style="margin:4px 0"><i style="width:${Math.max(0, R.hp) / (R.hpMax || RC_CFG.HP) * 100}%;background:#c0392b"></i></div>` : '';
+  return `<div class="card" style="border-color:${star ? '#c9a227' : '#1fb59a'}"><div class="row"><b>${star ? '⭐ ' + RC_STARS[R.star - 1] + (R.tier > 1 ? '・' + RC_TIER[R.tier].name : '') : '🏋️ 練功坊'}　第 ${R.i + 1} / ${R.qs.length} 題</b><span class="chip s">${RC_DOM[q.domain].icon} ${RC_DOM[q.domain].name}</span><span class="chip">L${q.lv}</span>${star && R.tier === 3 ? `<span class="chip r" id="rcTm">⏱ ${Math.max(0, Math.ceil((R.dl - Date.now()) / 1000))}</span>` : ''}</div>${bossBar}
   <div class="bar" style="margin:8px 0"><i style="width:${R.i / R.qs.length * 100}%"></i></div>
   <h3 style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}
   ${q.options.map((o, i) => { let cls = 'opt'; if (R.shown) { if (!star && i === q.answerIndex) cls += ' right'; else if (i === R.sel) cls += ok ? ' right' : ' wrong'; } else if (i === R.sel) cls += ' sel'; return `<button class="${cls}" data-act="rcPick" data-a="${i}" ${R.shown ? 'disabled' : ''}>${'ABCD'[i]}． ${qh(o)}</button>`; }).join('')}
-  ${R.shown ? `<div class="card" style="margin-top:10px;border-color:${ok ? 'var(--emer)' : 'var(--red)'}"><b>${ok ? '✅ 答對了！' + (star ? `　造成 ${dmg} 點傷害` : '') : '❌ 再接再厲'}</b>
-  ${!ok && q.lifeline ? `<div class="sm" style="margin-top:6px">🆘 救命錦囊：${qh(q.lifeline)}</div>` : ''}${!ok && !star && q.mis && q.mis[R.sel] ? `<div class="sm" style="margin-top:6px">🔎 你可能是：${esc(q.mis[R.sel])}</div>` : ''}${!star ? `<div class="sm" style="margin-top:6px">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b></div><div class="sm" style="margin-top:4px">解析：${qh(q.explanation)}</div>` : ''}</div>
+  ${R.shown ? `<div class="card" style="margin-top:10px;border-color:${ok ? 'var(--emer)' : 'var(--red)'}"><b>${ok ? '✅ 答對了！' + (star ? `　造成 ${dmg} 點傷害` : '') : (R.ans[R.i] === -1 ? '⏰ 時間到' : '❌ 再接再厲')}</b>
+  ${!ok && q.lifeline && !(star && R.tier > 1) ? `<div class="sm" style="margin-top:6px">🆘 救命錦囊：${qh(q.lifeline)}</div>` : ''}${!ok && !star && q.mis && q.mis[R.sel] ? `<div class="sm" style="margin-top:6px">🔎 你可能是：${esc(q.mis[R.sel])}</div>` : ''}${!star ? `<div class="sm" style="margin-top:6px">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b></div><div class="sm" style="margin-top:4px">解析：${qh(q.explanation)}</div>` : ''}</div>
   <button class="btn pri" style="width:100%;margin-top:8px" data-act="rcNext">${R.i + 1 >= R.qs.length ? '結算戰果' : '下一題'}</button>` : `<button class="btn pri" style="width:100%;margin-top:8px" data-act="rcSubmit" ${R.sel === null ? 'disabled' : ''}>送出答案</button>`}</div>`;
 }
 ACT.rcPick = el => { if (UI.rc && !UI.rc.shown) { UI.rc.sel = int(el.dataset.a); render(); } };
 ACT.rcSubmit = () => { const R = UI.rc; if (R.sel === null || R.shown) return; const q = R.qs[R.i]; R.ans[R.i] = R.sel; R.shown = true; if (R.kind === 'star' && R.sel === q.answerIndex) R.hp -= R.res ? RC_CFG.DMG_RES : RC_CFG.DMG; render(); };
 ACT.rcNext = () => {
-  const R = UI.rc; if (R.i + 1 < R.qs.length) { R.i++; R.sel = null; R.shown = false; render(); return; }
+  const R = UI.rc; if (R.i + 1 < R.qs.length) { R.i++; R.sel = null; R.shown = false; R.dl = Date.now() + (RC_TIER[R.tier || 1].sec || 0) * 1000; render(); return; }
   run(() => { const st = meSt(); R.out = rcSettle(st, R); R.stage = 'result'; });
 };
+ACT.rcWeakStart = () => { const st = meSt(); if (!st || !rcAccess(st)) return; if (rcStats(st.id).n < 10) return toast('先在練功坊或北斗七星作答滿 10 題，才有足夠資料找弱點', 'err'); const qs = rcSelect(st, { kind: 'train', type: 'weakcon', count: 5 }); if (qs.length < 5) return toast('目前沒有足夠的題目', 'err'); UI.rc = { stage: 'play', kind: 'train', type: 'weakcon', qs, i: 0, ans: [], sel: null, shown: false, hp: 0 }; render(); };
+/* 三階倒數計時：逾時視為未答（-1），只更新數字，不重畫整個畫面 */
+setInterval(() => { const R = UI.rc; if (!R || R.stage !== 'play' || R.kind !== 'star' || R.tier !== 3 || R.shown) return; const left = Math.ceil((R.dl - Date.now()) / 1000); if (left <= 0) { R.sel = -1; R.ans[R.i] = -1; R.shown = true; render(); return; } const el = document.getElementById('rcTm'); if (el) el.textContent = '⏱ ' + left; }, 250);
 function rcResult(st, R) {
   const o = R.out, star = R.kind === 'star', nx = rcNext(st.id);
-  return `<div class="card c"><div style="font-size:56px">${star ? (o.pass ? '🌟' : '🛡️') : (o.pct >= 80 ? '🏆' : '⚔️')}</div><h3 style="justify-content:center">${star ? (o.pass ? `${RC_STARS[R.star - 1]}守衛被擊敗！` : `守衛還剩 ${Math.max(0, R.hp)} HP，再接再厲`) : '練功完成'}</h3>
+  return `<div class="card c"><div style="font-size:56px">${star ? (o.pass ? '🌟' : '🛡️') : (o.pct >= 80 ? '🏆' : '⚔️')}</div><h3 style="justify-content:center">${star ? (o.pass ? `${RC_STARS[R.star - 1]}守衛被擊敗！${o.tier > 1 ? '（' + RC_TIER[o.tier].name + '）' : ''}` : `守衛還剩 ${Math.max(0, R.hp)} HP，再接再厲`) : '練功完成'}</h3>
   <div>答對 ${o.correct} / ${R.qs.length} 題（${o.pct} 分）</div><div style="font-size:24px" class="pos b">+${o.granted} EXP</div>
   ${o.capped ? `<div class="xs mut">今日 EXP 已達 ${rcCap()} 上限，多出來的沒有計入；仍可繼續練習。</div>` : ''}${o.noComp ? '<div class="xs" style="color:var(--amber)">你還沒有夥伴，沒有得到 EXP。</div>' : ''}${o.mainOut ? '<div class="xs" style="color:var(--amber)">主戰夥伴沒有出征，這次沒有 EXP。</div>' : ''}
-  ${o.newLit ? `<div class="chip a" style="margin-top:6px">⭐ 點亮「${RC_STARS[R.star - 1]}」！</div>` : ''}${o.title ? '<div class="chip e" style="margin-top:6px">👑 獲得「北斗星君」徽章</div>' : ''}</div>
-  ${R.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${R.ans[i] === q.answerIndex ? 'e' : 'r'}">${R.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${RC_DOM[q.domain].icon} ${esc(rcName(q.conceptId))}</span></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b>${R.ans[i] !== q.answerIndex ? `　你選：${'ABCD'[R.ans[i]]}． ${qh(q.options[R.ans[i]])}` : ''}</div>${R.ans[i] !== q.answerIndex && q.mis && q.mis[R.ans[i]] ? `<div class="sm" style="margin-top:4px">🔎 可能的迷思：${esc(q.mis[R.ans[i]])}</div>` : ''}<div class="sm mut" style="margin-top:4px">解析：${qh(q.explanation)}</div></div>`).join('')}
+  ${o.newLit ? `<div class="chip a" style="margin-top:6px">⭐ 點亮「${RC_STARS[R.star - 1]}」！</div>` : ''}${o.title ? '<div class="chip e" style="margin-top:6px">👑 獲得「北斗星君」徽章</div>' : ''}${o.newTier && o.tier < 3 ? `<div class="chip a" style="margin-top:6px">🔓 解鎖「${RC_STARS[R.star - 1]}」的${RC_TIER[o.tier + 1].name}</div>` : ''}${o.tierTitle ? `<div class="chip e" style="margin-top:6px">👑 獲得「${o.tierTitle}」稱號</div>` : ''}</div>
+  ${R.qs.map((q, i) => `<div class="card"><div class="row"><span class="chip ${R.ans[i] === q.answerIndex ? 'e' : 'r'}">${R.ans[i] === q.answerIndex ? '答對' : '答錯'}</span><span class="xs mut">${RC_DOM[q.domain].icon} ${esc(rcName(q.conceptId))}</span></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div><div class="sm">正解：<b class="pos">${'ABCD'[q.answerIndex]}． ${qh(q.options[q.answerIndex])}</b>${R.ans[i] === -1 ? '　⏰ 逾時未答' : R.ans[i] !== q.answerIndex ? `　你選：${'ABCD'[R.ans[i]]}． ${qh(q.options[R.ans[i]])}` : ''}</div>${R.ans[i] !== q.answerIndex && q.mis && q.mis[R.ans[i]] ? `<div class="sm" style="margin-top:4px">🔎 可能的迷思：${esc(q.mis[R.ans[i]])}</div>` : ''}<div class="sm mut" style="margin-top:4px">解析：${qh(q.explanation)}</div></div>`).join('')}
   <div class="row"><button class="btn sp" data-act="rcBack">回試煉</button><button class="btn pri sp" data-act="rcOpen" data-a="${R.kind}">${star ? (nx <= 7 ? '繼續挑戰' : '再次挑戰') : '再練一回'}</button></div>`;
 }
 /* ===== 老師端：減C 管理 ===== */
@@ -2837,7 +2954,7 @@ VIEWS.teacher.rc = () => {
   <div class="xs mut" style="margin-top:6px">九年級預設開放；七、八年級看到的是「九年級傳說隱藏封印」。想讓某班先試用，就打開「這個班不限年級」。獎勵只有夥伴 EXP，練功坊與北斗七星合併每日上限 ${rcCap()} EXP。</div>
   <div class="row" style="margin-top:8px;gap:8px"><span class="xs">⏳ 錨界連結：</span><span class="xs mut" style="word-break:break-all">${esc(rcAnchor())}</span><button class="btn sm" data-act="rcAnchorSet">修改</button></div>
   <div style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><img src="${RC_QR}" alt="錨界每日入口 QR" style="width:140px;border-radius:8px;background:#fff"><div class="xs mut">投影給全班掃描，直接進入「錨界・每日入口」。</div></div></div>
-  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => l.has(n) ? '★' : '☆').join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td></tr>`; }).join('') || '<tr><td colspan=6 class="mut">尚無學生</td></tr>'}</table></div>
+  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id), TI = rcTierInfo(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => rcMark(l.has(n) ? (TI.b[n] || 1) : 0)).join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td></tr>`; }).join('') || '<tr><td colspan=6 class="mut">尚無學生</td></tr>'}</table></div>
   <div class="row" style="margin-top:10px;gap:6px">${Object.values(RC_DOM).map(d => { const x = dom[d.key]; return `<span class="chip">${d.icon} ${d.name}　${x ? Math.round(x.c / x.t * 100) + '%（' + x.t + ' 題）' : '尚無資料'}</span>`; }).join('')}</div>
   ${topMis.length ? `<div class="xs b" style="margin-top:10px">全班最常見的迷思</div><div style="margin-top:4px">${topMis.map(([k, n]) => { const [c, m] = k.split('|'); return `<div class="sm">🔎 ${esc(rcName(c))}：${esc(m)}　<b>${n}</b> 人次</div>`; }).join('')}</div>` : ''}
   ${weakCon.length ? `<div class="xs b" style="margin-top:10px">全班較弱的考點（至少 5 題）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${weakCon.map(([c, v]) => `<span class="chip r">${esc(rcName(c))}　${Math.round(v.c / v.t * 100)}%（${v.t}）</span>`).join('')}</div>` : ''}</div>
