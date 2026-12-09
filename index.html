@@ -222,13 +222,13 @@ const STAR_TH = [0, 150, 380, 680, 1000];                      // 1~5 星 EXP �
 const PRICE = { evolve: { 7: { ore: 140, gold: 100 }, 8: { ore: 240, gold: 180 } }, hatch: { ore: 100, gold: 80 }, shiny: { ore: 350, gold: 250 }, zodiac: { ore: 320, gold: 220 } };
 const MAX_COMP = 3;
 /* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
-const PET_ART = { mine: ['img/mine_1.webp', 'img/mine_2.webp', 'img/mine_3.webp'] };
+const PET_ART = Object.fromEntries(['mine', 'collect', 'guard', 'wisdom', 'water'].map(k => [k, [1, 2, 3].map(n => `img/${k}_${n}.webp`)]));
 const LINES = {
-  mine:   { name: '勤勉挖掘派', el: '土行', names: ['小土撥鼠', '穿山甲騎士', '大地巨象'], em: ['🦫', '🦔', '🐘'], pas: '訂正類任務 EXP +20%' },
-  collect:{ name: '敏銳採集派', el: '金行', names: ['機靈松鼠', '獵豹斥候', '金雕領主'], em: ['🐿️', '🐆', '🦅'], pas: '線上練習 EXP +10%' },
-  guard:  { name: '團隊守護派', el: '木行', names: ['企鵝小隊長', '灰狼領航員', '雄獅王座'], em: ['🐧', '🐺', '🦁'], pas: '小組全員完成任務時，全員額外 +10 EXP' },
-  wisdom: { name: '智謀觀察派', el: '火行', names: ['小貓熊', '貓頭鷹學者', '銀背大猩猩'], em: ['🦊', '🦉', '🦍'], pas: '每天 1 次免費題目提示' },
-  water:  { name: '靈動水韻派', el: '水行', names: ['小海獺', '寬吻海豚', '藍鯨領航者'], em: ['🦦', '🐬', '🐋'], pas: '每日第一場線上練習 EXP +10%' },
+  mine:   { name: '勤勉挖掘派', el: '土行', names: ['土撥鼠', '海狸', '猛獁象'], em: ['🦫', '🦫', '🦣'], pas: '訂正類任務 EXP +20%' },
+  collect:{ name: '敏銳採集派', el: '金行', names: ['企鵝', '狼', '獅子'], em: ['🐧', '🐺', '🦁'], pas: '線上練習 EXP +10%' },
+  guard:  { name: '團隊守護派', el: '木行', names: ['小貓熊', '貓頭鷹', '大猩猩'], em: ['🐼', '🦉', '🦍'], pas: '小組全員完成任務時，全員額外 +10 EXP' },
+  wisdom: { name: '智謀觀察派', el: '火行', names: ['松鼠', '花豹', '金鵰'], em: ['🐿️', '🐆', '🦅'], pas: '每天 1 次免費題目提示' },
+  water:  { name: '靈動水韻派', el: '水行', names: ['水獺', '海豚', '鯨魚'], em: ['🦦', '🐬', '🐋'], pas: '每日第一場線上練習 EXP +10%' },
 };
 /* 五行（相生：木→火→土→金→水→木；相剋：木剋土、土剋水、水剋火、火剋金、金剋木。對戰開放後才影響傷害，現在只顯示） */
 const ELEM = { 木: { em: '🌿', c: '#34d399' }, 火: { em: '🔥', c: '#f87171' }, 土: { em: '⛰️', c: '#d6a35c' }, 金: { em: '⚔️', c: '#cbd5e1' }, 水: { em: '💧', c: '#38bdf8' } };
