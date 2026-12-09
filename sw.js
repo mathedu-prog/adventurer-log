@@ -3,7 +3,7 @@
  * - 導覽請求：網路優先，離線退回快取
  * - 靜態資源：先回快取、背景更新（stale-while-revalidate）
  * - 新版安裝後進入 waiting，等頁面 postMessage("SKIP_WAITING") 才切換 */
-const VERSION = 'v3.42.1';
+const VERSION = 'v3.43.0';
 const CACHE = 'advlog-' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 

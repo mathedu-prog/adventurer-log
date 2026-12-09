@@ -339,6 +339,7 @@ async function loadAll() {
   try { CFG = { ...CFG_DEFAULT, ...(JSON.parse(localStorage.getItem(LS_CFG) || '{}')) }; } catch (e) { CFG = { ...CFG_DEFAULT }; }
   try { SES = JSON.parse(localStorage.getItem(LS_SES) || 'null'); } catch (e) { SES = null; }
   if (SES && SES.role === 'student' && sharedMode()) SES = null;   // 共用平板：不保留學生登入
+  if (SES && SES.role === 'teacher') { let ta = 0; try { ta = Number(localStorage.getItem('advlog35_tact') || 0); } catch (e) { } if (!ta || Date.now() - ta > 600000) { SES = null; try { localStorage.setItem(LS_SES, 'null'); } catch (e) { } } }   // 教師登入閒置超過 10 分鐘就作廢
   _idb = await idbOpen(); let txt = _idb ? await idbGet('db') : undefined, legacy = false;
   if (txt === undefined) { try { txt = localStorage.getItem(LS_DB); legacy = !!txt; } catch (e) { txt = null; } }   // 舊版資料搬進 IndexedDB
   try { DB = txt ? JSON.parse(txt) : null; } catch (e) { DB = null; }
@@ -388,7 +389,7 @@ function save(opts = {}) {
   if (!opts.noSync && typeof schedulePush === 'function') schedulePush();
 }
 function saveCfg() { try { localStorage.setItem(LS_CFG, JSON.stringify(CFG)); } catch (e) { } }
-function saveSes() { try { localStorage.setItem(LS_SES, JSON.stringify(SES && SES.role === 'student' && sharedMode() ? null : SES)); } catch (e) { } }
+function saveSes() { try { if (SES && SES.role === 'teacher') localStorage.setItem('advlog35_tact', String(Date.now())); localStorage.setItem(LS_SES, JSON.stringify(SES && SES.role === 'student' && sharedMode() ? null : SES)); } catch (e) { } }
 const settings = () => DB.meta.cfg;
 
 /* ---------- 不可竄改流水帳 ----------
@@ -1382,6 +1383,10 @@ function sharedBar() {
   if (left <= 10000) { cd.style.display = ''; cd.textContent = `${Math.ceil(left / 1000)} 秒後自動登出，點一下繼續`; } else cd.style.display = 'none';
 }
 setInterval(sharedBar, 500);
+/* 教師閒置 10 分鐘自動登出（大平板顯示模式與對戰看板例外）；重新開啟頁面時，超過 10 分鐘沒操作的教師登入也會作廢 */
+const T_IDLE = 600000, LS_TACT = 'advlog35_tact';
+['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => addEventListener(ev, () => { if (SES && SES.role === 'teacher') { const t = Date.now(); if (t - (window._tact || 0) > 5000) { window._tact = t; try { localStorage.setItem(LS_TACT, String(t)); } catch (e) { } } } }, { passive: true, capture: true }));
+setInterval(() => { if (SES && SES.role === 'teacher' && !UI.bigBoss && !UI.bigAr && Date.now() - IDLE_T > T_IDLE) { IDLE_T = Date.now(); toast('閒置太久，已自動登出教師帳號', 'ok'); ACT.logout(); } }, 5000);
 ACT.kpField = el => { UI.login.f = el.dataset.a; render(); };
 ACT.loginCname = el => { UI.login.cname = el.value; };
 ACT.kp = el => { const L = UI.login, f = L.f === 'pin' ? 'pin' : 'seat', k = el.dataset.a; L.seat = L.seat || ''; L.pin = L.pin || '';
@@ -1392,11 +1397,10 @@ ACT.toggleShop = () => run(() => { DB.meta.shopOpen = !DB.meta.shopOpen; touch(D
 
 /* ---------- 登入 ---------- */
 function loginView() {
-  const L = UI.login || (UI.login = { mode: 'student', cls: '' });
+  const L = UI.login || (UI.login = { mode: (() => { try { return localStorage.getItem('advlog35_tdev') === '1' ? 'teacher' : 'student'; } catch (e) { return 'student'; } })(), cls: '' });
   const cls = rosterClasses(); if (!cls.some(c => c.id === L.cls)) L.cls = cls[0]?.id || '';
   const ss = rosterStudents(L.cls);
   return `<div class="login"><div class="logo">⚔️</div><h1 class="c" style="color:var(--amber);font-size:24px">冒險者學習紀錄所</h1><div class="c mut sm" style="margin-bottom:16px">ADVENTURER'S LOG V3.5</div>
-  <div class="tabs"><button class="btn ${L.mode === 'student' ? 'on' : ''}" data-act="loginMode" data-a="student">🎒 冒險者登入</button><button class="btn ${L.mode === 'teacher' ? 'on' : ''}" data-act="loginMode" data-a="teacher">📜 教師登入</button></div>
   <div class="card">${L.mode === 'student' ? `
     ${(() => { if (L.cname === undefined) { try { L.cname = localStorage.getItem('advlog35_lastcls') || ''; } catch (e) { L.cname = ''; } } return ''; })()}
     ${sharedMode() ? `<label>班級（輸入一次，這台裝置會記住）</label><input id="lcname" value="${esc(L.cname)}" placeholder="例：115806" autocomplete="off" data-chg="loginCname">
@@ -1406,7 +1410,8 @@ function loginView() {
     <label>座號</label><input id="lseat" inputmode="numeric" maxlength="3" placeholder="例：01" autocomplete="off">
     <label>密碼（第一次登入是 0000，進去後要先改成自己的密碼）</label><input id="lpin" type="password" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
     <div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginStudent">進入冒險</button></div>`}` :
-    `<label>教師密碼（初次預設 1234）</label><input id="lpin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginTeacher">登入教師後台</button></div>`}</div>
+    `<label>教師密碼</label><input id="lpin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"><div class="row" style="margin-top:12px"><button class="btn pri sp" data-act="loginTeacher">登入教師後台</button></div>`}</div>
+  <div class="row" style="justify-content:center;margin-bottom:6px">${L.mode === 'student' ? '<button class="btn sm" data-act="loginMode" data-a="teacher" style="opacity:.6">📜 教師入口</button>' : '<button class="btn sm" data-act="loginMode" data-a="student">← 回冒險者登入</button>'}</div>
   <div class="row" style="justify-content:center"><button class="btn sm" data-act="syncNow">${ic('cloud', 'sm')} 雲端同步：${syncLabel()}</button><button class="btn sm" data-act="syncCfg">設定</button><button class="btn sm" data-act="installDlg">${ic('phone', 'sm')} 安裝 APP</button></div></div>`;
 }
 ACT.loginMode = el => { UI.login.mode = el.dataset.a; render(); };
@@ -1436,11 +1441,13 @@ async function doStudentLogin(sid, ph) {
 ACT.loginTeacher = async () => {
   const ph = hash($('#lpin').value || '');
   if (syncOn()) {
-    try { const j = await rawCall('POST', 'tlogin', { ph }); DB.meta.teacherPin = ph; return await enterSession('teacher', ph, j); }
-    catch (e) { if (e.code === 'PIN' || e.code === 'LOCKED') return toast(e.message, 'err'); }
+    try { const j = await rawCall('POST', 'tlogin', { ph }); DB.meta.teacherPin = ph; DB.meta.pinChanged = true; try { localStorage.setItem('advlog35_tdev', '1'); } catch (e) { } await enterSession('teacher', ph, j); if (j.weak) tpinForce(); return; }
+    catch (e) { if (['PIN', 'LOCKED', 'NOPIN', 'KEY'].includes(e.code)) return toast(e.message, 'err'); if (!DB.meta.pinChanged) return toast('連不上雲端，這台裝置還沒有登入過教師帳號，無法離線登入', 'err'); }
   }
   if (ph !== DB.meta.teacherPin) return toast('密碼不正確', 'err');
+  try { localStorage.setItem('advlog35_tdev', '1'); } catch (e) { }
   SES = { role: 'teacher', ph }; saveSes(); UI.route = 'ov'; render();
+  if (!DB.meta.pinChanged) tpinForce();
 };
 
 /* ---------- 共用片段 ---------- */
@@ -3735,7 +3742,18 @@ ACT.toggleShared = async () => {
   try { localStorage.setItem(LS_SHARED, on ? '1' : '0'); } catch (e) { return toast('這個瀏覽器無法儲存設定', 'err'); }
   if (on) { SES = null; SYNC.token = ''; saveSes(); UI.login = null; render(); } else { toast('已關閉共用模式', 'ok'); render(); }
 };
-ACT.chgTpin = async () => { const f = await formBox('修改教師密碼', [{ k: 'o', label: '目前密碼', type: 'password' }, { k: 'p1', label: '新密碼（4～12 碼）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }]); if (!f) return; if (hash(f.o) !== DB.meta.teacherPin) return toast('目前密碼不正確', 'err'); if (f.p1.length < 4 || f.p1 !== f.p2) return toast('新密碼不符合規則或兩次不一致', 'err'); run(() => { DB.meta.teacherPin = hash(f.p1); SES.ph = DB.meta.teacherPin; saveSes(); DB.meta.pinChanged = true; touch(DB.meta); audit('TPIN', ''); }, '教師密碼已更新'); };
+async function chgTpin(force) {
+  const f = await formBox(force ? '請先設定教師密碼' : '修改教師密碼', [{ k: 'o', label: '目前密碼', type: 'password' }, { k: 'p1', label: '新密碼（4～12 碼，不可用 1234）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }]); if (!f) return null;   // null＝使用者取消
+  if (f.p1.length < 4 || f.p1.length > 12 || f.p1 !== f.p2) { toast('新密碼不符合規則或兩次不一致', 'err'); return false; }
+  if (f.p1 === '1234') { toast('不能使用預設密碼 1234', 'err'); return false; }
+  const oh = hash(f.o), nh = hash(f.p1);
+  if (syncOn()) {   // 有雲端：由雲端驗證並寫入，成功才改本機
+    try { await ensureAuth(); await rawCall('POST', 'tpin', { token: SYNC.token, old: oh, nw: nh }); } catch (e) { toast('修改失敗：' + (e.message || '連線失敗'), 'err'); return false; }
+  } else if (oh !== DB.meta.teacherPin) { toast('目前密碼不正確', 'err'); return false; }
+  run(() => { DB.meta.teacherPin = nh; SES.ph = nh; saveSes(); DB.meta.pinChanged = true; touch(DB.meta); audit('TPIN', ''); }, '教師密碼已更新'); return true;
+}
+ACT.chgTpin = () => chgTpin(false);
+async function tpinForce() { for (let k = 0; k < 20; k++) { const r = await chgTpin(true); if (r === true) return; if (!SES || SES.role !== 'teacher') return; if (r === false) continue; if (!(await confirmBox('尚未設定新密碼，無法繼續使用教師後台。要現在登出嗎？', { cls: 'bad' }))) continue; return ACT.logout(); } }
 ACT.backup = () => download('adventurer_backup_' + today() + '.json', JSON.stringify(DB), 'application/json');
 ACT.restore = async el => { try { const o = JSON.parse(await el.files[0].text()); if (!o.transactions) throw new Error('不是有效的備份檔'); if (!await confirmBox('匯入將以備份檔取代目前本機資料，確定嗎？', { cls: 'bad' })) return; DB = o; SYNC_BASE = {}; migrate(); invalidate(); save(); render(); toast('已還原', 'ok'); } catch (e) { toast(errMsg(e), 'err'); } };
 ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料（雲端不受影響）。確定？', { cls: 'bad' })) return; if (!await confirmBox('再次確認：真的要清除嗎？', { cls: 'bad' })) return; DB = newDB(); SYNC_BASE = {}; SYNC_META = { rev: 0, scope: '', url: CFG.syncUrl }; SES = null; SYNC.token = ''; saveSes(); invalidate(); save({ noSync: true }); render(); };
