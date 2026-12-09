@@ -213,6 +213,7 @@ const ICONS = {
   refresh: '<path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7L21 16"/><path d="M16 16h5v5"/>',
   zap: '<path d="M13 2L3 14h9l-1 8 10-12h-9z"/>',
   hammer: '<path d="M15 12l-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15L22 10.6l-5-5-2 2 1 1-4 4 4 4z"/>',
+  rank: '<path d="M6 20V10M12 20V4M18 20v-7"/>',
   print: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
@@ -473,6 +474,12 @@ const slotOf = (task, date) => TASK_CATS[taskCat(task)].rep ? task.id + '@' + (d
 const slotDate = s => String(s).split('@')[1] || '';
 const slotLabel = s => { const t = taskById(s); if (!t) return String(s); const c = TASK_CATS[taskCat(t)], d = slotDate(s); return `【${c.n}】${t.name === c.n ? '' : t.name}${d ? ' ' + d.slice(5) : ''}`.replace(/】$/, '】'); };
 const shopItem = id => DB.shopItems.find(s => s.id === id);
+const vCard = (p, st, open) => {
+  const pr = vPrice(p, st), left = Math.max(0, vCap(p) - vSold(p, st.classId)), mine = vMine(p, st.id), can = pr && canAfford(st, pr);
+  const lb = mine ? '已預購' : !pr ? '本班未開放' : left <= 0 ? '名額已滿' : !can ? '餘額不足' : '預購';
+  const price = pr ? [pr.ore ? `<span class="ore b">${pr.ore} ${cx('ore')}</span>` : '', pr.gold ? `<span class="gold b">${pr.gold} ${cx('coin')}</span>` : ''].filter(Boolean).join(' + ') : '<span class="mut xs">—</span>';
+  return `<div class="card" style="margin:0;border-color:var(--amber)"><img src="${p.thumb || 'img/cards/EXAM-90.svg'}" alt="" width="64" height="64" style="display:block;margin:0 auto;border-radius:12px" onerror="this.style.display='none'"><div class="b" style="margin-top:6px">${esc(p.name)}</div><div class="xs mut">${esc(p.desc || '')}</div><div class="xs" style="margin-top:4px;color:var(--amber)">礦石＋金幣一起付・每人限 1 張・本班限量 ${vCap(p)} 張</div><div class="row" style="margin-top:6px">${price}<span class="chip">本班剩 ${left}</span><span class="sp"></span><button class="btn sm pri" data-act="buyPrize" data-a="${p.id}" ${!open || mine || !pr || left <= 0 || !can ? 'disabled' : ''}>${lb}</button></div></div>`;
+};
 const CARD_ART = { g_talisman: 'ITEM-07', g_hint: 'ITEM-02', g_compass: 'ITEM-10', g_seat: 'ITEM-05', g_half: 'ITEM-08', o_frame: 'EXAM-90', o_pickaxe: 'ITEM-03', o_revive: 'ITEM-09', o_tower: 'ITEM-04' };   // 商品 id → img/cards/ 卡面縮圖；自訂商品沒有對應就用線條圖示
 const cardIcon = it => CARD_ART[it.id] ? `<img src="img/cards/${CARD_ART[it.id]}.svg" alt="" width="44" height="44" style="display:block;border-radius:10px" onerror="this.style.display='none'">` : ic(it.icon || 'gift', 'sm');
 const sAcct = id => 's:' + id, gAcct = id => 'g:' + id;
@@ -1156,20 +1163,53 @@ function refundCard(card) {
   if (card.txId) { try { reverseTx(card.txId, '道具退貨'); } catch (e) { if (e.code !== 'REV') throw e; } }
   const it = shopItem(card.itemId); if (it && it.stock !== null && it.stock !== undefined) { it.stock++; touch(it); }
 }
+/* 累計取得量：只加總「入帳」（挖礦、採集、匯入、小組分發等）。花費、退款回補、已被沖銷的入帳都不算，所以花掉資源不會讓排名下降 */
+function earnedAll() {
+  const rev = idx().reversed, m = new Map();
+  for (const t of DB.transactions) {
+    if ((t.cur !== 'ORE' && t.cur !== 'GOLD') || t.kind === 'REVERSAL' || rev.has(t.id) || String(t.acct).slice(0, 2) !== 's:') continue;
+    if (t.amt <= 0 && t.kind !== 'MINE_ADJ') continue;
+    const k = t.acct + '|' + t.cur; m.set(k, (m.get(k) || 0) + t.amt);
+  }
+  return m;
+}
+/* 各班排行：礦石、金幣分開排名；第 11 名的累計量 + 1 ＝「最多只有前 10 名買得起」的建議價（餘額 ≤ 累計量，所以價格高於第 11 名就保證 ≤10 人） */
+function rankClass(cid) {
+  const E = earnedAll(), L = classStudents(cid).map(s => ({ s, eo: E.get(sAcct(s.id) + '|ORE') || 0, eg: E.get(sAcct(s.id) + '|GOLD') || 0, o: ore(s.id), g: gold(s.id) }));
+  const ro = [...L].sort((a, b) => b.eo - a.eo || a.s.seat - b.s.seat), rg = [...L].sort((a, b) => b.eg - a.eg || a.s.seat - b.s.seat);
+  return { L, ro, rg, t10: { ore: ro[9]?.eo ?? 0, gold: rg[9]?.eg ?? 0 }, t11: { ore: ro[10]?.eo ?? 0, gold: rg[10]?.eg ?? 0 }, sug: { ore: (ro[10]?.eo ?? 0) + 1, gold: (rg[10]?.eg ?? 0) + 1 } };
+}
+/* 雙幣兌換券（prizes 的一種：v=1）：各班各自定價 vp[classId]={ore,gold}，每班限量 cap 張，每人限購 1 張 */
+const vCap = p => p.cap || 10;
+const vSold = (p, cid) => DB.orders.filter(o => o.prizeId === p.id && o.classId === cid && o.status !== 'REFUNDED').length;
+const vMine = (p, sid) => DB.orders.some(o => o.prizeId === p.id && o.studentId === sid && o.status !== 'REFUNDED');
+const vPrice = (p, st) => { const x = p.vp && p.vp[st.classId]; return x && ((x.ore || 0) + (x.gold || 0) > 0) ? { ore: x.ore || 0, gold: x.gold || 0 } : null; };
+const vPriceTxt = pr => [pr.ore ? `${pr.ore} 礦石` : '', pr.gold ? `${pr.gold} 金幣` : ''].filter(Boolean).join(' + ');
 function buyPrize(sid, prizeId) {
   const st = studentById(sid), p = DB.prizes.find(x => x.id === prizeId);
   if (!shopOpen()) throw new LedgerError('SHOP', '商店目前休館維護中');
   if (!st || !p || !p.active) throw new LedgerError('NF', '獎品不存在或已下架');
+  const mk = (txs) => { const o = touch({ id: uid('od'), prizeId, studentId: sid, classId: st.classId, seat: st.seat, ts: now(), status: 'PENDING', txId: txs[0], txs }); DB.orders.push(o); return o; };
+  if (p.v) {
+    const pr = vPrice(p, st);
+    if (!pr) throw new LedgerError('NF', '這張兌換券本班尚未開放');
+    if (vMine(p, sid)) throw new LedgerError('ONE', '每人限購一張');
+    if (vSold(p, st.classId) >= vCap(p)) throw new LedgerError('STOCK', '本班名額已滿');
+    if (!canAfford(st, pr)) throw new LedgerError('NEG', '礦石或金幣不足（需 ' + vPriceTxt(pr) + '）');
+    const src = '預購兌換券：' + p.name, meta = { prizeId: p.id, studentId: sid }, txs = [];
+    if (pr.ore) txs.push(post({ acct: sAcct(sid), cur: 'ORE', amt: -pr.ore, kind: 'SPEND', source: src + '（礦石）', meta }).id);
+    if (pr.gold) txs.push(post({ acct: sAcct(sid), cur: 'GOLD', amt: -pr.gold, kind: 'SPEND', source: src + '（金幣）', meta }).id);
+    return mk(txs);
+  }
   if (p.stock <= 0) throw new LedgerError('STOCK', '獎品已被預購完');
   const tx = post({ acct: sAcct(sid), cur: p.cur, amt: -p.price, kind: 'SPEND', source: '預購實體獎品：' + p.name, meta: { prizeId: p.id, studentId: sid } });
   p.stock--; touch(p);
-  const o = touch({ id: uid('od'), prizeId, studentId: sid, classId: st.classId, seat: st.seat, ts: now(), status: 'PENDING', txId: tx.id });
-  DB.orders.push(o); return o;
+  return mk([tx.id]);
 }
 function refundOrder(o) {
   if (o.status !== 'PENDING') throw new LedgerError('STATE', '只有待發放訂單可退款');
-  o.status = 'REFUNDED'; touch(o); reverseTx(o.txId, '預購退款');
-  const p = DB.prizes.find(x => x.id === o.prizeId); if (p) { p.stock++; touch(p); }
+  o.status = 'REFUNDED'; touch(o); (o.txs || [o.txId]).forEach(id => { try { reverseTx(id, '預購退款'); } catch (e) { if (e.code !== 'REV') throw e; } });
+  const p = DB.prizes.find(x => x.id === o.prizeId); if (p && !p.v) { p.stock++; touch(p); }
   audit('ORDER_REFUND', o.id);
 }
 const pendingOrders = () => DB.orders.filter(o => o.status === 'PENDING');
@@ -1335,7 +1375,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && ACT[el.dataset.chg]) Promise.resolve().then(() => ACT[el.dataset.chg](el, e)).catch(err => toast(errMsg(err), 'err')); });
 
 /* ---------- 導覽與外框 ---------- */
-const NAV_T = [['ov', '總覽', 'home'], ['mine', '挖礦', 'pick'], ['harv', '採集', 'coins'], ['imp', '匯入', 'upload'], ['stu', '學生', 'users'], ['shopm', '商店', 'store'], ['bank', '題庫', 'book'], ['arena', '競技場', 'swords'], ['rc', '減C', 'star'], ['ledger', '帳本', 'list'], ['set', '設定', 'cog']];
+const NAV_T = [['ov', '總覽', 'home'], ['mine', '挖礦', 'pick'], ['harv', '採集', 'coins'], ['imp', '匯入', 'upload'], ['stu', '學生', 'users'], ['shopm', '商店', 'store'], ['rank', '排行', 'rank'], ['bank', '題庫', 'book'], ['arena', '競技場', 'swords'], ['rc', '減C', 'star'], ['ledger', '帳本', 'list'], ['set', '設定', 'cog']];
 const NAV_S = [['home', '首頁', 'home'], ['pets', '夥伴', 'paw'], ['quiz', '試煉', 'swords'], ['arena', '競技場', 'swords'], ['log', '紀錄', 'pen'], ['shop', '商店', 'store'], ['bag', '背包', 'bag']];
 
 function render() {
@@ -1658,7 +1698,7 @@ VIEWS.student.shop = st => {
   const g = groupById(st.groupId);
   return `${shopBanner()}<div class="tabs"><button class="btn ${tab === 'GOLD' ? 'on' : ''}" data-act="shopTab" data-a="GOLD">${cx('coin')} 金幣商店</button><button class="btn ${tab === 'ORE' ? 'on' : ''}" data-act="shopTab" data-a="ORE">${cx('ore')} 礦石工坊</button><button class="btn ${tab === 'PRIZE' ? 'on' : ''}" data-act="shopTab" data-a="PRIZE">🎁 實體預購店</button></div>
   <div class="mut xs" style="margin-bottom:8px">我的錢包：<b class="ore">${ore(st.id)}</b> 礦石・<b class="gold">${gold(st.id)}</b> 金幣${g ? `・小組公庫 <b class="ore">${gOre(g.id)}</b> 礦石` : ''}</div>
-  ${tab === 'PRIZE' ? `<div class="grid g2">${DB.prizes.filter(p => p.active).map(p => `<div class="card" style="margin:0">${p.thumb ? `<img src="${p.thumb}" style="width:100%;height:120px;object-fit:cover;border-radius:10px">` : '<div style="font-size:48px;text-align:center">🎁</div>'}<div class="b" style="margin-top:6px">${esc(p.name)}</div><div class="xs mut">${esc(p.desc || '')}</div><div class="row" style="margin-top:6px"><span class="${p.cur === 'ORE' ? 'ore' : 'gold'} b">${p.price} ${p.cur === 'ORE' ? cx('ore') : cx('coin')}</span><span class="chip">剩 ${p.stock}</span><span class="sp"></span><button class="btn sm pri" data-act="buyPrize" data-a="${p.id}" ${!open || p.stock <= 0 ? 'disabled' : ''}>預購</button></div></div>`).join('') || '<div class="mut">老師尚未上架實體獎品</div>'}</div>
+  ${tab === 'PRIZE' ? `<div class="grid g2">${DB.prizes.filter(p => p.active).map(p => p.v ? vCard(p, st, open) : `<div class="card" style="margin:0">${p.thumb ? `<img src="${p.thumb}" style="width:100%;height:120px;object-fit:cover;border-radius:10px">` : '<div style="font-size:48px;text-align:center">🎁</div>'}<div class="b" style="margin-top:6px">${esc(p.name)}</div><div class="xs mut">${esc(p.desc || '')}</div><div class="row" style="margin-top:6px"><span class="${p.cur === 'ORE' ? 'ore' : 'gold'} b">${p.price} ${p.cur === 'ORE' ? cx('ore') : cx('coin')}</span><span class="chip">剩 ${p.stock}</span><span class="sp"></span><button class="btn sm pri" data-act="buyPrize" data-a="${p.id}" ${!open || p.stock <= 0 ? 'disabled' : ''}>預購</button></div></div>`).join('') || '<div class="mut">老師尚未上架實體獎品</div>'}</div>
   <div class="card" style="margin-top:12px"><h3>我的預購</h3>${DB.orders.filter(o => o.studentId === st.id).reverse().map(o => `<div class="row sm"><span>${esc(DB.prizes.find(p => p.id === o.prizeId)?.name || '')}</span><span class="sp"></span><span class="chip ${o.status === 'DELIVERED' ? 'e' : o.status === 'REFUNDED' ? 'r' : 'a'}">${{ PENDING: '待發放', DELIVERED: '已發放', REFUNDED: '已退款' }[o.status]}</span></div>`).join('') || '<div class="mut sm">尚無預購</div>'}</div>` :
       `<div class="grid g2">${items.map(it => {
         const grp = it.scope === 'group'; const own = (it.type !== 'consumable') && DB.inventory.some(c => c.ownerType === (grp ? 'g' : 's') && c.ownerId === (grp ? st.groupId : st.id) && c.itemId === it.id && cardLive(c));
@@ -1667,7 +1707,7 @@ VIEWS.student.shop = st => {
 };
 ACT.shopTab = el => { UI.tab = el.dataset.a; render(); };
 ACT.buyItem = async el => { const st = meSt(), it = shopItem(el.dataset.a); const p = itemPrice(st, it); if (!await confirmBox(`購買「${it.name}」？\n將${it.scope === 'group' ? '由小組公庫' : ''}支付 ${p} ${it.cur === 'ORE' ? '礦石' : '金幣'}。`)) return; run(() => buyItem(st.id, it.id), '購買成功！可在「背包」查看'); };
-ACT.buyPrize = async el => { const st = meSt(), p = DB.prizes.find(x => x.id === el.dataset.a); if (!await confirmBox(`預購「${p.name}」？\n立即扣款 ${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}，最後一節課由老師發放。`)) return; run(() => buyPrize(st.id, p.id), '預購成功！'); };
+ACT.buyPrize = async el => { const st = meSt(), p = DB.prizes.find(x => x.id === el.dataset.a); const pr = p.v ? vPrice(p, st) : null; if (!await confirmBox(p.v ? `預購兌換券「${p.name}」？\n立即扣款 ${pr ? vPriceTxt(pr) : ''}（礦石與金幣一起扣），每人限購 1 張，最後一節課由老師核銷。` : `預購「${p.name}」？\n立即扣款 ${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}，最後一節課由老師發放。`)) return; run(() => buyPrize(st.id, p.id), '預購成功！'); };
 
 /* ---------- 學生：背包（道具卡＋動態防偽憑證） ---------- */
 const CARD_LBL = { OWNED: ['持有中', 'e'], ACTIVATED: ['待核銷', 'a'], CONSUMED: ['已核銷', ''], REFUNDED: ['已退貨', 'r'], DEMOLISHED: ['已拆除', 'r'] };
@@ -3623,7 +3663,7 @@ VIEWS.teacher.shopm = () => {
   <div class="card"><h3>${ic('gift')}最後一節課發放清單 <span class="chip r">${po.length}</span></h3>${Object.keys(byC).length ? Object.entries(byC).map(([cid, os]) => `<div style="margin-bottom:10px"><div class="row"><b class="sp">${esc(classById(cid)?.name || '')}（${os.length} 件）</b><button class="btn sm ok" data-act="deliverClass" data-a="${cid}">整班一鍵結案</button></div>${os.sort((a, b) => a.seat - b.seat).map(o => { const p = DB.prizes.find(x => x.id === o.prizeId); return `<div class="row sm" style="padding:4px 0;border-bottom:1px solid var(--bd)">${p?.thumb ? `<img src="${p.thumb}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : '🎁'}<span class="sp">${o.seat} 號 ${esc(studentById(o.studentId)?.name || '')} → <b>${esc(p?.name || '')}</b></span><button class="btn sm ok" data-act="deliver" data-a="${o.id}">已發放</button><button class="btn sm" data-act="refundOrder" data-a="${o.id}">退款</button></div>`; }).join('')}</div>`).join('') : '<div class="mut sm">目前沒有待發放的預購</div>'}
   <button class="btn sm noprint" data-act="printList">${ic('print', 'sm')}列印清單</button></div>
   <div class="card"><div class="row"><h3 class="sp" style="margin:0">虛擬道具商品</h3><button class="btn sm" data-act="editItem" data-a="">${ic('plus', 'sm')}新增</button></div><div class="scroll" style="margin-top:8px"><table><tr><th>商品</th><th>幣別</th><th>價格</th><th>庫存</th><th>上架</th><th></th></tr>${DB.shopItems.filter(i => !i.deleted).map(i => `<tr><td>${esc(i.name)}${i.scope === 'group' ? ' <span class="chip e">公庫</span>' : ''}</td><td>${i.cur === 'ORE' ? '礦石' : '金幣'}</td><td>${i.price}</td><td>${i.stock ?? '∞'}</td><td>${i.active ? '✓' : '—'}</td><td><button class="btn sm" data-act="editItem" data-a="${i.id}">編輯</button></td></tr>`).join('')}</table></div></div>
-  <div class="card"><div class="row"><h3 class="sp" style="margin:0">實體獎品預購店</h3><button class="btn sm pri" data-act="addPrize">${ic('camera', 'sm')}拍照智能定價上架</button></div>${DB.prizes.map(p => `<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--bd)">${p.thumb ? `<img src="${p.thumb}" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : '🎁'}<div class="sp"><b>${esc(p.name)}</b><div class="xs mut">${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}・剩 ${p.stock}・${p.active ? '上架中' : '已下架'}</div></div><button class="btn sm" data-act="editPrize" data-a="${p.id}">編輯</button></div>`).join('') || '<div class="mut sm">尚未上架。可拍攝實體獎品照片，系統自動估價。</div>'}</div>`;
+  <div class="card"><div class="row"><h3 class="sp" style="margin:0">實體獎品預購店</h3><button class="btn sm" data-act="addVoucher">${ic('plus', 'sm')}新增雙幣兌換券</button><button class="btn sm pri" data-act="addPrize">${ic('camera', 'sm')}拍照智能定價上架</button></div>${DB.prizes.map(p => `<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--bd)">${p.thumb ? `<img src="${p.thumb}" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : '🎁'}<div class="sp"><b>${esc(p.name)}</b><div class="xs mut">${p.v ? '<span class="chip a">雙幣兌換券</span> ' + liveClasses().map(c => { const x = p.vp && p.vp[c.id]; return esc(c.name) + '：' + (x && (x.ore || x.gold) ? vPriceTxt(x) : '未定價') + `（${vSold(p, c.id)}/${vCap(p)}）`; }).join('；') : `${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}・剩 ${p.stock}`}・${p.active ? '上架中' : '已下架'}</div></div><button class="btn sm" data-act="editPrize" data-a="${p.id}">編輯</button></div>`).join('') || '<div class="mut sm">尚未上架。可拍攝實體獎品照片，系統自動估價。</div>'}</div>`;
 };
 ACT.consume = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => cardTo(c, 'CONSUMED', '教師核銷'), '已核銷'); };
 ACT.refundCard = async el => { const c = DB.inventory.find(x => x.id === el.dataset.a); if (await confirmBox('退貨並沖銷這筆購買？')) run(() => refundCard(c), '已退貨並沖銷'); };
@@ -3653,7 +3693,8 @@ async function aiAnalyze(dataUrl, hint) {
   return localEstimate(hint);
 }
 ACT.addPrize = () => prizeDlg(null);
-ACT.editPrize = el => prizeDlg(DB.prizes.find(p => p.id === el.dataset.a));
+ACT.editPrize = el => { const p = DB.prizes.find(x => x.id === el.dataset.a); p.v ? voucherDlg(p) : prizeDlg(p); };
+ACT.addVoucher = () => voucherDlg(null);
 function prizeDlg(p) {
   let big = '', thumb = p?.thumb || '';
   const m = modal({ title: p ? '編輯實體獎品' : '📷 拍照智能定價上架', wide: false, body: `<div class="row"><label class="btn" style="margin:0">${ic('camera', 'sm')} 拍照／選圖<input id="pzf" type="file" accept="image/*" capture="environment" hidden></label><img id="pzimg" src="${thumb}" style="width:64px;height:64px;border-radius:10px;object-fit:cover;${thumb ? '' : 'display:none'}"><span id="pzsrc" class="chip"></span></div>
@@ -3666,6 +3707,40 @@ function prizeDlg(p) {
   const runAI = async () => { const r = await aiAnalyze(big || thumb, $('#pzn', m).value.trim()); if (!$('#pzn', m).value.trim() || r.src === 'AI 視覺辨識') $('#pzn', m).value = r.name; $('#pzd', m).value = r.desc; $('#pzc', m).value = r.cur; $('#pzp', m).value = r.price; $('#pzsrc', m).textContent = r.src; };
   $('#pzai', m).onclick = runAI;
 }
+
+/* ---------- 雙幣兌換券：建立／編輯 ---------- */
+function voucherDlg(p, mode0) {
+  const cls = liveClasses(), R = {}; cls.forEach(c => R[c.id] = rankClass(c.id));
+  const row = c => { const x = p?.vp?.[c.id] || {}, r = R[c.id]; return `<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--bd)"><b style="min-width:84px">${esc(c.name)}</b><span class="xs mut sp">第11名累計 礦${r.t11.ore}／金${r.t11.gold}・建議 礦${r.sug.ore}／金${r.sug.gold}</span><input type="number" min="0" data-vo="${c.id}" value="${x.ore || ''}" placeholder="礦石" style="width:84px"><input type="number" min="0" data-vg="${c.id}" value="${x.gold || ''}" placeholder="金幣" style="width:84px"></div>`; };
+  const m = modal({ title: p ? '編輯雙幣兌換券' : '新增雙幣兌換券', wide: true, body: `<label>名稱</label><input id="vn" value="${esc(p?.name || '平時成績嘉獎券')}"><label>說明</label><input id="vd" value="${esc(p?.desc || '核銷後可獲得一次平時成績嘉獎')}">
+    <div class="grid" style="grid-template-columns:1fr 1fr"><div><label>每班限量（張）</label><input id="vc" type="number" min="1" value="${vCap(p || {})}"></div><div><label>狀態</label><select id="va"><option value="1" ${p?.active !== false ? 'selected' : ''}>上架</option><option value="0" ${p?.active === false ? 'selected' : ''}>下架</option></select></div></div>
+    <div class="xs mut" style="margin:8px 0">價格＝礦石＋金幣一起扣；留空或 0 表示該資源不收。建議價以「累計取得量」第 11 名加 1 計算，價格高於第 11 名的累計量就保證最多只有前 10 名買得起（實際人數會更少，因為學生的餘額 ≤ 累計量）。每班另有限量，每人限購 1 張。</div>
+    <div class="row" style="gap:6px;margin-bottom:6px"><button class="btn sm" id="vs2">套用建議價（礦石＋金幣）</button><button class="btn sm" id="vs1">只收礦石</button><button class="btn sm" id="vs3">只收金幣</button></div>
+    ${cls.map(row).join('') || '<div class="mut">請先建立班級</div>'}`,
+    acts: [{ label: '取消', val: null }, { label: '儲存', cls: 'pri', fn: mm => {
+      const name = $('#vn', mm).value.trim(); if (!name) { toast('請輸入名稱', 'err'); return false; }
+      const vp = {}; cls.forEach(c => { const o = int($(`[data-vo="${c.id}"]`, mm).value) || 0, g = int($(`[data-vg="${c.id}"]`, mm).value) || 0; if (o < 0 || g < 0) return; if (o + g > 0) vp[c.id] = { ore: o, gold: g }; });
+      run(() => { const o = p || { id: uid('pz') }; Object.assign(o, { v: 1, name, desc: $('#vd', mm).value, cap: Math.max(1, int($('#vc', mm).value)), vp, active: $('#va', mm).value === '1', cur: 'GOLD', price: 0, stock: 0, thumb: o.thumb || '' }); touch(o); if (!p) DB.prizes.push(o); audit('VOUCHER', name + '｜' + cls.map(c => c.name + ':' + (vp[c.id] ? vPriceTxt(vp[c.id]) : '—')).join(' ')); }, '已儲存'); } }] });
+  const fill = k => cls.forEach(c => { $(`[data-vo="${c.id}"]`, m).value = k === 'g' ? '' : R[c.id].sug.ore; $(`[data-vg="${c.id}"]`, m).value = k === 'o' ? '' : R[c.id].sug.gold; });
+  $('#vs2', m).onclick = () => fill('b'); $('#vs1', m).onclick = () => fill('o'); $('#vs3', m).onclick = () => fill('g');
+  if (!p) fill(mode0 || 'b');
+}
+
+/* ---------- 資源排行與定價 ---------- */
+VIEWS.teacher.rank = () => {
+  if (!liveClasses().length) return noClass();
+  const cid = curCls(), R = rankClass(cid), vs = DB.prizes.filter(p => p.v);
+  const tbl = (arr, ek, bk, label) => `<div class="scroll"><table class="tight"><tr><th>名次</th><th>座</th><th>姓名</th><th>累計${label}</th><th>現有</th></tr>${arr.map((x, i) => `<tr style="${i < 10 ? '' : 'opacity:.55'}${i === 9 ? ';border-bottom:2px solid var(--amber)' : ''}"><td>${i + 1}</td><td>${x.s.seat}</td><td>${esc(x.s.name)}</td><td><b>${x[ek]}</b></td><td>${x[bk]}</td></tr>`).join('')}</table></div>`;
+  const allSug = liveClasses().map(c => { const r = rankClass(c.id); return `<tr><td>${esc(c.name)}</td><td>${r.L.length}</td><td>${r.t10.ore}</td><td>${r.t11.ore}</td><td><b class="ore">${r.sug.ore}</b></td><td>${r.t10.gold}</td><td>${r.t11.gold}</td><td><b class="gold">${r.sug.gold}</b></td></tr>`; }).join('');
+  const vst = vs.map(p => { const pr = p.vp && p.vp[cid]; if (!pr || !(pr.ore || pr.gold)) return `<div class="row sm"><b class="sp">${esc(p.name)}</b><span class="chip">本班未定價</span></div>`; const bought = new Set(DB.orders.filter(o => o.prizeId === p.id && o.status !== 'REFUNDED').map(o => o.studentId)), can = R.L.filter(x => !bought.has(x.s.id) && x.o >= (pr.ore || 0) && x.g >= (pr.gold || 0)).length, sold = vSold(p, cid); return `<div class="row sm" style="padding:4px 0"><b class="sp">${esc(p.name)}・${vPriceTxt(pr)}</b><span class="chip a">已預購 ${sold}/${vCap(p)}</span><span class="chip ${can > vCap(p) - sold ? 'r' : 'e'}">目前餘額買得起 ${can} 人</span><button class="btn sm" data-act="editPrize" data-a="${p.id}">編輯</button></div>`; }).join('');
+  return `<div class="card"><div class="row"><h3 class="sp" style="margin:0">${ic('rank')}資源排行與定價建議</h3>${clsSelect()}</div>
+  <div class="xs mut" style="margin:6px 0">排名用「累計取得量」（只算入帳：挖礦、採集、匯入、小組分發；花費不扣，所以花掉資源不會讓排名下降）。學生實際付款仍用現有餘額。</div>
+  <div class="scroll"><table class="tight"><tr><th rowspan="2">班級</th><th rowspan="2">人數</th><th colspan="3">礦石（累計）</th><th colspan="3">金幣（累計）</th></tr><tr><th>第10名</th><th>第11名</th><th>建議價</th><th>第10名</th><th>第11名</th><th>建議價</th></tr>${allSug}</table></div>
+  <div class="xs mut" style="margin-top:6px">建議價＝第 11 名累計量 + 1：價格高於第 11 名，買得起的人最多只有前 10 名（人數不足 11 人的班級建議價為 1，由每班限量 10 張把關）。</div>
+  <div class="row" style="margin-top:10px"><button class="btn sm pri" data-act="addVoucher">${ic('plus', 'sm')}以建議價新增雙幣兌換券</button></div></div>
+  ${vs.length ? `<div class="card"><h3>本班（${esc(classById(cid)?.name || '')}）兌換券狀況</h3>${vst}</div>` : ''}
+  <div class="grid g2"><div class="card"><h3>${cx('ore')} 礦石累計排行</h3>${tbl(R.ro, 'eo', 'o', '礦石')}</div><div class="card"><h3>${cx('coin')} 金幣累計排行</h3>${tbl(R.rg, 'eg', 'g', '金幣')}</div></div>`;
+};
 
 /* ---------- 題庫管理 ---------- */
 VIEWS.teacher.bank = () => {
