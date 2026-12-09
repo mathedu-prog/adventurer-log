@@ -1449,7 +1449,7 @@ ACT.kpField = el => { UI.login.f = el.dataset.a; render(); };
 ACT.loginCname = el => { UI.login.cname = el.value; };
 ACT.kp = el => { const L = UI.login, f = L.f === 'pin' ? 'pin' : 'seat', k = el.dataset.a; L.seat = L.seat || ''; L.pin = L.pin || '';
   if (k === 'bk') L[f] = L[f].slice(0, -1); else if (k === 'ok') { if (f === 'seat') { if (!L.seat) return toast('請輸入座號', 'err'); L.f = 'pin'; } else return ACT.loginShared(); } else if (L[f].length < (f === 'seat' ? 3 : 8)) L[f] += k; render(); };
-ACT.loginShared = async () => { const L = UI.login; const cn = ($('#lcname')?.value ?? L.cname ?? '').trim(); if (!cn) return toast('請先輸入班級', 'err'); if (!L.seat) return toast('請輸入座號', 'err'); if (!L.pin) return toast('請輸入密碼', 'err'); const seat = L.seat, pin = L.pin; L.pin = ''; L.seat = ''; L.f = 'seat'; await doStudentLogin2(cn, seat, hash(pin)); };
+ACT.loginShared = async () => { const L = UI.login; const cn = ($('#lcname')?.value ?? L.cname ?? '').trim(); if (!cn) return toast('請先輸入班級', 'err'); if (!L.seat) return toast('請輸入座號', 'err'); if (!L.pin) return toast('請輸入密碼', 'err'); const seat = L.seat, pin = L.pin; L.pin = ''; L.seat = ''; L.f = 'seat'; await doStudentLogin2(cn, seat, hash(nfkc(pin))); };
 addEventListener('keydown', e => { if (SES || !sharedMode() || !UI.login || UI.login.mode !== 'student' || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (/^\d$/.test(e.key)) ACT.kp({ dataset: { a: e.key } }); else if (e.key === 'Backspace') ACT.kp({ dataset: { a: 'bk' } }); else if (e.key === 'Enter') ACT.loginShared(); });
 ACT.toggleShop = () => run(() => { DB.meta.shopOpen = !DB.meta.shopOpen; touch(DB.meta); audit('SHOP_SWITCH', DB.meta.shopOpen ? '營業中' : '休館維護中'); }, !DB.meta.shopOpen ? '✅ 商店已開張' : '⛔ 商店已休館');   // okMsg 在 run 之前就先算好，所以用切換前的狀態反推
 
@@ -1474,9 +1474,11 @@ function loginView() {
 }
 ACT.loginMode = el => { UI.login.mode = el.dataset.a; render(); };
 ACT.loginCls = el => { UI.login.cls = el.value; render(); };
-ACT.loginStudent = async () => { const cn = ($('#lcname')?.value || '').trim(), seat = ($('#lseat')?.value || '').trim(), pin = $('#lpin')?.value || ''; if (!cn) return toast('請輸入班級', 'err'); if (!seat) return toast('請輸入座號', 'err'); if (!pin) return toast('請輸入密碼', 'err'); await doStudentLogin2(cn, seat, hash(pin)); };
+ACT.loginStudent = async () => { const cn = ($('#lcname')?.value || '').trim(), seat = ($('#lseat')?.value || '').trim(), pin = $('#lpin')?.value || ''; if (!cn) return toast('請輸入班級', 'err'); if (!seat) return toast('請輸入座號', 'err'); if (!pin) return toast('請輸入密碼', 'err'); await doStudentLogin2(cn, seat, hash(nfkc(pin))); };
 const normCls = x => String(x || '').replace(/\s+/g, '').toLowerCase();
+const nfkc = x => { try { return String(x || '').normalize('NFKC'); } catch (e) { return String(x || ''); } };   // 輸入法開著打出的全形數字轉半形
 async function doStudentLogin2(cname, seatTxt, ph) {   // 以班級名稱＋座號登入（雲端由伺服器比對，登入畫面不需要名冊）
+  cname = nfkc(cname).trim(); seatTxt = nfkc(seatTxt);
   const seat = parseInt(seatTxt, 10); if (!(seat > 0)) return toast('座號請輸入數字', 'err');
   try { localStorage.setItem('advlog35_lastcls', cname); } catch (e) { }
   if (syncOn()) {
