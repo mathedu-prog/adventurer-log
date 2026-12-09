@@ -225,7 +225,7 @@ const MAX_COMP = 3;
 /* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
 const PET_ART = Object.fromEntries(['mine', 'collect', 'guard', 'wisdom', 'water'].map(k => [k, [1, 2, 3].map(n => `img/${k}_${n}.webp`)]));
 const LINES = {
-  mine:   { name: '勤勉挖掘派', sub: '琥珀大地系', el: '土行', names: ['小土撥鼠', '穿山甲騎士', '大地巨象'], em: ['🦫', '🦔', '🐘'], pas: '訂正類任務 EXP +20%' },
+  mine:   { name: '勤勉挖掘派', sub: '琥珀大地系', el: '土行', names: ['小土撥鼠', '穿山甲騎士', '大地巨象'], em: ['🐹', '🦔', '🐘'], pas: '訂正類任務 EXP +20%' },
   collect:{ name: '敏銳採集派', sub: '赤焰疾風系', el: '火行', names: ['機靈松鼠', '獵豹斥候', '金雕領主'], em: ['🐿️', '🐆', '🦅'], pas: '線上練習 EXP +10%' },
   guard:  { name: '團隊守護派', sub: '耀金榮耀系', el: '金行', names: ['企鵝小隊長', '灰狼領航員', '雄獅王座'], em: ['🐧', '🐺', '🦁'], pas: '小組全員完成任務時，全員額外 +10 EXP' },
   wisdom: { name: '智謀觀察派', sub: '翠綠森林系', el: '木行', names: ['小貓熊', '貓頭鷹學者', '銀背大猩猩'], em: ['🐼', '🦉', '🦍'], pas: '每天 1 次免費題目提示' },
@@ -1484,7 +1484,7 @@ function ritual(st) {
       const rec = Object.entries(score).sort((a, b) => b[1] - a[1])[0][0]; pick = pick || rec;
       el.innerHTML = `<div class="mut sm">神殿感應到最契合你的是 <b class="gold">${LINES[rec].name}</b>。你也可以自己拍板選擇其他蛋：</div><div class="grid g3" style="margin:10px 0">${Object.entries(LINES).map(([k, L]) => `<button class="compc ${pick === k ? 'act' : ''}" data-k="${k}"><div style="font-size:44px">🥚</div><div class="b">${L.name}</div><div class="xs mut">${L.el}・${L.names[clamp(st.grade - 7, 0, 2)]}</div><div class="xs">${L.pas}</div>${k === rec ? '<span class="chip a">神殿推薦</span>' : ''}</button>`).join('')}</div><div class="row"><button class="btn pri sp" id="rtok">孵化 ${LINES[pick].name} 的蛋</button></div>`;
       $$('[data-k]', el).forEach(b => b.onclick = () => { pick = b.dataset.k; draw(); });
-      $('#rtok', el).onclick = () => { run(() => { const c = addCompanion(st, { kind: 'zoo', line: pick, stage: st.grade }, null, ''); st.activeId = c.id; touch(st); m.close(); setTimeout(() => infoBox(`🎉 <span style="font-size:48px">${compDef(c).em}</span>\n${compDef(c).name} 誕生了！\n牠將陪你一起冒險。`, '孵化成功'), 100); }); };
+      $('#rtok', el).onclick = () => { run(() => { const c = addCompanion(st, { kind: 'zoo', line: pick, stage: st.grade }, null, ''); st.activeId = c.id; touch(st); m.close(); setTimeout(() => infoBox(`🎉 <span class="pet" style="font-size:48px">${artImg(compArt(c), compDef(c).em, 140)}</span>\n${compDef(c).name} 誕生了！\n牠將陪你一起冒險。`, '孵化成功'), 100); }); };
     }
   };
   draw();
