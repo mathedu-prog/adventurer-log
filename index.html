@@ -1784,10 +1784,11 @@ function balanceFighters(a, b, capPct = .15) {   // 公平化：任一屬性差�
   ['hp', 'atk', 'def', 'spd'].forEach(k => { const cap = Math.round(Math.min(a[k], b[k]) * (1 + capPct)); if (a[k] > cap) a[k] = cap; if (b[k] > cap) b[k] = cap; });
   a.max = a.hp; b.max = b.hp;
 }
-function pickGhost(st) {
+const ghostPool = st => classStudents(st.classId).filter(s => s.id !== st.id && s.activeId && (s.companions || []).some(c => c.id === s.activeId));
+function pickGhost(st, targetSid) {   // targetSid：學生指定要挑戰哪位同學的影子（只借用外觀與夥伴；強度仍依挑戰者自己的程度，所以挑誰都一樣公平）
   const me = activeComp(st), my = compStars(me).star;
-  const pool = classStudents(st.classId).filter(s => s.id !== st.id && s.activeId && (s.companions || []).some(c => c.id === s.activeId));
-  if (pool.length) { const s = pool[Math.floor(Math.random() * pool.length)], c = s.companions.find(c => c.id === s.activeId); return { c, star: clamp(my + [-1, 0, 1][Math.floor(Math.random() * 3)], 1, 5) }; }
+  const pool = ghostPool(st), pick = targetSid && pool.find(x => x.id === targetSid);
+  if (pool.length) { const s = pick || pool[Math.floor(Math.random() * pool.length)], c = s.companions.find(c => c.id === s.activeId); return { c, star: clamp(my + [-1, 0, 1][Math.floor(Math.random() * 3)], 1, 5) }; }
   const line = Object.keys(LINES)[Math.floor(Math.random() * 5)];
   return { c: { kind: 'zoo', line, stage: me.kind === 'zoo' ? me.stage : 8, id: 'dummy' }, star: my };
 }
@@ -1811,6 +1812,8 @@ VIEWS.student.arena = st => {
   const s = battleStats(st.id), left = Math.max(0, BT_MAXDAY - s.today), titles = studentTitles(st.id);
   return head + `<div class="row" style="margin:10px 0"><div>${petBox(c)}</div><div class="sp"><div class="b">${compDef(c).name} ${elemChip(c)}</div><div class="xs mut">戰力 ${statLine(c)}</div><div class="xs" style="margin-top:4px">戰技：${c.kind === 'zoo' ? BATTLE[c.line].skill : esc(compDef(c).pas)}</div></div></div>
   <div class="row"><span class="chip ${left ? 'e' : ''}">今日剩 ${left} 場</span><span class="chip">勝場 ${s.w}</span><span class="chip">最高連勝 ${s.best}</span>${titles.map(t => `<span class="chip a">🎖️ ${esc(t)}</span>`).join('')}</div>
+  <label style="margin-top:10px">挑戰誰的影子？</label><select id="btOpp"><option value="">隨機同學</option>${ghostPool(st).map(x => `<option value="${x.id}">${x.seat} 號 ${esc(x.name)}・${esc(compDef(x.companions.find(c => c.id === x.activeId)).name)}</option>`).join('')}</select>
+  <div class="xs mut" style="margin-top:4px">影子只借用同學的夥伴外觀，強弱是依「你自己」的練習程度決定，所以選誰都一樣公平，對方不會知道，也不會有影響。</div>
   <button class="btn pri" style="width:100%;margin-top:10px" data-act="btStart" ${left ? '' : 'disabled'}>開始挑戰</button></div>`;
 };
 
@@ -2684,7 +2687,7 @@ ACT.btStart = () => {
   if (battleStats(st.id).today >= BT_MAXDAY) return toast(`今天已打滿 ${BT_MAXDAY} 場，明天再來！`, 'err');
   if (!taughtUnits(st.classId, st.grade).length) return toast('老師還沒設定這個班的學習進度，請先請老師設定', 'err');
   const pq = arPickQs(st.classId, st.grade, 1); if (!pq) return toast('已教單元的題目還不夠，請老師多開放幾個單元', 'err');
-  const g = pickGhost(st), id = `GH_${st.id}_${Date.now()}`;
+  const g = pickGhost(st, $('#btOpp')?.value || ''), id = `GH_${st.id}_${Date.now()}`;
   const m = { id, ghost: true, bo: 1, classId: st.classId, p1: st.id, p2: 'ghost', qs: pq.qs, keys: pq.keys, gc: { c: g.c, star: g.star, name: '影子・' + compDef(g.c).name }, pauses: [], paused: false };
   UI.gh = { m, rows: [null, null], plan: {}, gp: ghostAcc(st), paid: false, exp: 0, title: '' };
   duelEnsure(m, 0).ev.pick = { c: c.id, lc: svNow() }; duelEnsure(m, 1).ev.pick = { c: 'g', lc: svNow() };
