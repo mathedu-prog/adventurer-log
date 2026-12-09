@@ -33,6 +33,7 @@ h1,h2,h3{margin:0}
 .side .brand{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--amber);padding:6px 8px 14px}
 .nav-i{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:10px 12px;border-radius:10px;color:var(--mut);text-align:left;position:relative}
 .nav-i:hover{background:var(--s2)}.nav-i.on{background:#1e293b;color:var(--amber)}
+.nav-i.dim,.bnav button.dim{opacity:.45}.lk{position:absolute;right:14px;top:2px;font-size:13px;line-height:1}.nav-i .lk{right:10px;top:8px}
 .dot{position:absolute;right:10px;top:10px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;text-align:center;line-height:18px;padding:0 4px}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{position:sticky;top:0;z-index:20;display:flex;gap:8px;align-items:center;padding:calc(8px + var(--safe-t)) 12px 8px;background:rgba(2,6,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd)}
@@ -1328,7 +1329,8 @@ function render() {
   else if (SES.role === 'student' && !UI._pinAsk && studentById(SES.studentId) && pinIsDefault(studentById(SES.studentId))) { UI._pinAsk = true; setTimeout(forcePin, 300); }
   const role = SES.role, nav = role === 'teacher' ? NAV_T : (studentById(SES.studentId)?.tutor ? NAV_S.concat([['tscore', '登記成績', 'coins']]) : NAV_S);
   if (!UI.route || !VIEWS[role][UI.route]) UI.route = nav[0][0];
-  const badge = k => (role === 'teacher' && k === 'shopm' && pendingOrders().length) ? `<span class="dot">${pendingOrders().length}</span>` : '';
+  const shut = k => role === 'student' && k === 'shop' && !shopOpen();   // 商店關閉：底部／側邊的商店圖示變暗並加小鎖頭
+  const badge = k => shut(k) ? '<span class="lk">🔒</span>' : (role === 'teacher' && k === 'shopm' && pendingOrders().length) ? `<span class="dot">${pendingOrders().length}</span>` : '';
   const st = role === 'student' ? studentById(SES.studentId) : null;
   if (role === 'student' && !st) {   // 剛登入、資料還在下載：顯示載入中；沒有雲端時才視為資料遺失而登出
     if (syncOn() && SYNC.busy !== undefined && !SYNC.err) { $('#app').innerHTML = '<div class="card" style="margin:24px;text-align:center">⏳ 正在從雲端載入你的冒險資料…</div>'; return; }
@@ -1341,7 +1343,7 @@ function render() {
   const who = role === 'teacher' ? '教師' : esc(st.name);
   app.innerHTML = `
   <aside class="side"><div class="brand">${ic('swords', 'lg')}<div>冒險者學習紀錄所<div class="xs mut">V3.5・${who}</div></div></div>
-    ${nav.map(n => `<button class="nav-i ${UI.route === n[0] ? 'on' : ''}" data-act="go" data-a="${n[0]}">${ic(n[2])}${n[1]}${badge(n[0])}</button>`).join('')}
+    ${nav.map(n => `<button class="nav-i ${UI.route === n[0] ? 'on' : ''} ${shut(n[0]) ? 'dim' : ''}" data-act="go" data-a="${n[0]}">${ic(n[2])}${n[1]}${badge(n[0])}</button>`).join('')}
     <hr style="border:0;border-top:1px solid var(--bd);margin:10px 0">
     <button class="nav-i" data-act="syncNow">${ic('cloud')}<span id="syncLbl">${syncLabel()}</span></button>
     <button class="nav-i" data-act="installDlg">${ic('phone')}安裝 APP</button>
@@ -1353,7 +1355,7 @@ function render() {
     <button class="btn sm" data-act="logout" aria-label="登出">${ic('out', 'sm')}</button></div>
   <div id="updBar"></div>
   <div class="page">${role === 'student' && !shopOpen() && ['shop'].includes(UI.route) ? '' : ''}${page}</div></div>
-  <nav class="bnav">${nav.map(n => `<button class="${UI.route === n[0] ? 'on' : ''}" data-act="go" data-a="${n[0]}">${ic(n[2])}<span>${n[1]}</span>${badge(n[0])}</button>`).join('')}</nav>`;
+  <nav class="bnav">${nav.map(n => `<button class="${UI.route === n[0] ? 'on' : ''} ${shut(n[0]) ? 'dim' : ''}" data-act="go" data-a="${n[0]}">${ic(n[2])}<span>${n[1]}</span>${badge(n[0])}</button>`).join('')}</nav>`;
   if (typeof showUpdateBar === 'function') showUpdateBar();
   if (role === 'student' && !(st.companions || []).length && !UI._ritual) { UI._ritual = true; setTimeout(() => ritual(st), 200); }
   if (role === 'teacher' && !DB.meta.pinChanged && !UI._pinNag) { UI._pinNag = true; setTimeout(() => toast('提醒：教師密碼仍為預設 1234，請至「設定」修改', 'err'), 600); }
@@ -1493,8 +1495,7 @@ VIEWS.student.home = st => {
   const c = activeComp(st), g = groupById(st.groupId);
   const tasks = tasksFor(st.classId).filter(t => (taskCat(t) !== 'exam' || (t.term || 1) === (DB.meta.term || 1))).slice(0, 5);
   const mine = DB.transactions.filter(t => t.acct === sAcct(st.id) && t.cur !== 'EXP').slice(-15).reverse();
-  return `${shopBanner()}
-  <div class="card"><div class="row"><div><div class="b" style="font-size:18px">${esc(st.name)}${st.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}</div><div class="xs mut">${esc(classById(st.classId)?.name || '')} ${st.seat} 號・${st.grade} 年級${g ? '・' + esc(g.name) : ''}</div></div><div class="sp"></div>${hasPassive(st, 'o_frame') ? '<span class="chip a">🏅 榮譽徽章框</span>' : ''}${studentTitles(st.id).map(t => `<span class="chip e">🎖️ ${esc(t)}</span>`).join('')}${(() => { const b = battleStats(st.id); return b.n ? `<span class="chip">⚔️ 勝場 ${b.w}・最高連勝 ${b.best}</span>` : ''; })()}</div>
+  return `<div class="card"><div class="row"><div><div class="b" style="font-size:18px">${esc(st.name)}${st.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}</div><div class="xs mut">${esc(classById(st.classId)?.name || '')} ${st.seat} 號・${st.grade} 年級${g ? '・' + esc(g.name) : ''}</div></div><div class="sp"></div>${hasPassive(st, 'o_frame') ? '<span class="chip a">🏅 榮譽徽章框</span>' : ''}${studentTitles(st.id).map(t => `<span class="chip e">🎖️ ${esc(t)}</span>`).join('')}${(() => { const b = battleStats(st.id); return b.n ? `<span class="chip">⚔️ 勝場 ${b.w}・最高連勝 ${b.best}</span>` : ''; })()}</div>
   <div class="wallet" style="margin-top:12px"><div class="coin"><div class="xs mut">⛏️ 礦石 Ore</div><div class="n ore">${ore(st.id)}</div></div><div class="coin"><div class="xs mut">🪙 金幣 Gold</div><div class="n gold">${gold(st.id)}</div></div></div></div>
   ${c ? `<div class="card"><h3>${ic('paw')}主戰夥伴</h3><div class="row"><div ${hasPassive(st, 'o_frame') ? 'style="padding:6px;border-radius:20px;border:2px solid var(--amber);box-shadow:0 0 18px rgba(251,191,36,.5)"' : ''}>${petBox(c)}</div><div class="sp" style="min-width:160px"><div class="b">${compDef(c).name}${c.shiny ? ' ✨' : ''}</div><div class="xs mut">${compDef(c).tag}・${c.kind === 'zoo' ? c.stage + ' 年級形態' : '傳說'}</div>${starStr(compStars(c).star)}<div style="margin-top:6px">${expBar(c)}</div><div class="xs" style="margin-top:4px">被動：${compDef(c).pas}</div><div class="xs mut" style="margin-top:4px" title="對戰開放後生效">${elemChip(c)} 戰力 ${statLine(c)}</div></div></div></div>` : ''}
   ${g ? `<div class="card"><h3>🏰 ${esc(g.name)}・小組公用資源庫</h3><div class="row"><div class="coin sp"><div class="xs mut">公庫礦石</div><div class="n ore">${gOre(g.id)}</div></div><div class="sp sm">${groupHasTower(g.id) ? `<span class="chip e">💎 水晶塔已建造（團隊獎勵 ${Math.round(settings().towerRate * 100)}%）</span>` : `<span class="chip">尚未建造水晶塔（${shopItem('o_tower')?.price ?? 30} 礦石）</span>`}<div class="xs mut" style="margin-top:6px">全組成員完成同一任務，公庫就會獲得團隊獎勵。</div></div></div>
@@ -1656,7 +1657,7 @@ ACT.buyPrize = async el => { const st = meSt(), p = DB.prizes.find(x => x.id ===
 const CARD_LBL = { OWNED: ['持有中', 'e'], ACTIVATED: ['待核銷', 'a'], CONSUMED: ['已核銷', ''], REFUNDED: ['已退貨', 'r'], DEMOLISHED: ['已拆除', 'r'] };
 VIEWS.student.bag = st => {
   const g = groupById(st.groupId); const cards = [...cardsOf(st.id), ...(g ? DB.inventory.filter(c => c.ownerType === 'g' && c.ownerId === g.id) : [])].sort((a, b) => b.ts - a.ts);
-  return `${shopBanner()}<div class="card"><h3>${ic('bag')}我的道具卡</h3><div class="mut xs">需要使用道具時，按「亮出憑證」，把動態防偽碼給老師看；老師核銷後才算使用。</div></div>
+  return `<div class="card"><h3>${ic('bag')}我的道具卡</h3><div class="mut xs">需要使用道具時，按「亮出憑證」，把動態防偽碼給老師看；老師核銷後才算使用。</div></div>
   <div class="grid g2">${cards.map(c => { const it = shopItem(c.itemId) || { name: c.itemId, desc: '' }; const [lb, cl] = CARD_LBL[c.status]; const usable = c.ownerType === 's' && it.type === 'consumable';
     return `<div class="card" style="margin:0"><div class="row"><b class="sp">${esc(it.name)}</b><span class="chip ${cl}">${lb}</span></div><div class="xs mut">${esc(it.desc)}</div>${c.ownerType === 'g' ? '<span class="chip e">小組建築</span>' : ''}${it.type === 'passive' ? '<span class="chip s">永久生效</span>' : ''}
     <div class="row" style="margin-top:8px">${usable && c.status === 'OWNED' ? `<button class="btn sm pri" data-act="activateCard" data-a="${c.id}">亮出憑證</button>` : ''}${c.status === 'ACTIVATED' ? `<button class="btn sm pri" data-act="showVoucher" data-a="${c.id}">顯示憑證</button><button class="btn sm" data-act="cancelCard" data-a="${c.id}">取消</button>` : ''}</div></div>`; }).join('') || '<div class="mut">背包空空如也，去商店逛逛吧！</div>'}</div>`;
