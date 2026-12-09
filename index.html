@@ -1532,17 +1532,20 @@ const RITUAL_Q = [
 ];
 function ritual(st) {
   const score = { mine: 0, collect: 0, guard: 0, wisdom: 0, water: 0 }; let step = 0, pick = null;
-  const m = modal({ title: '🥚 靈魂夥伴誕生神殿', dismiss: false, wide: true, body: '<div id="rt"></div>' });
+  const RK = 'advlog35_rit_' + st.id;   // 中途先登出，下次登入接續（只存在這台裝置）
+  try { const q = JSON.parse(localStorage.getItem(RK) || 'null'); if (q && q.step >= 0 && q.step <= 3 && q.score) { Object.assign(score, q.score); step = q.step; pick = q.pick || null; } } catch (e) { }
+  const keep = () => { try { localStorage.setItem(RK, JSON.stringify({ score, step, pick })); } catch (e) { } };
+  const m = modal({ title: '🥚 靈魂夥伴誕生神殿', dismiss: false, wide: true, body: '<div id="rt"></div>', acts: [{ label: '先登出，晚點再來', fn: () => { keep(); ACT.logout(); return false; } }] });
   const draw = () => {
     const el = $('#rt', m);
     if (step < 3) {
       const q = RITUAL_Q[step]; el.innerHTML = `<div class="mut sm">感應 ${step + 1} / 3</div><h3 style="margin:8px 0">${q.q}</h3>` + q.a.map((a, i) => `<button class="opt" data-i="${i}">${a[1]}</button>`).join('');
-      $$('.opt', el).forEach(b => b.onclick = () => { score[q.a[b.dataset.i][0]]++; step++; draw(); });
+      $$('.opt', el).forEach(b => b.onclick = () => { score[q.a[b.dataset.i][0]]++; step++; keep(); draw(); });
     } else {
       const rec = Object.entries(score).sort((a, b) => b[1] - a[1])[0][0]; pick = pick || rec;
       el.innerHTML = `<div class="mut sm">神殿感應到最契合你的是 <b class="gold">${LINES[rec].name}</b>。你也可以自己拍板選擇其他蛋：</div><div class="grid g3" style="margin:10px 0">${Object.entries(LINES).map(([k, L]) => `<button class="compc ${pick === k ? 'act' : ''}" data-k="${k}"><div style="font-size:44px">🥚</div><div class="b">${L.name}</div><div class="xs mut">${L.el}・${L.names[clamp(st.grade - 7, 0, 2)]}</div><div class="xs">${L.pas}</div>${k === rec ? '<span class="chip a">神殿推薦</span>' : ''}</button>`).join('')}</div><div class="row"><button class="btn pri sp" id="rtok">孵化 ${LINES[pick].name} 的蛋</button></div>`;
-      $$('[data-k]', el).forEach(b => b.onclick = () => { pick = b.dataset.k; draw(); });
-      $('#rtok', el).onclick = () => { run(() => { const c = addCompanion(st, { kind: 'zoo', line: pick, stage: st.grade }, null, ''); st.activeId = c.id; touch(st); m.close(); setTimeout(() => infoBox(`🎉 <span class="pet" style="font-size:48px">${artImg(compArt(c), compDef(c).em, 140)}</span>\n${compDef(c).name} 誕生了！\n牠將陪你一起冒險。`, '孵化成功'), 100); }); };
+      $$('[data-k]', el).forEach(b => b.onclick = () => { pick = b.dataset.k; keep(); draw(); });
+      $('#rtok', el).onclick = () => { run(() => { const c = addCompanion(st, { kind: 'zoo', line: pick, stage: st.grade }, null, ''); st.activeId = c.id; touch(st); try { localStorage.removeItem(RK); } catch (e) { } m.close(); setTimeout(() => infoBox(`🎉 <span class="pet" style="font-size:48px">${artImg(compArt(c), compDef(c).em, 140)}</span>\n${compDef(c).name} 誕生了！\n牠將陪你一起冒險。`, '孵化成功'), 100); }); };
     }
   };
   draw();
