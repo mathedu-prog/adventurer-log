@@ -1413,13 +1413,13 @@ function render() {
   <div class="page">${role === 'student' && !shopOpen() && ['shop'].includes(UI.route) ? '' : ''}${page}</div></div>
   <nav class="bnav">${nav.map(n => `<button class="${UI.route === n[0] ? 'on' : ''} ${shut(n[0]) ? 'dim' : ''}" data-act="go" data-a="${n[0]}">${ic(n[2])}<span>${n[1]}</span>${badge(n[0])}</button>`).join('')}</nav>`;
   if (typeof showUpdateBar === 'function') showUpdateBar();
-  if (role === 'student' && !(st.companions || []).length && !UI._ritual) { UI._ritual = true; setTimeout(() => ritual(st), 200); }
+  if (role === 'student' && !(st.companions || []).length && !UI._ritual && !pinIsDefault(st)) { UI._ritual = true; setTimeout(() => ritual(st), 200); }
   if (role === 'teacher' && !DB.meta.pinChanged && !UI._pinNag) { UI._pinNag = true; setTimeout(() => toast('提醒：教師密碼仍為預設 1234，請至「設定」修改', 'err'), 600); }
 }
 ACT.go = el => { UI.route = el.dataset.a; render(); window.scrollTo(0, 0); };
 ACT.logout = async () => {
   const wasStu = SES && SES.role === 'student', shared = sharedMode() && wasStu;
-  if (syncOn() && SES) await syncRun('push', true); SES = null; SYNC.token = ''; saveSes(); UI._ritual = false; UI.login = null; UI._pinAsk = false;
+  if (syncOn() && SES) await syncRun('push', true); SES = null; SYNC.token = ''; saveSes(); UI._ritual = false; UI.login = null; UI._pinAsk = false; document.querySelectorAll('.mask').forEach(m => { try { m.close ? m.close(null) : m.remove(); } catch (e) { m.remove(); } });
   if (shared) { wipeLocalIfClean(); try { SHARED_BC && SHARED_BC.postMessage('logout'); } catch (e) { } }
   render();
 };
@@ -1566,10 +1566,10 @@ VIEWS.student.home = st => {
 const pinIsDefault = st => !st.pin || st.pin === hash('0000');
 ACT.chgPin = async (el, forced) => {
   const st = studentById(SES.studentId); const f = await formBox(forced ? '請先設定你自己的密碼' : '修改密碼', [{ k: 'p1', label: '新密碼（4～8 位數字，不能是 0000）', type: 'password' }, { k: 'p2', label: '再輸入一次', type: 'password' }], '設定', forced ? '<div class="xs mut">預設密碼 0000 大家都知道，請改成只有你知道的數字。</div>' : '');
-  if (!f) return false; if (!/^\d{4,8}$/.test(f.p1)) { toast('請輸入 4～8 位數字', 'err'); return false; } if (f.p1 === '0000') { toast('不能使用預設密碼 0000', 'err'); return false; } if (f.p1 !== f.p2) { toast('兩次輸入不一致', 'err'); return false; }
+  if (!f) return null; if (!/^\d{4,8}$/.test(f.p1)) { toast('請輸入 4～8 位數字', 'err'); return false; } if (f.p1 === '0000') { toast('不能使用預設密碼 0000', 'err'); return false; } if (f.p1 !== f.p2) { toast('兩次輸入不一致', 'err'); return false; }
   run(() => { st.pin = hash(f.p1); touch(st); audit('PIN', tagS(st)); SES.ph = st.pin; saveSes(); }, '密碼已更新'); return true;
 };
-async function forcePin() { for (let i = 0; i < 30; i++) { const st = SES && SES.role === 'student' && studentById(SES.studentId); if (!st || !pinIsDefault(st)) return; await ACT.chgPin(null, true); } }
+async function forcePin() { for (let i = 0; i < 30; i++) { const st = SES && SES.role === 'student' && studentById(SES.studentId); if (!st || !pinIsDefault(st)) return; const r = await ACT.chgPin(null, true); if (r === null) { UI._pinAsk = false; await ACT.logout(); toast('尚未設定新密碼，已回到登入畫面', 'err'); return; } } }
 
 /* ---------- 學生：夥伴圖鑑／進化神殿／神獸殿堂 ---------- */
 VIEWS.student.pets = st => {
