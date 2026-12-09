@@ -3264,7 +3264,7 @@ ACT.rcVariant = async () => {
  * ===================================================================== */
 const liveClasses = () => DB.classes.filter(c => !c.archived && !c.deleted);
 const curCls = () => { const l = liveClasses(); if (!l.some(c => c.id === UI.cls)) UI.cls = l[0]?.id || ''; return UI.cls; };
-const clsSelect = (act = 'setCls') => liveClasses().length ? `<select data-chg="${act}" style="max-width:220px">${liveClasses().map(c => `<option value="${c.id}" ${c.id === curCls() ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '';
+const clsSelect = (act = 'setCls') => liveClasses().length ? `<select data-chg="${act}" style="max-width:220px">${liveClasses().map(c => `<option value="${c.id}" ${c.id === curCls() ? 'selected' : ''}>${esc(c.name)}（${classAll(c.id).length} 人）</option>`).join('')}</select>` : '';
 ACT.setCls = el => { UI.cls = el.value; UI.sel = new Set(); render(); };
 const noClass = () => `<div class="card c"><div style="font-size:40px">🏫</div><div class="mut">請先到「學生」頁建立班級與學生名單。</div><button class="btn pri" style="margin-top:10px" data-act="go" data-a="stu">前往建立</button></div>`;
 
@@ -3407,7 +3407,7 @@ VIEWS.teacher.stu = () => {
   <div class="scroll"><table class="tight"><tr><th><input type="checkbox" id="selHead" data-act="selAll"></th><th>座</th><th>姓名</th><th>年級</th><th>小組</th><th>礦石</th><th>金幣</th><th>夥伴</th><th></th></tr>${ss.map(s => `<tr${s.out ? ' style="opacity:.55"' : ''}><td><input type="checkbox" class="stsel" data-chg="selOne" data-a="${s.id}" ${(UI.sel || new Set()).has(s.id) ? 'checked' : ''}></td><td>${s.seat}</td><td>${esc(s.name)}${s.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}${s.out ? ' <span class="chip">不參與</span>' : ''}</td><td><select data-chg="stGrade" data-a="${s.id}">${[7, 8, 9].map(g => `<option ${g === s.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td><td><select data-chg="stGroup" data-a="${s.id}"><option value="">未分組</option>${gs.map(g => `<option value="${g.id}" ${g.id === s.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></td><td class="ore">${ore(s.id)}</td><td class="gold">${gold(s.id)}</td><td>${(s.companions || []).map(c => compDef(c).em).join('') || '—'}</td><td><span class="chip ${s.pin && s.pin !== hash('0000') ? 'e' : 'r'}">${s.pin && s.pin !== hash('0000') ? '已改密碼' : '預設0000'}</span> <button class="btn sm" data-act="resetPin" data-a="${s.id}">重設密碼</button> <button class="btn sm" data-act="delStu" data-a="${s.id}">移除</button></td></tr>`).join('')}</table></div>
   <div class="card" style="margin-top:12px"><h3>🏰 小組</h3><div class="row">${gs.map(g => `<span class="chip a">${esc(g.name)}・${groupMembers(g.id).length} 人・公庫 ${gOre(g.id)}</span>`).join('') || '<span class="mut sm">尚無小組</span>'}<button class="btn sm" data-act="addGroup">${ic('plus', 'sm')}新增小組</button></div></div>`}`;
 };
-ACT.addClass = async () => { const f = await formBox('新增班級', [{ k: 'n', label: '班級名稱（建議含學年，例：115806）' }, { k: 'g', label: '這個班的年級（之後新增學生會預設用這個年級）', type: 'select', value: 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }]); if (!f || !f.n.trim()) return; run(() => { const c = touch({ id: uid('c'), name: f.n.trim(), grade: int(f.g) || 7 }); DB.classes.push(c); UI.cls = c.id; UI.sel = new Set(); audit('CLASS_ADD', c.name); }, '班級已建立'); };
+ACT.addClass = async () => { const f = await formBox('新增班級', [{ k: 'n', label: '班級名稱（建議含學年，例：115806）' }, { k: 'g', label: '這個班的年級（之後新增學生會預設用這個年級）', type: 'select', value: 7, options: [[7, '七年級'], [8, '八年級'], [9, '九年級']] }]); if (!f || !f.n.trim()) return; if (DB.classes.some(x => !x.deleted && x.name.trim() === f.n.trim())) return toast('已經有一個叫「' + f.n.trim() + '」的班級（含已封存的），請換個名稱或直接使用它', 'err'); run(() => { const c = touch({ id: uid('c'), name: f.n.trim(), grade: int(f.g) || 7 }); DB.classes.push(c); UI.cls = c.id; UI.sel = new Set(); audit('CLASS_ADD', c.name); }, '班級已建立'); };
 ACT.renClass = async () => {
   const c = classById(curCls()); if (!c) return; const f = await formBox('班級改名', [{ k: 'n', label: '新的班級名稱（建議含學年，例：115806）', value: c.name }]); if (!f || !f.n.trim() || f.n.trim() === c.name) return;
   run(() => { const old = c.name; c.name = f.n.trim(); touch(c); audit('CLASS_RENAME', `${old} → ${c.name}`); }, '班級已改名');
@@ -3855,7 +3855,7 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
   const baseImp = VIEWS.teacher.imp;
   VIEWS.teacher.imp = () => {
     const O = UI.ob;
-    if (!O) return baseImp() + `<div class="card" style="margin-top:12px"><h3>${ic('upload')}期初餘額匯入（舊紀錄）</h3><div class="mut sm">把使用本 APP 之前累積的礦石、金幣總數一次帶進來。表格欄位：班級、座號、姓名、礦石、金幣。每位學生只能匯入一次，帳本會標示為「期初餘額」。</div>
+    if (!O) return baseImp() + `<div class="card" style="margin-top:12px"><h3>${ic('upload')}期初餘額匯入（舊紀錄）</h3><div class="mut sm">把使用本 APP 之前累積的礦石、金幣總數一次帶進來。表格欄位：班級、座號、姓名、礦石、金幣。礦石、金幣各自只能匯入一次（之前只匯了礦石，之後可以再單獨補金幣），帳本會標示為「期初餘額」。</div>
     <div class="row" style="margin-top:8px"><button class="btn" data-act="obStart">開始期初餘額匯入</button></div></div>`;
     if (O.stage === 'done') return `<div class="card c"><div style="font-size:44px">✅</div><h3 style="justify-content:center">期初餘額已入帳</h3><div>${O.msg}</div><button class="btn pri" style="margin-top:10px" data-act="obReset">完成</button></div>`;
     if (O.stage === 'in') return `<div class="card"><h3>${ic('upload')}期初餘額匯入</h3><div class="mut sm">標題列需含：班級、座號、姓名、礦石、金幣（姓名可省略；有姓名時會與座號核對）。礦石／金幣為空白視為 0。</div>
@@ -3876,7 +3876,7 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
       const cls = r[C.cls], seat = int(r[C.seat]), name = C.name >= 0 ? r[C.name] : '', num = (i, lab) => { const v = i < 0 ? '' : String(r[i] ?? '').replace(/,/g, ''); if (v === '') return [0, '']; const x = Number(v); return Number.isInteger(x) && x >= 0 ? [x, ''] : [0, lab + '必須是 0 以上的整數']; };
       const [ore, e1] = num(C.ore, '礦石'), [gold, e2] = num(C.gold, '金幣'), c = DB.classes.find(x => !x.deleted && !x.archived && x.name.trim() === cls.trim()), st = c && classAll(c.id).find(s => s.seat === seat);
       let err = e1 || e2; if (!err && !c) err = '查無此班級'; else if (!err && !st) err = '查無此座號'; else if (!err && name && st.name !== name) err = `姓名不符（APP 內為「${st.name}」）`;
-      else if (!err && st && seen.has(st.id)) err = '同一位學生重複出現'; else if (!err && st && (refLive('OPEN:ORE:' + st.id) || refLive('OPEN:GOLD:' + st.id))) err = '已匯入過期初餘額';
+      else if (!err && st && seen.has(st.id)) err = '同一位學生重複出現'; else if (!err && st && ore > 0 && refLive('OPEN:ORE:' + st.id)) err = '礦石已匯入過（若只想補金幣，請把礦石欄留空）'; else if (!err && st && gold > 0 && refLive('OPEN:GOLD:' + st.id)) err = '金幣已匯入過（若只想補礦石，請把金幣欄留空）';
       else if (!err && ore + gold === 0) err = '礦石與金幣都是 0';
       if (st) seen.add(st.id); list.push({ n: n + 2, cls, seat, name, ore, gold, st, err });
     });
