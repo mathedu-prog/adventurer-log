@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112" role="img" aria-labelledby="title desc">
+<title id="title">EXAM-80 fantasy card icon</title><desc id="desc">Original vector thumbnail for EXAM-80</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#65758b"/><stop offset="1" stop-color="#171b2b"/></linearGradient><filter id="s"><feGaussianBlur stdDeviation="2"/></filter></defs>
+<rect x="4" y="4" width="104" height="104" rx="19" fill="url(#g)" stroke="#d8e6f7" stroke-width="2.5"/>
+<rect x="10" y="10" width="92" height="92" rx="14" fill="none" stroke="#d8e6f7" stroke-opacity=".35"/>
+<path d="M18 20h10 M84 20h10 M18 92h10 M84 92h10" stroke="#d8e6f7" stroke-width="2" stroke-linecap="round"/>
+<g fill="none" stroke="#d8e6f7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M57 18l29 12v22c0 17-13 27-29 35-16-8-29-18-29-35V30Z"/><path d="M57 33l6 12 13 2-10 9 2 13-11-6-11 6 2-13-10-9 13-2Z"/></g>
+<circle cx="18" cy="18" r="2" fill="#d8e6f7"/><circle cx="94" cy="94" r="2" fill="#d8e6f7"/>
+</svg>

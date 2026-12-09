@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112" role="img" aria-labelledby="title desc">
+<title id="title">ITEM-01 fantasy card icon</title><desc id="desc">Original vector thumbnail for ITEM-01</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263b68"/><stop offset="1" stop-color="#171b2b"/></linearGradient><filter id="s"><feGaussianBlur stdDeviation="2"/></filter></defs>
+<rect x="4" y="4" width="104" height="104" rx="19" fill="url(#g)" stroke="#8dd9ff" stroke-width="2.5"/>
+<rect x="10" y="10" width="92" height="92" rx="14" fill="none" stroke="#8dd9ff" stroke-opacity=".35"/>
+<path d="M18 20h10 M84 20h10 M18 92h10 M84 92h10" stroke="#8dd9ff" stroke-width="2" stroke-linecap="round"/>
+<g fill="none" stroke="#8dd9ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M31 27 Q44 20 57 27 V65 Q44 58 31 65Z"/><path d="M57 27 Q70 20 83 27 V65 Q70 58 57 65Z"/><path d="M57 27V65"/><path d="M39 36h11 M39 43h11 M65 36h11 M65 43h11"/> <circle cx="57" cy="18" r="7"/></g>
+<circle cx="18" cy="18" r="2" fill="#8dd9ff"/><circle cx="94" cy="94" r="2" fill="#8dd9ff"/>
+</svg>

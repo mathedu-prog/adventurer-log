@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 112 112" role="img" aria-labelledby="title desc">
+<title id="title">FOOD-01 fantasy card icon</title><desc id="desc">Original vector thumbnail for FOOD-01</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b633d"/><stop offset="1" stop-color="#171b2b"/></linearGradient><filter id="s"><feGaussianBlur stdDeviation="2"/></filter></defs>
+<rect x="4" y="4" width="104" height="104" rx="19" fill="url(#g)" stroke="#f3c78d" stroke-width="2.5"/>
+<rect x="10" y="10" width="92" height="92" rx="14" fill="none" stroke="#f3c78d" stroke-opacity=".35"/>
+<path d="M18 20h10 M84 20h10 M18 92h10 M84 92h10" stroke="#f3c78d" stroke-width="2" stroke-linecap="round"/>
+<g fill="none" stroke="#f3c78d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M39 34q18-19 36 0v29q-18 18-36 0Z"/><circle cx="48" cy="47" r="4"/><circle cx="66" cy="47" r="4"/><path d="M47 60q10 8 20 0"/><path d="M29 25h56"/></g>
+<circle cx="18" cy="18" r="2" fill="#f3c78d"/><circle cx="94" cy="94" r="2" fill="#f3c78d"/>
+</svg>
