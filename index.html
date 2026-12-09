@@ -2401,17 +2401,78 @@ const arE = v => Math.max(0, Math.ceil(v - 1e-9));
 const arPips = (n, need) => '●'.repeat(n) + '○'.repeat(Math.max(0, need - n));
 const arSideTxt = s => s === 'L' ? '左側' : '右側';
 function arNames(m, S) { return [arName(m.p1), m.ghost ? m.gc.name : arName(m.p2)]; }
+/* ===== 共用戰鬥特效系統（零圖片：CSS／Web Animations 即時產生，播完即移除；雙方共用同一套，只換方向、顏色、位置與強度）=====
+   光束＋命中 → 護盾／格擋 → 鏡頭推進；顏色與粒子形狀隨五行屬性。可在對戰畫面關閉；系統設定「減少動態效果」時預設關閉。 */
+const FX = { seen: {}, KEY: 'advFx', MAXN: 60 };
+FX.on = () => { try { const v = localStorage.getItem(FX.KEY); if (v !== null) return v === '1'; } catch (e) { } try { return !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; } };
+FX.layer = () => { let l = document.getElementById('fxLayer'); if (!l) { l = document.createElement('div'); l.id = 'fxLayer'; l.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:9000;overflow:hidden'; document.body.appendChild(l); } return l; };
+FX.pt = i => { const e = document.querySelector(`[data-fx="${i}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + 52, el: e } : null; };
+FX.node = (css, kf, dur, delay = 0, opt = {}) => {
+  const l = FX.layer(); if (l.childElementCount > FX.MAXN) return null; const n = document.createElement('div'); n.style.cssText = 'position:absolute;will-change:transform,opacity;' + css; l.appendChild(n);
+  let done = false; const rm = () => { if (!done) { done = true; n.remove(); } };
+  try { const a = n.animate(kf, { duration: dur, delay, easing: opt.ease || 'ease-out', fill: 'both' }); a.onfinish = rm; } catch (e) { rm(); } setTimeout(rm, dur + delay + 300); return n;
+};
+FX.charge = (A, col, big) => { const r = big ? 46 : 30; FX.node(`left:${A.x - r}px;top:${A.y - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:50%;background:radial-gradient(circle,#fff 0,${col} 35%,transparent 70%)`, [{ transform: 'scale(2)', opacity: 0 }, { transform: 'scale(.5)', opacity: .95 }], 220, 0, { ease: 'ease-in' }); };
+FX.beam = (A, B, col, big, blocked) => {
+  const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI, h = big ? 22 : 12, rot = `rotate(${ang}deg)`;
+  FX.node(`left:${A.x}px;top:${A.y - h / 2}px;width:${len}px;height:${h}px;border-radius:${h}px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,${col} 25%,#fff 70%,${col});box-shadow:0 0 ${h * 1.5}px ${col}`,
+    [{ transform: `${rot} scaleX(0)`, opacity: 1 }, { transform: `${rot} scaleX(1)`, opacity: 1, offset: .55 }, { transform: `${rot} scaleX(1) scaleY(.2)`, opacity: 0 }], 320, 0, { ease: 'cubic-bezier(.2,.8,.3,1)' });
+};
+FX.spark = (P, col, el, n, spread) => {   // 粒子形狀隨屬性：火＝上飄火花、水＝水珠、木＝葉片、土＝落石、金＝細長閃光
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, d = spread * (.5 + Math.random() * .7); let dx = Math.cos(a) * d, dy = Math.sin(a) * d, w = 7, h = 7, br = '50%', bg = col, rot = 0;
+    if (el === '火') { dy -= 24; w = h = 6; bg = Math.random() < .5 ? '#fff3b0' : col; }
+    else if (el === '水') { w = h = 9; bg = 'radial-gradient(circle at 35% 30%,#fff,' + col + ')'; }
+    else if (el === '木') { w = 10; h = 5; br = '60% 0'; rot = Math.random() * 360; }
+    else if (el === '土') { w = h = 8; br = '2px'; dy += 22; rot = Math.random() * 180; }
+    else if (el === '金') { w = 16; h = 3; br = '2px'; bg = '#fff'; rot = a * 180 / Math.PI; }
+    FX.node(`left:${P.x - w / 2}px;top:${P.y - h / 2}px;width:${w}px;height:${h}px;border-radius:${br};background:${bg};box-shadow:0 0 6px ${col}`, [{ transform: `translate(0,0) rotate(${rot}deg) scale(1)`, opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${rot + 90}deg) scale(.3)`, opacity: 0 }], 420 + Math.random() * 200);
+  }
+};
+FX.impact = (D, col, el, dmg, big) => {
+  const r = big ? 90 : 56; FX.node(`left:${D.x - r}px;top:${D.y - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:50%;border:${big ? 6 : 4}px solid ${col};box-shadow:0 0 18px ${col}`, [{ transform: 'scale(.15)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], 380);
+  FX.node(`left:${D.x - 28}px;top:${D.y - 28}px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,#fff,${col} 55%,transparent 72%)`, [{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], 260);
+  FX.spark(D, col, el, big ? 18 : 10, big ? 90 : 56);
+  FX.node(`left:${D.x - 30}px;top:${D.y - 30}px;width:60px;text-align:center;font:900 ${big ? 26 : 20}px system-ui;color:#fff;text-shadow:0 0 6px ${col},0 2px 3px #000`, [{ transform: 'translateY(0) scale(.6)', opacity: 0 }, { transform: 'translateY(-14px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-46px) scale(1)', opacity: 0 }], 900).textContent = '-' + dmg;
+  try { D.el.animate([{ transform: 'translateX(0)', filter: 'brightness(2.4) saturate(1.6)' }, { transform: `translateX(${big ? -10 : -6}px)`, filter: 'brightness(1.6)' }, { transform: `translateX(${big ? 10 : 6}px)` }, { transform: 'translateX(-3px)', filter: 'brightness(1.2)' }, { transform: 'translateX(0)', filter: 'none' }], { duration: big ? 380 : 280 }); } catch (e) { }
+};
+FX.shield = (D, col) => {   // 格擋：護盾環亮起後碎裂成碎片
+  FX.node(`left:${D.x - 50}px;top:${D.y - 50}px;width:100px;height:100px;border-radius:50%;border:5px solid ${col};background:radial-gradient(circle,transparent 55%,${col}55 100%);box-shadow:0 0 22px ${col},inset 0 0 18px ${col}`, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .35 }, { transform: 'scale(1.25)', opacity: 0 }], 520);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.random() * .4, d = 70 + Math.random() * 30; FX.node(`left:${D.x - 7}px;top:${D.y - 7}px;width:14px;height:14px;background:${col};clip-path:polygon(50% 0,100% 100%,0 100%);box-shadow:0 0 6px ${col}`, [{ transform: 'translate(0,0) rotate(0)', opacity: 0 }, { transform: 'translate(0,0) rotate(0)', opacity: 1, offset: .35 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }], 720); }
+  FX.node(`left:${D.x - 60}px;top:${D.y - 70}px;width:120px;white-space:nowrap;text-align:center;font:900 18px system-ui;color:#fff;text-shadow:0 0 6px ${col},0 2px 3px #000`, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-10px)', opacity: 1, offset: .3 }, { transform: 'translateY(-36px)', opacity: 0 }], 900).textContent = '🛡️ 格擋！';
+};
+FX.push = el => { try { const c = el && el.closest('.card'); if (c) c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' }); } catch (e) { } };
+FX.play = (L, S) => {
+  if (!FX.on() || !L || !L.dmg || !S.f) return;
+  const fl = S.f, el = i => fl[i] && fl[i].elem || '金', col = i => (ELEM[el(i)] || ELEM['金']).c, big = L.sp === 's' || L.sp === 'f', blocked = !!L.blocked && L.mode !== 'dual';
+  const hits = L.mode === 'dual' ? [[0, 1, L.dmg[1]], [1, 0, L.dmg[0]]] : [[L.att, 1 - L.att, L.dmg[1 - L.att]]];
+  hits.forEach(([a, d, dmg]) => {
+    const A = FX.pt(a), D = FX.pt(d); if (!A || !D) return;
+    FX.charge(A, col(a), big);
+    setTimeout(() => FX.beam(A, D, col(a), big, blocked), 220);
+    setTimeout(() => { if (blocked) FX.shield(D, col(d)); else { FX.impact(D, col(a), el(a), dmg, big); if (big) FX.push(D.el); } }, 460);
+  });
+};
+FX.watch = (m, S) => {   // 在畫面產生時呼叫：第一次看到這場只記錄目前進度（不重播舊戰況），之後出現新的結算才播放
+  try {
+    const k = S.last ? S.last.K : '', seen = FX.seen[m.id];
+    if (seen === undefined) { FX.seen[m.id] = k; return; }
+    if (k && k !== seen) { FX.seen[m.id] = k; const L = S.last.L, SS = S; requestAnimationFrame(() => requestAnimationFrame(() => FX.play(L, SS))); }
+  } catch (e) { console.error(e); }
+};
+ACT.fxTog = () => { try { localStorage.setItem(FX.KEY, FX.on() ? '0' : '1'); } catch (e) { } toast(FX.on() ? '戰鬥特效：開' : '戰鬥特效：關', 'ok'); render(); };
 function arFighterBox(m, S, i, me, col, nm) {
   const f = S.f && S.f[i], R = S.R || duelNewRound(), side = S.sides ? S.sides[i] : '';
   const em = f ? `<div style="font-size:40px">${artImg(f.art, f.em, 56)}</div>` : '<div style="font-size:40px">❔</div>';
-  return `<div style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
+  return `<div data-fx="${i}" style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
 }
 function arHead(m, S, me) {
+  FX.watch(m, S);
   const nm = arNames(m, S), need = S.need, left = S.sides && S.sides[0] === 'L' ? [0, 1] : [1, 0];   // 左右場地是競技場固定座標
   const R = S.R, rem = R && R.phase === 'reg' ? Math.max(0, DC.ROUND_TIME_LIMIT_SEC - Math.round(R.clock / 1000)) : 0;
   const ph = !R ? '' : R.phase === 'reg' ? `本局剩餘答題時間 ${rem} 秒` : R.phase === 'ot' ? `延長賽 第 ${R.ot + 1} / ${DC.OVERTIME_MAX_QUESTIONS} 題` : R.phase === 'final' ? '最終決勝題' : '命運骰子';
   return `<div class="card" style="border-color:var(--amber)"><div class="row" style="justify-content:center;gap:12px;font-size:18px"><b>${esc(nm[0])}</b><span>${arPips(S.wins[0], need)}</span><span class="mut">VS</span><span>${arPips(S.wins[1], need)}</span><b>${esc(nm[1])}</b></div>
-  <div class="xs mut" style="text-align:center;margin:4px 0">第 ${S.r} 局${m.bo === 1 ? '（單局）' : '（三局兩勝）'}　${ph}${m.paused ? '　⏸ 暫停中' : ''}</div>
+  <div class="xs mut" style="text-align:center;margin:4px 0">第 ${S.r} 局${m.bo === 1 ? '（單局）' : '（三局兩勝）'}　${ph}${m.paused ? '　⏸ 暫停中' : ''}　<button class="btn sm" data-act="fxTog" style="padding:0 8px">✨特效：${FX.on() ? '開' : '關'}</button></div>
   <div class="row" style="gap:10px;align-items:flex-start">${arFighterBox(m, S, left[0], me, left[0] ? 'var(--sky)' : 'var(--emer)', nm[left[0]])}${arFighterBox(m, S, left[1], me, left[1] ? 'var(--sky)' : 'var(--emer)', nm[left[1]])}</div></div>`;
 }
 function arRevInfo(m, S, rec, me) {   // 該題的正解與詳解：老師／單機從 keys，選手從後端附上的 _rv
