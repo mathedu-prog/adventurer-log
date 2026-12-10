@@ -3896,9 +3896,10 @@ VIEWS.teacher.set = () => { const c = settings(); const cid = curCls(), cs = cid
   <div class="card"><h3>${ic('lock')}教師密碼</h3><button class="btn" data-act="chgTpin">修改教師密碼</button></div>
   <div class="card"><h3>${ic('down')}備份與還原</h3><div class="row"><button class="btn" data-act="backup">匯出完整備份 JSON</button><label class="btn" style="margin:0">匯入備份<input type="file" accept=".json" hidden data-chg="restore"></label><button class="btn bad" data-act="wipe">清除本機資料</button></div></div>
   <div class="card"><h3>關於</h3><div class="sm mut">冒險者學習紀錄所 V${VERSION}・交易 ${DB.transactions.length} 筆・題庫 ${BUILTIN_QUESTIONS.length} 題內建</div></div>`; };
-ACT.lpPublish = () => { const g = lgSel(), cs = gradeClasses(g); if (!cs.length) return toast('這個年級沒有班級', 'err');
+ACT.lpPublish = async () => { const g = lgSel(), cs = gradeClasses(g); if (!cs.length) return toast('這個年級沒有班級', 'err');
   const picked = [...document.querySelectorAll('.lpu:checked')].map(x => x.value), typed = [...new Set($('#lp_u').value.split(/[、，,;；\s]+/).map(x => x.trim()).filter(Boolean))], units = typed.length ? typed : picked;
   if (!units.length) return toast('請勾選單元，或填入提問單項目', 'err');
+  if (!picked.length && !await confirmBox('你只輸入了文字、沒有勾選題庫單元。\n提問單會開放，但「練習與對戰的出題範圍」不會更新，學生會看到「老師還沒設定進度」。仍要發布嗎？', { ok: '仍要發布' })) return;
   let title = $('#lp_t').value.trim(); if (!title && picked.length) title = picked[0].split(' ')[0] + (picked.length > 1 ? '～' + picked[picked.length - 1].split(' ')[0] : ''); if (!title) return toast('請填進度包名稱', 'err');
   run(() => { const pack = { id: uid('lp'), title, units, open: true, ts: now() }; DB.meta.learn = DB.meta.learn || {}; DB.meta.progress = DB.meta.progress || {};
     cs.forEach(c => { DB.meta.learn[c.id] = { ...pack }; DB.meta.progress[c.id] = [...new Set([...(DB.meta.progress[c.id] || []), ...picked])]; });
