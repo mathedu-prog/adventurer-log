@@ -79,6 +79,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 .scroll{overflow:auto;max-height:60vh;border:1px solid var(--bd);border-radius:12px}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tabs .btn{flex:none}.tabs .btn.on{background:#422006;border-color:var(--amber);color:var(--amber)}
 /* 極速點名網格 */
+.sbd{display:grid;gap:6px}.sbd .seat,.sbd .sempty{min-height:58px;min-width:0;padding:4px 2px}.sempty{border:1px dashed rgba(255,255,255,.18);border-radius:10px;background:transparent;color:var(--mut);font-size:11px;display:flex;align-items:center;justify-content:center}
+.sbd .seat .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbd .seat.sel{outline:3px solid var(--amber);outline-offset:1px}.sbd .sempty.tgt{border-color:var(--amber);color:var(--amber)}
+.sbstage{text-align:center;font-size:12px;padding:3px;border-radius:8px;background:var(--s2);color:var(--mut);margin:4px 0}
 .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
 .seat{border:1px solid var(--s3);background:#0b1220;border-radius:12px;padding:8px 4px;text-align:center;min-height:74px;user-select:none;position:relative}
 .seat .no{font-size:20px;font-weight:800}.seat .nm{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3391,6 +3394,7 @@ VIEWS.teacher.ov = () => {
 /* ---------- 極速點名網格（挖礦） ---------- */
 VIEWS.teacher.mine = () => {
   if (!liveClasses().length) return noClass();
+  if (UI.seatEd && UI.seatEd.cid === curCls()) return seatEditor();
   const cid = curCls(), tasks = tasksFor(cid); if (!tasks.some(t => t.id === UI.task)) UI.task = tasks[0]?.id;
   const task = taskById(UI.task); UI.pts = UI.pts || {}; const pts = UI.pts[task.id] ?? task.pts;
   const cat = taskCat(task), rep = TASK_CATS[cat].rep; if (!UI.mdate) UI.mdate = today(); const slot = slotOf(task, UI.mdate);
@@ -3399,7 +3403,7 @@ VIEWS.teacher.mine = () => {
   return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button><button class="btn sm" data-act="delTask">🗑️ 刪除此任務</button></div>
   <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm" data-act="mineUndo">↩️ 批次撤銷</button><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
   <div class="xs mut" style="margin-top:8px">【${TASK_CATS[cat].n}】${rep ? '每個上課日各核發一次（換日期即可再點名）' : '每位同學每學期最多 ' + examCap() + ' 張（超過會被擋下）'}。點「未完成」座號 → 核定入帳；點「已完成」座號 → 修正點數或撤銷。已完成 ${doneN} / ${ss.length}${leaveN ? `・請假 ${leaveN}（不計入小組全員完成）` : ''}</div></div>
-  <div class="roster">${ss.map(s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">${cx('ore')}${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}</button>`; }).join('')}</div>
+  ${seatBoard(cid, s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">${cx('ore')}${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}</button>`; })}
   ${gs.length ? `<div class="card" style="margin-top:14px"><h3>🏰 小組團隊獎勵進度（${Math.round(settings().teamRate * 100)}%）</h3><div class="grid g2">${gs.map(g => { const p = teamProgress(slot, g.id); return `<div><div class="row sm"><b>${esc(g.name)}</b>${groupHasTower(g.id) ? '<span class="chip e">💎${Math.round(settings().towerRate * 100)}%</span>' : ''}<span class="sp"></span><span class="${p.trig ? 'pos' : 'mut'}">${p.done}/${p.total}${p.leave ? `（${p.leave} 人請假）` : ''}${p.trig ? ' ✓' : ''}</span><span class="chip">公庫 ${gOre(g.id)}</span></div><div class="bar"><i style="width:${p.total ? p.done / p.total * 100 : 0}%"></i></div></div>`; }).join('')}</div></div>` : ''}`;
 };
 ACT.setTask = el => { UI.task = el.value; render(); };
@@ -3409,6 +3413,45 @@ const curPts = () => { const t = taskById(UI.task); return int((UI.pts || {})[t.
 ACT.ptsSet = el => { UI.pts = UI.pts || {}; UI.pts[UI.task] = Math.max(1, int(el.value)); };
 ACT.ptsSet5 = el => { UI.pts = UI.pts || {}; UI.pts[UI.task] = int(el.dataset.a); render(); };
 ACT.ptsStep = el => { UI.pts = UI.pts || {}; UI.pts[UI.task] = Math.max(1, curPts() + int(el.dataset.a)); render(); };
+/* ---------- 座位表（可照教室座位排；老師端專用，每班一份） ---------- */
+const seatMapOf = cid => { const M = (classById(cid) || {}).seatMap; return M && M.cells && Object.keys(M.cells).length ? M : null; };
+const seatXY = (M, dr, dc) => M.flip ? [M.rows - 1 - dr, M.cols - 1 - dc] : [dr, dc];
+function seatBoard(cid, btn) {   // btn(s) → 該學生的按鈕 HTML；沒設定座位表就維持原本依座號排列
+  const ss = classStudents(cid), M = seatMapOf(cid);
+  if (!M) return `<div class="roster">${ss.map(btn).join('')}</div><div class="xs mut" style="margin-top:6px">想照教室座位排？ <button class="btn sm" data-act="seatEdit">🪑 設定座位表</button></div>`;
+  const by = new Map(ss.map(x => [x.id, x])), placed = new Set(); let h = `<div class="sbstage">${M.flip ? '▲ 教室後方' : '▲ 講台'}　<button class="btn sm" data-act="seatEdit" style="padding:1px 8px">🪑 調整座位表</button></div><div class="sbd" style="grid-template-columns:repeat(${M.cols},minmax(0,1fr))">`;
+  for (let dr = 0; dr < M.rows; dr++) for (let dc = 0; dc < M.cols; dc++) { const [r, c] = seatXY(M, dr, dc), st = by.get(M.cells[r + ',' + c]); if (st) placed.add(st.id); h += st ? btn(st) : '<div class="sempty"></div>'; }
+  h += '</div>'; const rest = ss.filter(x => !placed.has(x.id));
+  return h + (rest.length ? `<div class="xs mut" style="margin-top:10px">尚未排位（${rest.length} 人）</div><div class="roster" style="margin-top:4px">${rest.map(btn).join('')}</div>` : '');
+}
+function seatEditor() {
+  const E = UI.seatEd, ss = classStudents(E.cid), by = new Map(ss.map(x => [x.id, x])), M = { cols: E.cols, rows: E.rows, flip: E.flip }, placed = new Set(Object.values(E.cells)), rest = ss.filter(x => !placed.has(x.id));
+  const sel = E.sel; let h = `<div class="card"><h3>🪑 座位表設定（${esc((classById(E.cid) || {}).name || '')}）</h3>
+  <div class="row"><label class="xs">欄數</label><input type="number" min="1" max="12" value="${E.cols}" style="width:64px" data-chg="seatDim" data-a="cols"><label class="xs">列數</label><input type="number" min="1" max="10" value="${E.rows}" style="width:64px" data-chg="seatDim" data-a="rows"><button class="btn sm" data-act="seatFlip">${E.flip ? '上方＝教室後方' : '上方＝講台'}（點此切換）</button></div>
+  <div class="xs mut" style="margin-top:6px">操作：點一位學生（變黃框）→ 再點要放的格子；點到有人的格子會互換；點「尚未排位」區的學生，可把已選的人移回待排。這張圖只有老師看得到。</div>
+  <div class="row" style="margin-top:8px"><button class="btn sm" data-act="seatAuto">依座號自動排</button><button class="btn sm" data-act="seatClear">全部清空</button><span class="sp"></span><button class="btn" data-act="seatCancel">取消</button><button class="btn pri" data-act="seatSave">儲存座位表</button></div></div>
+  <div class="card"><div class="sbstage">${E.flip ? '▲ 教室後方' : '▲ 講台'}</div><div class="sbd" style="grid-template-columns:repeat(${E.cols},minmax(0,1fr))">`;
+  for (let dr = 0; dr < E.rows; dr++) for (let dc = 0; dc < E.cols; dc++) { const [r, c] = seatXY(M, dr, dc), k = r + ',' + c, st = by.get(E.cells[k]);
+    h += st ? `<button class="seat ${sel && sel.sid === st.id ? 'sel' : ''}" data-act="seatPick" data-a="c:${k}"><div class="no">${st.seat}</div><div class="nm">${esc(st.name)}</div></button>` : `<button class="sempty ${sel ? 'tgt' : ''}" data-act="seatPick" data-a="c:${k}">${sel ? '放這裡' : ''}</button>`; }
+  h += `</div></div><div class="card"><b class="sm">尚未排位（${rest.length} 人）</b><div class="roster" style="margin-top:6px">${rest.map(st => `<button class="seat ${sel && sel.sid === st.id ? 'sel' : ''}" data-act="seatPick" data-a="p:${st.id}"><div class="no">${st.seat}</div><div class="nm">${esc(st.name)}</div></button>`).join('') || '<span class="xs mut">全部都排好了</span>'}</div></div>`;
+  return h;
+}
+ACT.seatEdit = () => { const cid = curCls(), M = (classById(cid) || {}).seatMap; UI.seatEd = { cid, cols: M ? M.cols : 6, rows: M ? M.rows : 5, flip: !!(M && M.flip), cells: M ? { ...M.cells } : {}, sel: null }; render(); };
+ACT.seatCancel = () => { UI.seatEd = null; render(); };
+ACT.seatFlip = () => { UI.seatEd.flip = !UI.seatEd.flip; render(); };
+ACT.seatDim = el => { const E = UI.seatEd, k = el.dataset.a, v = clamp(int(el.value) || 1, 1, k === 'cols' ? 12 : 10); E[k] = v; Object.keys(E.cells).forEach(key => { const [r, c] = key.split(',').map(Number); if (r >= E.rows || c >= E.cols) delete E.cells[key]; }); E.sel = null; render(); };
+ACT.seatAuto = () => { const E = UI.seatEd, ss = classStudents(E.cid); E.cells = {}; ss.forEach((st, i) => { const r = Math.floor(i / E.cols); if (r < E.rows) E.cells[r + ',' + (i % E.cols)] = st.id; }); if (ss.length > E.cols * E.rows) toast('格子不夠，請增加欄數或列數', 'err'); E.sel = null; render(); };
+ACT.seatClear = () => { UI.seatEd.cells = {}; UI.seatEd.sel = null; render(); };
+ACT.seatPick = el => {
+  const E = UI.seatEd, [kind, key] = [el.dataset.a.slice(0, 1), el.dataset.a.slice(2)], sel = E.sel;
+  if (kind === 'p') { if (sel && sel.from === 'c') { delete E.cells[sel.key]; E.sel = null; } else E.sel = sel && sel.sid === key ? null : { sid: key, from: 'p' }; return render(); }
+  const here = E.cells[key];
+  if (!sel) { if (here) E.sel = { sid: here, from: 'c', key }; return render(); }
+  if (sel.from === 'c' && sel.key === key) { E.sel = null; return render(); }
+  if (here && sel.from === 'c') E.cells[sel.key] = here; else if (sel.from === 'c') delete E.cells[sel.key];
+  E.cells[key] = sel.sid; E.sel = null; render();
+};
+ACT.seatSave = () => { const E = UI.seatEd, c = classById(E.cid); if (!c) return; run(() => { c.seatMap = { cols: E.cols, rows: E.rows, flip: E.flip, cells: { ...E.cells } }; touch(c); audit('SEATMAP', `${c.name} ${E.cols}×${E.rows}（${Object.keys(E.cells).length} 人）`); UI.seatEd = null; }, '座位表已儲存'); };
 ACT.seatTap = async el => {
   const sid = el.dataset.a, tid = curSlot(), st = studentById(sid), task = taskById(tid);
   const inp = $('#ptsIn'); if (inp) ACT.ptsSet(inp);
