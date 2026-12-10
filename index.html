@@ -297,11 +297,12 @@ const ZODIAC = [
   { id: 'z12', name: '亥豬', em: '🐷', pas: '所有 EXP +5%',             aura: { allExp: .05 } },
 ];
 const SHOP_DEFAULT = [
-  { id: 'g_talisman', cur: 'GOLD', name: '靜音結界護符', desc: '抵擋一次妖獸攻擊（掠奪扣半）', price: 50, type: 'consumable', scope: 'student', icon: 'shield', active: true },
+  { id: 'g_talisman', cur: 'GOLD', name: '靜音結界護符', desc: '上課前「整備」帶上；採集時被妖獸襲擊，自動抵擋一次', price: 50, type: 'consumable', scope: 'student', icon: 'shield', active: true },
   { id: 'g_hint', cur: 'GOLD', name: '提示錦囊卷軸', desc: '線上練習解題提示 1 次（排除兩個錯誤選項）', price: 60, type: 'consumable', scope: 'student', icon: 'sparkle', active: true },
   { id: 'g_compass', cur: 'GOLD', name: '幸運採集羅盤', desc: '永久：無傷採集 ≥80 分額外 +15% 金幣', price: 80, type: 'passive', scope: 'student', icon: 'zap', active: false },
   { id: 'g_seat', cur: 'GOLD', name: '同桌夥伴指定券', desc: '下次換座位時指定鄰座', price: 180, type: 'consumable', scope: 'student', icon: 'users', active: true },
   { id: 'g_half', cur: 'GOLD', name: '作業減免半價券', desc: '一般作業減半（段考訂正不適用）', price: 250, type: 'consumable', scope: 'student', icon: 'pen', active: true },
+  { id: 'o_helmet', cur: 'ORE', name: '礦工安全帽', desc: '上課前「整備」帶上；挖礦時被老師提醒（聲音、離位…），抵擋一次，該次礦石不減半', price: 20, type: 'consumable', scope: 'student', icon: 'shield', active: true },
   { id: 'o_frame', cur: 'ORE', name: '公會榮譽徽章框', desc: '黃金史詩頭像框', price: 140, type: 'passive', scope: 'student', icon: 'star', active: true },
   { id: 'o_pickaxe', cur: 'ORE', name: '精鋼礦鎬', desc: '永久：每個上課日第一次挖礦額外 +1 礦石', price: 180, type: 'passive', scope: 'student', icon: 'pick', active: true },
   { id: 'o_revive', cur: 'ORE', name: '免死金牌', desc: '（已停用）提問單改為隨時可交，不再需要', price: 140, type: 'consumable', scope: 'student', icon: 'bell', active: false },
@@ -315,7 +316,7 @@ const TASK_DEFAULT = [
   { id: 't_exam2', name: '段考訂正（第2張）', pts: 5, cat: 'exam', corr: true, term: 1 },
   { id: 't_quiz', name: '平時考訂正', pts: 2, cat: 'quiz', corr: true },
 ];
-const CFG_DEFAULT = { practiceGoldPerCorrect: 3, practiceDailyCap: 60, practiceExpPerCorrect: 2, practiceExpCap: 60, learnExp: 10, learnBonus: 20, teamMinPresent: 2, battleSec1: 45, battleSec2: 70, battleSec3: 100, eventCapPerTerm: 4, teamRate: .10, towerRate: .20, examCap: 2, needFullStar: true, geminiKey: '', geminiModel: 'gemini-2.0-flash', syncUrl: '', syncKey: '', autoSync: true };
+const CFG_DEFAULT = { equipMax: 2, practiceGoldPerCorrect: 3, practiceDailyCap: 60, practiceExpPerCorrect: 2, practiceExpCap: 60, learnExp: 10, learnBonus: 20, teamMinPresent: 2, battleSec1: 45, battleSec2: 70, battleSec3: 100, eventCapPerTerm: 4, teamRate: .10, towerRate: .20, examCap: 2, needFullStar: true, geminiKey: '', geminiModel: 'gemini-2.0-flash', syncUrl: '', syncKey: '', autoSync: true };
 const EVENTS = [   // RPG 奇遇：只給 EXP 與稱號，不給礦石、金幣
   { icon: '🧚', title: '森林精靈祝福', txt: '精靈被你的整理感動，灑下金色祝福。', exp: 15 },
   { icon: '📜', title: '遠古記憶碎片', txt: '你在筆記裡拾到一片遠古的智慧碎片！', exp: 20 },
@@ -396,6 +397,11 @@ function migrate() {   // 補齊舊版缺漏欄位
     const SP = { o_pickaxe: [100, 180], o_frame: [80, 140], o_tower: [16, 30] };
     DB.shopItems.forEach(i => { const r = SP[i.id]; if (r && i.price === r[0]) { i.price = r[1]; touch(i); } if (i.id === 'o_pickaxe' && /每次個人挖礦/.test(i.desc)) { i.desc = '永久：每個上課日第一次挖礦額外 +1 礦石'; touch(i); } if (i.id === 'g_compass' && i.active) { i.active = false; touch(i); } });
     DB.meta.cfg.cat2 = true; touch(DB.meta);
+  }
+  if (!DB.meta.cfg.cat5) {   // v3.57：課前整備制（護符、安全帽）
+    if (!DB.shopItems.some(i => i.id === 'o_helmet')) DB.shopItems.push({ ...SHOP_DEFAULT.find(i => i.id === 'o_helmet'), stock: null, _u: now() });
+    DB.shopItems.forEach(i => { if (i.id === 'g_talisman' && /^抵擋一次妖獸攻擊/.test(i.desc)) { i.desc = SHOP_DEFAULT.find(x => x.id === 'g_talisman').desc; touch(i); } });
+    DB.meta.cfg.cat5 = true; touch(DB.meta);
   }
   if (!DB.meta.cfg.cat3) {   // v3.9：提問單改為「進度包」制，免死金牌停用
     DB.shopItems.forEach(i => { if (i.id === 'o_revive' && i.active) { i.active = false; i.desc = '（已停用）提問單改為隨時可交，不再需要'; touch(i); } });
@@ -1028,6 +1034,7 @@ function approveMine(sid, taskId, points, opts = {}) {
   const st = studentById(sid), task = taskById(taskId); points = int(points);
   if (!st || !task) throw new LedgerError('NF', '找不到學生或任務');
   if (points <= 0) throw new LedgerError('PTS', '點數需大於 0');
+  { const h = incMineN(sid, taskId); if (h > 0) { points = Math.max(1, plunderCalc(points, h, 0).net); opts = { ...opts, note: (opts.note ? opts.note + '；' : '') + `課堂狀況×${h} 礦石減半` }; } }
   if (!canMine(sid, taskId)) throw new LedgerError('CAP', `段考訂正每學期最多 ${examCap()} 張，${st.name} 已達上限`);
   if (isLeave(taskId, st)) leaveEdit(sid, taskId, false);   // 人到了就取消請假標記
   const meta = { taskId, studentId: sid, groupId: st.groupId || '' };
@@ -1109,13 +1116,32 @@ function teamProgress(taskId, gid) {
 
 /* ---------- 野外採集（金幣） ---------- */
 /* 妖獸攻擊紀錄：教師手動觸發（不使用麥克風） */
-const monsterFor = (sid, exam) => DB.monsterLog.find(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase());
-const monsterN = (sid, exam) => DB.monsterLog.filter(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase()).length;
-const talismanN = sid => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === sid && c.itemId === 'g_talisman' && (c.status === 'OWNED' || c.status === 'ACTIVATED')).length;
+const isEquipItem = id => id === 'g_talisman' || id === 'o_helmet';
+const equipMax = () => clamp(int(settings().equipMax ?? 2), 1, 5);
+const eqDay = c => { const h = (c.history || []).filter(x => x.to === 'ACTIVATED').pop(); return h ? dstr(h.ts) : ''; };
+const eqToday = c => c.status === 'ACTIVATED' && eqDay(c) === today();
+const eqCards = (sid, itemId) => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === sid && isEquipItem(c.itemId) && (!itemId || c.itemId === itemId) && eqToday(c));
+function equipCard(c) {   // 課前整備：卡片 ACTIVATED ＝ 今天帶上；隔天自動失效，要重新整備
+  if (c.status === 'ACTIVATED' && !eqToday(c)) cardTo(c, 'OWNED', '整備已過期，重新整備');
+  if (c.status !== 'OWNED') throw new LedgerError('STATE', '這張卡現在不能整備');
+  if (eqCards(c.ownerId).length >= equipMax()) throw new LedgerError('CAP', `每天最多整備 ${equipMax()} 張`);
+  cardTo(c, 'ACTIVATED', '課前整備');
+}
+const monL = (sid, exam) => DB.monsterLog.filter(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase());
+const monsterN = (sid, exam) => monL(sid, exam).filter(m => !m.blocked && !m.late).length;   // 實際造成損失的次數
+const monsterAll = (sid, exam) => monL(sid, exam).length;
+function monsterAdd(sid, exam, extra = {}) {
+  const st = studentById(sid), card = eqCards(sid, extra.kind === 'mine' ? 'o_helmet' : 'g_talisman')[0];
+  if (card && !extra.late) cardTo(card, 'CONSUMED', extra.kind === 'mine' ? '抵擋課堂狀況（安全帽）' : '抵擋妖獸攻擊（護符）');
+  DB.monsterLog.push(touch({ id: uid('mo'), studentId: sid, classId: st.classId, exam, ts: now(), blocked: !!card && !extra.late, cardId: card && !extra.late ? card.id : '', ...extra }));
+  audit(extra.kind === 'mine' ? 'INCIDENT' : 'MONSTER', `${extra.kind === 'mine' ? '課堂狀況（' + (extra.reason || '') + '）' : '妖獸襲擊'}${card && !extra.late ? '・已用卡抵擋' : ''} ${tagS(st)}｜${exam}`);
+  return { blocked: !!card && !extra.late };
+}
+function monsterUndo(sid, exam) { const L = monL(sid, exam), m = L[L.length - 1]; if (!m) return; m.void = true; touch(m); const c = m.cardId && DB.inventory.find(x => x.id === m.cardId); if (c && c.status === 'CONSUMED') cardTo(c, 'ACTIVATED', '撤銷誤記，卡片歸還'); audit('MONSTER_CANCEL', `${tagS(studentById(sid))}｜${exam}`); }
+const mineExam = tid => 'MINE|' + tid;
+const incMineN = (sid, tid) => monsterN(sid, mineExam(tid));
 /* 掠奪規則：每次襲擊先由 1 張護符抵擋；沒護符的襲擊，每次把「目前金幣」再扣一半（50% → 75% → 87.5%…，無條件捨去） */
 const plunderCalc = (raw, hits, talis) => { const hit = Math.max(0, hits - talis); let net = raw; for (let k = 0; k < hit; k++) net -= Math.floor(net / 2); return { net, plunder: raw - net, blockedN: Math.min(hits, talis), hit }; };
-function monsterAdd(sid, exam) { const st = studentById(sid); DB.monsterLog.push(touch({ id: uid('mo'), studentId: sid, classId: st.classId, exam, ts: now() })); audit('MONSTER', `妖獸襲擊（第 ${monsterN(sid, exam)} 次）${tagS(st)}｜${exam}`); }
-function monsterUndo(sid, exam) { const L = DB.monsterLog.filter(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase()); const m = L[L.length - 1]; if (!m) return; m.void = true; touch(m); audit('MONSTER_CANCEL', `${tagS(studentById(sid))}｜${exam}`); }
 /* 結算：原始金幣 → 掠奪（-50% 無條件捨去）→ 實得；持有護符可抵擋一次 */
 function settleGold(o) {
   const st = studentById(o.studentId); const raw = int(o.raw);
@@ -1124,11 +1150,10 @@ function settleGold(o) {
   const refKey = o.refKey;
   if (refKey && refLive(refKey)) throw new LedgerError('DUP', '此測驗已結算過');
   let plunder = 0, blocked = false;
-  const hits = o.hits !== undefined ? int(o.hits) : (o.attacked ? 1 : 0); let blockedN = 0, hitN = 0;
+  const hits = o.hits !== undefined ? int(o.hits) : (o.attacked ? 1 : 0); let blockedN = int(o.blockedN), hitN = 0; blocked = blockedN > 0;
   if (hits > 0) {
-    const cards = DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === st.id && c.itemId === 'g_talisman' && (c.status === 'OWNED' || c.status === 'ACTIVATED')), pc = plunderCalc(raw, hits, cards.length);
-    cards.slice(0, pc.blockedN).forEach(tc => { cardTo(tc, 'ACTIVATED', '妖獸攻擊自動啟用'); cardTo(tc, 'CONSUMED', '抵擋妖獸攻擊'); });
-    blockedN = pc.blockedN; hitN = pc.hit; plunder = pc.plunder; blocked = blockedN > 0;
+    const pc = plunderCalc(raw, hits, 0);   // 護符已在課堂上（按 🐺 當下）由「今日整備」的卡抵擋，這裡只算沒擋住的
+    hitN = pc.hit; plunder = pc.plunder;
   }
   let net = raw - plunder, bonus = 0;
   const safe = hitN === 0, pct = o.pct ?? raw;
@@ -1142,7 +1167,7 @@ function settleGold(o) {
 }
 
 /* ---------- 道具卡狀態機：OWNED → ACTIVATED → CONSUMED，另可 REFUNDED ---------- */
-const CARD_NEXT = { OWNED: ['ACTIVATED', 'REFUNDED'], ACTIVATED: ['CONSUMED', 'OWNED', 'REFUNDED'], CONSUMED: [], REFUNDED: [], DEMOLISHED: [] };
+const CARD_NEXT = { OWNED: ['ACTIVATED', 'REFUNDED'], ACTIVATED: ['CONSUMED', 'OWNED', 'REFUNDED'], CONSUMED: ['ACTIVATED'], REFUNDED: [], DEMOLISHED: [] };   // CONSUMED→ACTIVATED 只供老師撤銷誤記的狀況（歸還整備中的卡）
 function cardTo(card, to, note = '') {
   if (!CARD_NEXT[card.status].includes(to)) throw new LedgerError('STATE', `狀態不可由 ${card.status} 轉為 ${to}`);
   card.history = card.history || []; card.history.push({ ts: now(), from: card.status, to, op: operator(), note });
@@ -1733,14 +1758,18 @@ ACT.buyItem = async el => { const st = meSt(), it = shopItem(el.dataset.a); cons
 ACT.buyPrize = async el => { const st = meSt(), p = DB.prizes.find(x => x.id === el.dataset.a); const pr = p.v ? vPrice(p, st) : null; if (!await confirmBox(p.v ? `預購兌換券「${p.name}」？\n立即扣款 ${pr ? vPriceTxt(pr) : ''}（礦石與金幣一起扣），每人限購 1 張，最後一節課由老師核銷。` : `預購「${p.name}」？\n立即扣款 ${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}，最後一節課由老師發放。`)) return; run(() => buyPrize(st.id, p.id), '預購成功！'); };
 
 /* ---------- 學生：背包（道具卡＋動態防偽憑證） ---------- */
-const CARD_LBL = { OWNED: ['持有中', 'e'], ACTIVATED: ['待核銷', 'a'], CONSUMED: ['已核銷', ''], REFUNDED: ['已退貨', 'r'], DEMOLISHED: ['已拆除', 'r'] };
+const CARD_LBL0 = { OWNED: ['持有中', 'e'], ACTIVATED: ['待核銷', 'a'], CONSUMED: ['已核銷', ''], REFUNDED: ['已退貨', 'r'], DEMOLISHED: ['已拆除', 'r'] };
+const CARD_LBL = CARD_LBL0;
 VIEWS.student.bag = st => {
   const g = groupById(st.groupId); const cards = [...cardsOf(st.id), ...(g ? DB.inventory.filter(c => c.ownerType === 'g' && c.ownerId === g.id) : [])].sort((a, b) => b.ts - a.ts);
   return `<div class="card"><h3>${ic('bag')}我的道具卡</h3><div class="mut xs">需要使用道具時，按「亮出憑證」，把動態防偽碼給老師看；老師核銷後才算使用。</div></div>
-  <div class="grid g2">${cards.map(c => { const it = shopItem(c.itemId) || { name: c.itemId, desc: '' }; const [lb, cl] = CARD_LBL[c.status]; const usable = c.ownerType === 's' && it.type === 'consumable';
+  <div class="card"><h3>🎒 今日整備（${eqCards(st.id).length} / ${equipMax()}）</h3><div class="mut xs">護符與安全帽要在上課前「整備」才會生效，每天最多帶 ${equipMax()} 張，隔天要重新整備。上課時如果發生狀況，老師會自動用掉你整備的卡，不用你操作。</div></div>
+  <div class="grid g2">${cards.map(c => { const it = shopItem(c.itemId) || { name: c.itemId, desc: '' }; const eqk = c.ownerType === 's' && isEquipItem(c.itemId); const [lb, cl] = eqk && c.status === 'ACTIVATED' ? (eqToday(c) ? ['✅ 今日已整備', 'e'] : ['昨日整備・已過期', 'r']) : CARD_LBL[c.status]; const usable = c.ownerType === 's' && it.type === 'consumable' && !eqk;
     return `<div class="card" style="margin:0"><div class="row"><b class="sp">${esc(it.name)}</b><span class="chip ${cl}">${lb}</span></div><div class="xs mut">${esc(it.desc)}</div>${c.ownerType === 'g' ? '<span class="chip e">小組建築</span>' : ''}${it.type === 'passive' ? '<span class="chip s">永久生效</span>' : ''}
-    <div class="row" style="margin-top:8px">${usable && c.status === 'OWNED' ? `<button class="btn sm pri" data-act="activateCard" data-a="${c.id}">亮出憑證</button>` : ''}${c.status === 'ACTIVATED' ? `<button class="btn sm pri" data-act="showVoucher" data-a="${c.id}">顯示憑證</button><button class="btn sm" data-act="cancelCard" data-a="${c.id}">取消</button>` : ''}</div></div>`; }).join('') || '<div class="mut">背包空空如也，去商店逛逛吧！</div>'}</div>`;
+    <div class="row" style="margin-top:8px">${eqk && c.status === 'OWNED' ? `<button class="btn sm pri" data-act="equipCard" data-a="${c.id}">整備</button>` : ''}${eqk && c.status === 'ACTIVATED' ? (eqToday(c) ? `<button class="btn sm" data-act="unequipCard" data-a="${c.id}">取消整備</button>` : `<button class="btn sm pri" data-act="equipCard" data-a="${c.id}">重新整備</button>`) : ''}${usable && c.status === 'OWNED' ? `<button class="btn sm pri" data-act="activateCard" data-a="${c.id}">亮出憑證</button>` : ''}${!eqk && c.status === 'ACTIVATED' ? `<button class="btn sm pri" data-act="showVoucher" data-a="${c.id}">顯示憑證</button><button class="btn sm" data-act="cancelCard" data-a="${c.id}">取消</button>` : ''}</div></div>`; }).join('') || '<div class="mut">背包空空如也，去商店逛逛吧！</div>'}</div>`;
 };
+ACT.equipCard = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => equipCard(c), '已整備，上課帶著它！'); };
+ACT.unequipCard = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => cardTo(c, 'OWNED', '取消整備'), '已取消整備'); };
 ACT.activateCard = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => cardTo(c, 'ACTIVATED', '學生申請使用')); ACT.showVoucher(el); };
 ACT.cancelCard = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => cardTo(c, 'OWNED', '學生取消申請')); };
 ACT.showVoucher = el => {
@@ -3383,7 +3412,7 @@ const noClass = () => `<div class="card c"><div style="font-size:40px">🏫</div
 /* ---------- 總覽 ---------- */
 VIEWS.teacher.ov = () => {
   const po = pendingOrders(); const logs = DB.auditLogs.slice(-8).reverse();
-  const act = DB.inventory.filter(c => c.status === 'ACTIVATED').length;
+  const act = DB.inventory.filter(c => c.status === 'ACTIVATED' && !isEquipItem(c.itemId)).length;
   return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">商店營業總開關</h3><div class="xs mut">休館時學生端全面停用購買與預購</div></div><button class="sw ${shopOpen() ? 'on' : 'off'}" style="font-size:16px;padding:10px 18px" data-act="toggleShop">${shopOpen() ? cx('dotg') + ' 營業中' : cx('dotr') + ' 休館維護中'}</button></div></div>
   ${po.length ? `<div class="card" style="border-color:var(--amber)"><div class="row"><span class="chip r">${ic('bell', 'sm')} ${po.length}</span><b class="sp">有待發放的實體獎品預購</b><button class="btn sm pri" data-act="go" data-a="shopm">查看發放清單</button></div></div>` : ''}
   ${act ? `<div class="card" style="border-color:var(--sky)"><div class="row"><span class="chip s">${act}</span><b class="sp">有道具卡等待核銷</b><button class="btn sm" data-act="go" data-a="shopm">前往核銷</button></div></div>` : ''}
@@ -3402,9 +3431,9 @@ VIEWS.teacher.mine = () => {
   const ss = classStudents(cid), gs = DB.groups.filter(g => g.classId === cid);
   const doneN = ss.filter(s => mineDone(slot, s.id)).length, leaveN = ss.filter(s => !mineDone(slot, s.id) && isLeave(slot, s)).length;
   return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button><button class="btn sm" data-act="delTask">🗑️ 刪除此任務</button></div>
-  <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm" data-act="mineUndo">↩️ 批次撤銷</button><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
+  <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm" data-act="mineUndo">↩️ 批次撤銷</button><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn sm ${UI.incMode ? 'bad' : ''}" data-act="incMode">⚠️ 狀況模式${UI.incMode ? '（點座號記錄）' : ''}</button><button class="btn sm" data-act="equipAll">🎒 全班代為整備</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
   <div class="xs mut" style="margin-top:8px">【${TASK_CATS[cat].n}】${rep ? '每個上課日各核發一次（換日期即可再點名）' : '每位同學每學期最多 ' + examCap() + ' 張（超過會被擋下）'}。點「未完成」座號 → 核定入帳；點「已完成」座號 → 修正點數或撤銷。已完成 ${doneN} / ${ss.length}${leaveN ? `・請假 ${leaveN}（不計入小組全員完成）` : ''}</div></div>
-  ${seatBoard(cid, s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">${cx('ore')}${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}</button>`; })}
+  ${seatBoard(cid, s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">${cx('ore')}${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}<div class="xs" style="min-height:14px">${'🛡️'.repeat(eqCards(s.id, 'g_talisman').length)}${'🪖'.repeat(eqCards(s.id, 'o_helmet').length)}${incMineN(s.id, slot) ? '<span style="color:var(--red)">⚠️×' + incMineN(s.id, slot) + '</span>' : ''}</div></button>`; })}
   ${gs.length ? `<div class="card" style="margin-top:14px"><h3>🏰 小組團隊獎勵進度（${Math.round(settings().teamRate * 100)}%）</h3><div class="grid g2">${gs.map(g => { const p = teamProgress(slot, g.id); return `<div><div class="row sm"><b>${esc(g.name)}</b>${groupHasTower(g.id) ? '<span class="chip e">💎${Math.round(settings().towerRate * 100)}%</span>' : ''}<span class="sp"></span><span class="${p.trig ? 'pos' : 'mut'}">${p.done}/${p.total}${p.leave ? `（${p.leave} 人請假）` : ''}${p.trig ? ' ✓' : ''}</span><span class="chip">公庫 ${gOre(g.id)}</span></div><div class="bar"><i style="width:${p.total ? p.done / p.total * 100 : 0}%"></i></div></div>`; }).join('')}</div></div>` : ''}`;
 };
 ACT.setTask = el => { UI.task = el.value; render(); };
@@ -3486,6 +3515,7 @@ ACT.seatSave = async () => {
 ACT.seatTap = async el => {
   const sid = el.dataset.a, tid = curSlot(), st = studentById(sid), task = taskById(tid);
   const inp = $('#ptsIn'); if (inp) ACT.ptsSet(inp);
+  if (UI.incMode) return ACT.incTap(el);
   if (UI.leaveMode) return run(() => setLeave(sid, tid, !isLeave(tid, st)), isLeave(tid, st) ? `${st.seat} 號已取消請假` : `${st.seat} 號標記請假`);
   if (!mineDone(tid, sid) && taskCat(task) === 'exam') {   // 段考訂正：完成度分級（完整／大部分／約一半／滿分免訂正）
     const p = curPts(), most = Math.max(1, Math.round(p * .6)), half = Math.max(1, Math.round(p * .4));
@@ -3493,11 +3523,22 @@ ACT.seatTap = async el => {
     const pts = f.lv === 'most' ? most : f.lv === 'half' ? half : p, note = f.lv === 'waive' ? '滿分免訂正' : f.lv === 'full' ? '' : f.lv === 'most' ? '大部分完成' : '約一半完成';
     return run(() => approveMine(sid, tid, pts, { note }), `✓ ${st.seat} 號 +${pts} 礦石`);
   }
-  if (!mineDone(tid, sid)) return run(() => approveMine(sid, tid, curPts()), `✓ ${st.seat} 號 +${curPts()} 礦石`);
+  if (!mineDone(tid, sid)) { const h = incMineN(sid, tid), eff = h ? Math.max(1, plunderCalc(curPts(), h, 0).net) : curPts(); return run(() => approveMine(sid, tid, curPts()), `✓ ${st.seat} 號 +${eff} 礦石${h ? '（課堂狀況，減半）' : ''}`); }
   const act = await new Promise(res => { const m = modal({ title: `${st.seat} 號 ${esc(st.name)}・${esc(task.name)}`, body: `<div>目前已核定 <b>${mineNet(tid, sid)}</b> 點礦石。</div><div class="xs mut" style="margin-top:6px">「撤銷」會把這筆核定整個取消（礦石與經驗值都扣回，帳本留有沖銷紀錄），之後可以再重新核定。</div>`, acts: [{ label: '取消', val: null }, { label: '修正點數', val: 'adj' }, { label: '↩️ 撤銷這筆核定', cls: 'bad', val: 'del' }] }); m._res = res; });
   if (act === 'del') { if (await confirmBox(`確定撤銷 ${st.seat} 號的核定？`, { cls: 'bad', ok: '撤銷' })) run(() => reverseMine(sid, tid), `已撤銷 ${st.seat} 號`); }
   else if (act === 'adj') { const f = await formBox(`${st.seat} 號 ${esc(st.name)}・修正點數`, [{ k: 'pts', label: `目前已核定 ${mineNet(tid, sid)} 點，修正為：`, type: 'number', value: mineNet(tid, sid), min: 0 }], '套用'); if (f) run(() => adjustMine(sid, tid, f.pts), '已修正'); }
 };
+ACT.incMode = () => { UI.incMode = !UI.incMode; UI.leaveMode = false; render(); };
+ACT.incTap = async el => {
+  const sid = el.dataset.a, tid = curSlot(), st = studentById(sid), ex = mineExam(tid), all = monsterAll(sid, ex), hit = monsterN(sid, ex), done = mineDone(tid, sid), hel = eqCards(sid, 'o_helmet').length;
+  const body = `<div class="sm">${hel ? `🪖 今日已整備安全帽 ×${hel}：會當場用掉一張，這次不算。` : '⚠️ 這位同學今天沒有整備安全帽：這次挖礦礦石會減半（可累計，再扣一半）。'}</div>${done ? '<div class="xs" style="color:var(--amber);margin-top:6px">這次任務已核定礦石，所以這次只會記錄，不會再調整礦石。</div>' : ''}<div class="xs mut" style="margin-top:6px">目前這個任務已記錄 ${all} 次（造成減半 ${hit} 次）。請先口頭告訴學生原因。</div>`;
+  const reasons = ['聲音', '離位', '未專心', '其他'];
+  const v = await new Promise(res => { const m = modal({ title: `${st.seat} 號 ${esc(st.name)}・課堂狀況`, body, acts: [{ label: '取消', val: null }, ...(all ? [{ label: '撤回上一筆', val: 'undo' }] : []), ...reasons.map(r => ({ label: r, val: r, cls: 'pri' }))] }); m._res = res; });
+  if (!v) return;
+  if (v === 'undo') return run(() => monsterUndo(sid, ex), '已撤回上一筆');
+  run(() => { const r = monsterAdd(sid, ex, { kind: 'mine', reason: v, late: done }); toast(r.blocked ? `🪖 ${st.seat} 號用掉安全帽，這次不算` : done ? `${st.seat} 號已記錄（任務已核定，礦石不調整）` : `${st.seat} 號：礦石將減半`, r.blocked ? 'ok' : 'err'); });
+};
+ACT.equipAll = async () => { const cid = curCls(), ss = classStudents(cid); let n = 0; run(() => { ss.forEach(st => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === st.id && isEquipItem(c.itemId) && (c.status === 'OWNED' || (c.status === 'ACTIVATED' && !eqToday(c)))).forEach(c => { try { equipCard(c); n++; } catch (e) { if (e.code !== 'CAP') throw e; } })); audit('EQUIP_ALL', `${classById(cid).name} 代為整備 ${n} 張`); toast(n ? `已代為整備 ${n} 張` : '沒有可整備的卡', n ? 'ok' : 'err'); }); };
 ACT.leaveMode = () => { UI.leaveMode = !UI.leaveMode; render(); };
 ACT.mineAll = async () => {
   const cid = curCls(), tid = curSlot(), p = curPts(); const pend = classStudents(cid).filter(s => !mineDone(tid, s.id) && !isLeave(tid, s)); const todo = pend.filter(s => canMine(s.id, tid)), skip = pend.length - todo.length;
@@ -3539,12 +3580,12 @@ VIEWS.teacher.harv = () => {
   const cid = curCls(); const G = UI.gold && UI.gold.cls === cid ? UI.gold : (UI.gold = { cls: cid, exam: '', full: 100, mode: 'raw', scores: {} });
   const ss = classStudents(cid); const ex = G.exam.trim();
   return `<div class="card"><h3>${ic('coins')}野外採集結算</h3><div class="row">${clsSelect()}<input id="gx" placeholder="測驗名稱（例：第3次隨堂測驗）" value="${esc(G.exam)}" style="max-width:280px" data-chg="goldExam"><select data-chg="goldMode" style="max-width:260px"><option value="raw" ${G.mode !== 'auto' ? 'selected' : ''}>1 分 = 1 金幣（可超過 100，如加分題）</option><option value="auto" ${G.mode === 'auto' ? 'selected' : ''}>依滿分換算成百分制</option></select>${G.mode === 'auto' ? `<span class="sm mut">滿分</span><input id="gf" type="number" value="${G.full}" style="width:80px" data-chg="goldFull">` : ''}</div>
-  <div class="xs mut" style="margin-top:8px">妖獸可累計：每按一次 🐺 就多一次襲擊，每次襲擊先由 1 張護符抵擋，沒護符的襲擊會讓目前金幣再扣一半（50%→75%→87.5%…）。按錯用「−1」。預設 1 分 = 1 金幣，分數可超過 100（上限 300）；若選「依滿分換算」，則超過滿分的分數會被擋下。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
+  <div class="xs mut" style="margin-top:8px">妖獸可累計：每按一次 🐺 就多一次襲擊，若該生「今日已整備」護符就當場抵擋一張；沒擋住的襲擊，結算時讓目前金幣再扣一半（50%→75%→87.5%…）。按錯用「−1」（護符會歸還）。預設 1 分 = 1 金幣，分數可超過 100（上限 300）；若選「依滿分換算」，則超過滿分的分數會被擋下。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="goldPaste">📋 貼上全班分數</button><button class="btn pri" data-act="goldAll">結算已輸入分數的全班</button></div></div>
   ${draftsCard(cid)}
   <div class="scroll"><table><tr><th>座</th><th>姓名</th><th style="width:96px">分數</th><th>妖獸</th><th>結果</th><th></th></tr>${ss.map(s => {
-    const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex ? monsterN(s.id, ex) : 0;
-    return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td style="white-space:nowrap"><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' ×' + atk : ' +1'}</button>${atk && !tx ? `<button class="btn sm" data-act="goldAtkUndo" data-a="${s.id}" style="margin-left:4px">−1</button>` : ''}${talismanN(s.id) ? `<span class="xs mut" title="持有護符"> 🛡️${talismanN(s.id)}</span>` : ''}</td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
+    const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex ? monsterAll(s.id, ex) : 0, atkB = ex ? atk - monsterN(s.id, ex) : 0;
+    return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td style="white-space:nowrap"><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' ×' + atk + (atkB ? '（擋' + atkB + '）' : '') : ' +1'}</button>${atk && !tx ? `<button class="btn sm" data-act="goldAtkUndo" data-a="${s.id}" style="margin-left:4px">−1</button>` : ''}${eqCards(s.id, 'g_talisman').length ? `<span class="xs mut" title="今日整備的護符"> 🛡️${eqCards(s.id, 'g_talisman').length}</span>` : ''}</td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
 };
 ACT.goldExam = el => { UI.gold.exam = el.value; render(); };
 const draftsOf = cid => (DB.scoreDrafts || []).filter(d => d.classId === cid && !d.deleted && d.status !== 'approved');
@@ -3572,7 +3613,7 @@ function goldSettleOne(sid) {
   const G = UI.gold, ex = G.exam.trim(); const v = G.scores[sid]; if (v === '' || v === undefined) throw new LedgerError('BLK', '尚未輸入分數');
   const sc = Number(v); if (!Number.isFinite(sc) || sc < 0) throw new LedgerError('PTS', '分數不正確'); if (G.mode === 'auto' ? sc > G.full : sc > 300) throw new LedgerError('PTS', G.mode === 'auto' ? '分數超過滿分' : '分數異常（超過 300）');
   const raw = G.mode === 'auto' ? Math.round(sc / G.full * 100) : Math.round(sc);
-  return settleGold({ studentId: sid, raw, pct: raw, exam: ex, refKey: 'GOLD:' + ex + ':' + sid, hits: monsterN(sid, ex) });
+  return settleGold({ studentId: sid, raw, pct: raw, exam: ex, refKey: 'GOLD:' + ex + ':' + sid, hits: monsterN(sid, ex), blockedN: monsterAll(sid, ex) - monsterN(sid, ex) });
 }
 ACT.goldOne = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => { const r = goldSettleOne(el.dataset.a); toast(`原始${r.raw} 掠奪${r.plunder} 實得${r.net}${r.blocked ? '（護符抵擋）' : ''}`, 'ok'); draftSettleMark(); }); };
 ACT.goldAll = async () => {
@@ -3828,7 +3869,7 @@ function impBuild() {
 }
 function impPreview() {
   const I = UI.imp, list = I.list || []; const ok = list.filter(x => !x.err), bad = list.filter(x => x.err);
-  const gold = x => plunderCalc(x.val, x.hits || 0, talismanN(x.st.id)).net, sumG = ok.reduce((a, x) => a + gold(x), 0);
+  const gold = x => plunderCalc(x.val, x.hits || 0, 0).net, sumG = ok.reduce((a, x) => a + gold(x), 0);
   const by = {}; ok.forEach(x => { by[x.item] = (by[x.item] || 0) + gold(x); });
   const dup = bad.filter(x => x.err === '已匯入過').length, shown = bad.filter(x => x.err !== '已匯入過').concat(ok.slice(0, 60));
   return { html: `<div class="card"><h3>3. 入帳預覽</h3><div class="row"><span class="chip e">可入帳 ${ok.length}</span><span class="chip">已匯入過（略過）${dup}</span><span class="chip r">有問題 ${bad.length - dup}</span>${I.blank ? `<span class="chip">空白／缺考（略過）${I.blank}</span>` : ''}<span class="chip a">預估發放 ${sumG} 金幣</span><span class="sp"></span><button class="btn pri" data-act="impCommit" ${ok.length ? '' : 'disabled'}>確認寫入 ${ok.length} 筆交易</button></div>
@@ -3850,7 +3891,7 @@ ACT.impCommit = async () => {
 
 /* ---------- 商店管理／道具核銷／實體獎品／發放清單 ---------- */
 VIEWS.teacher.shopm = () => {
-  const act = DB.inventory.filter(c => c.status === 'ACTIVATED'), owned = DB.inventory.filter(c => c.status === 'OWNED' && c.ownerType === 's').slice(-20).reverse();
+  const act = DB.inventory.filter(c => c.status === 'ACTIVATED' && !isEquipItem(c.itemId)), owned = DB.inventory.filter(c => c.status === 'OWNED' && c.ownerType === 's').slice(-20).reverse();
   const po = pendingOrders(); const byC = {};
   po.forEach(o => { (byC[o.classId] = byC[o.classId] || []).push(o); });
   return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">商店營業總開關</h3></div><button class="sw ${shopOpen() ? 'on' : 'off'}" data-act="toggleShop">${shopOpen() ? cx('dotg') + ' 營業中' : cx('dotr') + ' 休館維護中'}</button></div></div>
@@ -4026,7 +4067,7 @@ VIEWS.teacher.set = () => { const c = settings(); const cid = curCls(), cs = cid
   <div class="xs mut" style="margin-top:6px">提問單是自由挑戰，沒有期限與處罰；只給夥伴 EXP 與稱號。學生可以分次交，也可以全部完成後一次交。</div>` : '<div class="mut sm">還沒有班級。</div>'}</div>
   <div class="card"><h3>${ic('book')}學習進度（練習與對戰的出題範圍）</h3><div class="row">${lg ? `<select data-chg="lgGrade">${lgrades().map(g => { const t = pgStat(g, [...new Set(gradeClasses(g).flatMap(k => (DB.meta.progress || {})[k.id] || []))]); return `<option value="${g}" ${g === lg ? 'selected' : ''}>${g} 年級（${gradeClasses(g).map(k => esc(k.name)).join('、')}）${t.n ? '✅ 已教 ' + t.n + '/' + t.tot : '⚠️ 未設定'}</option>`; }).join('')}</select>` : ''}</div>${lg ? pgSumHtml(lg, [...new Set(lcl.flatMap(k => (DB.meta.progress || {})[k.id] || []))], 1) : ''}<div class="xs mut" style="margin-top:6px">依年級設定，同年級所有班一起套用（和下方提問單進度包共用同一份進度）。練習、對戰、怪物戰都自動出「已勾選單元」的全部內容，學生不用再選。數字是該單元的題庫題數，0＝題庫準備中。</div>${(lg ? [lg] : []).map(g => { const pg = [...new Set(lcl.flatMap(k => (DB.meta.progress || {})[k.id] || []))]; return `<div style="margin-top:8px">${unitGrid(g, 'pgu', pg)}</div><div class="row" style="margin-top:8px"><span class="xs mut">快速設定：教到</span><select id="pgto${g}">${CURR_LIST.filter(x => x.g === g).map((x, i) => `<option value="${i}">${esc(x.unit)}</option>`).join('')}</select><button class="btn sm" data-act="pgTo" data-a="${g}">勾選到此單元（含前面全部）</button></div>`; }).join('') || '<div class="xs mut" style="margin-top:6px">尚無班級。</div>'}${lg > 7 ? `<label style="margin-top:10px">對戰混入舊年級複習題的比例（%，0＝只出本年級已教單元，最高 50）</label><input type="number" id="pgmix" min="0" max="50" value="${int(((DB.meta.battleMix || {})[(lcl[0] || {}).id]) || 0)}" style="width:100px">` : ''}<label style="margin-top:10px">預習挑戰（自主練習可提前挑戰還沒教到的單元；怪物戰與對戰不受影響）</label><select id="pgprev">${[0, 1, 2, 3].map(n => `<option value="${n}" ${int(((DB.meta.preview || {})[(lcl[0] || {}).id]) || 0) === n ? 'selected' : ''}>${n ? '開放教學進度之後的下 ' + n + ' 個單元' : '關閉（預設）'}</option>`).join('')}</select><button class="btn pri" style="margin-top:10px" data-act="pgSave">儲存學習進度</button></div>
   <div class="card"><h3>${ic('cloud')}雲端同步</h3><div class="sm mut">狀態：${syncLabel()}（${CFG.syncUrl ? '已設定' : '未設定'}）${CFG.syncUrl ? '・待上傳 ' + pendingCount() + ' 筆' : ''}</div><div class="row" style="margin-top:8px"><button class="btn" data-act="syncCfg">☁️ 雲端同步設定</button><button class="btn" data-act="syncNow">立即同步</button><button class="btn" data-act="copyStudentLink">${ic('copy', 'sm')}複製學生入口連結（不含密鑰）</button><button class="btn" data-act="copyDeviceLink">${ic('copy', 'sm')}複製老師裝置連結（含密鑰）</button></div></div>
-  <div class="card"><h3>${ic('cog')}經濟參數</h3><div class="grid g3"><div><label>小老師每週津貼（礦石）</label><input type="number" id="c_tp2" value="${c.tutorPay ?? 2}"></div><div><label>線上練習：每答對 1 題 EXP</label><input type="number" id="c_pg" value="${c.practiceExpPerCorrect ?? 2}"></div><div><label>線上練習每日 EXP 上限（基礎值）</label><input type="number" id="c_pc" value="${c.practiceExpCap ?? 60}"></div><div><label>小組獎勵最少出席人數（請假者不計入）</label><input type="number" id="c_tp" value="${c.teamMinPresent ?? 2}"></div><div><label>對戰每題秒數：★ 簡單題</label><input type="number" id="c_b1" value="${c.battleSec1 ?? 45}"></div><div><label>對戰每題秒數：★★ 中等題</label><input type="number" id="c_b2" value="${c.battleSec2 ?? 70}"></div><div><label>對戰每題秒數：★★★ 困難題</label><input type="number" id="c_b3" value="${c.battleSec3 ?? 100}"></div><div><label>自由對戰勝場 EXP（最高 60）</label><input type="number" id="c_bw" value="${c.battleWin ?? 30}"></div><div><label>自由對戰敗場 EXP（最高 60）</label><input type="number" id="c_bl" value="${c.battleLose ?? 10}"></div><div><label>怪物戰：每人預期傷害（決定生命）</label><input type="number" id="c_bh" value="${c.bossHpPer ?? 120}"></div><div><label>怪物戰預設時間（分鐘）</label><input type="number" id="c_bm" value="${c.bossMin ?? 15}"></div><div><label>怪物戰每班每天場數</label><input type="number" id="c_bd" value="${c.bossMaxDay ?? 2}"></div><div><label>怪物戰每答對 EXP</label><input type="number" id="c_bp" value="${c.bossExpPerCorrect ?? 2}"></div><div><label>怪物戰答對 EXP 上限（最高 40）</label><input type="number" id="c_bc" value="${c.bossExpCap ?? 40}"></div><div><label>打倒怪物加碼 EXP（最高 20）</label><input type="number" id="c_bwn" value="${c.bossWin ?? 20}"></div><div><label>預習挑戰：每答對 EXP</label><input type="number" id="c_pvp" value="${c.previewExpPerCorrect ?? 1}"></div><div><label>預習挑戰：每日 EXP 上限</label><input type="number" id="c_pvc" value="${c.previewExpCap ?? 20}"></div><div><label>一對一對決：勝者 EXP</label><input type="number" id="c_aw" value="${c.arenaWin ?? 40}"></div><div><label>一對一對決：敗者 EXP</label><input type="number" id="c_al" value="${c.arenaLose ?? 15}"></div><div><label>一對一對決：每人每天最多領幾場</label><input type="number" id="c_ad" value="${c.arenaMaxDay ?? 2}"></div><div><label>提問單每單元 EXP</label><input type="number" id="c_le" value="${c.learnExp ?? 10}"></div><div><label>提問單整包完成加碼 EXP</label><input type="number" id="c_lb" value="${c.learnBonus ?? 20}"></div><div><label>每學期奇遇上限</label><input type="number" id="c_ev" value="${c.eventCapPerTerm}"></div><div><label>小組獎勵比例 %</label><input type="number" id="c_tr" value="${Math.round(c.teamRate * 100)}"></div><div><label>水晶塔獎勵比例 %</label><input type="number" id="c_tw" value="${Math.round(c.towerRate * 100)}"></div><div><label>段考訂正每學期上限（張）</label><input type="number" id="c_ex" value="${c.examCap ?? 2}"></div><div><label>目前學期（換學期 +1，段考張數重算）</label><input type="number" id="c_tm" value="${DB.meta.term || 1}"></div><div><label>進化是否需 5 星</label><select id="c_fs"><option value="1" ${c.needFullStar ? 'selected' : ''}>需要</option><option value="0" ${!c.needFullStar ? 'selected' : ''}>不需要</option></select></div></div><button class="btn pri" style="margin-top:10px" data-act="saveEco">儲存參數</button></div>
+  <div class="card"><h3>${ic('cog')}經濟參數</h3><div class="grid g3"><div><label>小老師每週津貼（礦石）</label><input type="number" id="c_tp2" value="${c.tutorPay ?? 2}"></div><div><label>每天最多整備幾張卡（護符、安全帽）</label><input type="number" id="c_eqm" min="1" max="5" value="${c.equipMax ?? 2}"></div><div><label>線上練習：每答對 1 題 EXP</label><input type="number" id="c_pg" value="${c.practiceExpPerCorrect ?? 2}"></div><div><label>線上練習每日 EXP 上限（基礎值）</label><input type="number" id="c_pc" value="${c.practiceExpCap ?? 60}"></div><div><label>小組獎勵最少出席人數（請假者不計入）</label><input type="number" id="c_tp" value="${c.teamMinPresent ?? 2}"></div><div><label>對戰每題秒數：★ 簡單題</label><input type="number" id="c_b1" value="${c.battleSec1 ?? 45}"></div><div><label>對戰每題秒數：★★ 中等題</label><input type="number" id="c_b2" value="${c.battleSec2 ?? 70}"></div><div><label>對戰每題秒數：★★★ 困難題</label><input type="number" id="c_b3" value="${c.battleSec3 ?? 100}"></div><div><label>自由對戰勝場 EXP（最高 60）</label><input type="number" id="c_bw" value="${c.battleWin ?? 30}"></div><div><label>自由對戰敗場 EXP（最高 60）</label><input type="number" id="c_bl" value="${c.battleLose ?? 10}"></div><div><label>怪物戰：每人預期傷害（決定生命）</label><input type="number" id="c_bh" value="${c.bossHpPer ?? 120}"></div><div><label>怪物戰預設時間（分鐘）</label><input type="number" id="c_bm" value="${c.bossMin ?? 15}"></div><div><label>怪物戰每班每天場數</label><input type="number" id="c_bd" value="${c.bossMaxDay ?? 2}"></div><div><label>怪物戰每答對 EXP</label><input type="number" id="c_bp" value="${c.bossExpPerCorrect ?? 2}"></div><div><label>怪物戰答對 EXP 上限（最高 40）</label><input type="number" id="c_bc" value="${c.bossExpCap ?? 40}"></div><div><label>打倒怪物加碼 EXP（最高 20）</label><input type="number" id="c_bwn" value="${c.bossWin ?? 20}"></div><div><label>預習挑戰：每答對 EXP</label><input type="number" id="c_pvp" value="${c.previewExpPerCorrect ?? 1}"></div><div><label>預習挑戰：每日 EXP 上限</label><input type="number" id="c_pvc" value="${c.previewExpCap ?? 20}"></div><div><label>一對一對決：勝者 EXP</label><input type="number" id="c_aw" value="${c.arenaWin ?? 40}"></div><div><label>一對一對決：敗者 EXP</label><input type="number" id="c_al" value="${c.arenaLose ?? 15}"></div><div><label>一對一對決：每人每天最多領幾場</label><input type="number" id="c_ad" value="${c.arenaMaxDay ?? 2}"></div><div><label>提問單每單元 EXP</label><input type="number" id="c_le" value="${c.learnExp ?? 10}"></div><div><label>提問單整包完成加碼 EXP</label><input type="number" id="c_lb" value="${c.learnBonus ?? 20}"></div><div><label>每學期奇遇上限</label><input type="number" id="c_ev" value="${c.eventCapPerTerm}"></div><div><label>小組獎勵比例 %</label><input type="number" id="c_tr" value="${Math.round(c.teamRate * 100)}"></div><div><label>水晶塔獎勵比例 %</label><input type="number" id="c_tw" value="${Math.round(c.towerRate * 100)}"></div><div><label>段考訂正每學期上限（張）</label><input type="number" id="c_ex" value="${c.examCap ?? 2}"></div><div><label>目前學期（換學期 +1，段考張數重算）</label><input type="number" id="c_tm" value="${DB.meta.term || 1}"></div><div><label>進化是否需 5 星</label><select id="c_fs"><option value="1" ${c.needFullStar ? 'selected' : ''}>需要</option><option value="0" ${!c.needFullStar ? 'selected' : ''}>不需要</option></select></div></div><button class="btn pri" style="margin-top:10px" data-act="saveEco">儲存參數</button></div>
   <div class="card"><h3>${ic('sparkle')}AI 拍照辨識（選填）</h3><div class="xs mut">填入你自己的 Google Gemini API 金鑰後，實體獎品拍照會用視覺辨識；金鑰只存在本機。未填或離線時使用本地智慧估算。</div><label>Gemini API Key</label><input id="c_key" type="password" value="${esc(CFG.geminiKey)}"><label>模型名稱</label><input id="c_mod" value="${esc(CFG.geminiModel)}"><button class="btn" style="margin-top:8px" data-act="saveKey">儲存</button></div>
   <div class="card"><h3>${ic('lock')}教師密碼</h3><button class="btn" data-act="chgTpin">修改教師密碼</button></div>
   <div class="card"><h3>${ic('down')}備份與還原</h3><div class="row"><button class="btn" data-act="backup">匯出完整備份 JSON</button><label class="btn" style="margin:0">匯入備份<input type="file" accept=".json" hidden data-chg="restore"></label><button class="btn bad" data-act="wipe">清除本機資料</button></div></div>
@@ -4043,7 +4084,7 @@ ACT.pgTo = el => { const g = int(el.dataset.a), k = int($('#pgto' + g).value), u
 ACT.pgSave = () => run(() => { const g = lgSel(), cl = gradeClasses(g); if (!cl.length) return; const units = [...document.querySelectorAll('.pgu:checked')].map(x => x.value); DB.meta.progress = DB.meta.progress || {}; DB.meta.preview = DB.meta.preview || {}; DB.meta.battleMix = DB.meta.battleMix || {}; const pv = $('#pgprev'), mx = $('#pgmix');
   cl.forEach(c => { DB.meta.progress[c.id] = [...units]; if (pv) DB.meta.preview[c.id] = clamp(int(pv.value), 0, 3); if (mx) DB.meta.battleMix[c.id] = clamp(int(mx.value), 0, 50); }); touch(DB.meta); audit('PROGRESS', `${g} 年級（${cl.map(c => c.name).join('、')}）已教 ${units.length} 單元`); }, '學習進度已儲存（同年級各班一起套用）');
 ACT.lpToggle = () => { const cs = gradeClasses(lgSel()), first = cs.length ? (DB.meta.learn || {})[cs[0].id] : null; if (!first) return; const open = !first.open; run(() => { cs.forEach(c => { const p = (DB.meta.learn || {})[c.id]; if (p) p.open = open; }); touch(DB.meta); }, open ? '已重新開放' : '已關閉'); };
-ACT.saveEco = () => run(() => { const c = settings(); c.tutorPay = clamp(int($('#c_tp2').value), 0, 20); c.practiceExpPerCorrect = Math.max(0, int($('#c_pg').value)); c.practiceExpCap = Math.max(0, int($('#c_pc').value)); c.learnExp = Math.max(0, int($('#c_le').value)); c.teamMinPresent = clamp(int($('#c_tp').value) || 2, 1, 10); c.battleSec1 = clamp(int($('#c_b1').value) || 45, 20, 300); c.battleSec2 = clamp(int($('#c_b2').value) || 70, 20, 300); c.battleSec3 = clamp(int($('#c_b3').value) || 100, 20, 300); c.battleWin = clamp(int($('#c_bw').value), 0, 60); c.battleLose = clamp(int($('#c_bl').value), 0, 60); c.learnBonus = Math.max(0, int($('#c_lb').value)); c.arenaWin = clamp(int($('#c_aw').value), 0, 60); c.arenaLose = clamp(int($('#c_al').value), 0, 60); c.arenaMaxDay = clamp(int($('#c_ad').value) || 2, 1, 5); c.previewExpPerCorrect = clamp(int($('#c_pvp').value), 0, 5); c.previewExpCap = clamp(int($('#c_pvc').value), 0, 60); c.bossHpPer = clamp(int($('#c_bh').value) || 120, 30, 400); c.bossMin = clamp(int($('#c_bm').value) || 15, 5, 30); c.bossMaxDay = clamp(int($('#c_bd').value) || 2, 1, 5); c.bossExpPerCorrect = clamp(int($('#c_bp').value), 0, 5); c.bossExpCap = clamp(int($('#c_bc').value), 0, 40); c.bossWin = clamp(int($('#c_bwn').value), 0, 20); c.eventCapPerTerm = Math.max(0, int($('#c_ev').value)); c.teamRate = clamp(int($('#c_tr').value), 0, 100) / 100; c.towerRate = clamp(int($('#c_tw').value), 0, 100) / 100; c.needFullStar = $('#c_fs').value === '1'; c.examCap = Math.max(0, int($('#c_ex').value)); { const nt = Math.max(1, int($('#c_tm').value) || 1); if (nt > (DB.meta.term || 1)) { for (const k of [1, 2]) DB.tasks.push(touch({ id: uid('t'), name: `第${nt}學期段考訂正（第${k}張）`, pts: 1, cat: 'exam', corr: true, term: nt })); } DB.meta.term = nt; } touch(DB.meta); audit('ECO_CFG', JSON.stringify(c)); }, '已儲存');
+ACT.saveEco = () => run(() => { const c = settings(); c.tutorPay = clamp(int($('#c_tp2').value), 0, 20); c.equipMax = clamp(int($('#c_eqm').value) || 2, 1, 5); c.practiceExpPerCorrect = Math.max(0, int($('#c_pg').value)); c.practiceExpCap = Math.max(0, int($('#c_pc').value)); c.learnExp = Math.max(0, int($('#c_le').value)); c.teamMinPresent = clamp(int($('#c_tp').value) || 2, 1, 10); c.battleSec1 = clamp(int($('#c_b1').value) || 45, 20, 300); c.battleSec2 = clamp(int($('#c_b2').value) || 70, 20, 300); c.battleSec3 = clamp(int($('#c_b3').value) || 100, 20, 300); c.battleWin = clamp(int($('#c_bw').value), 0, 60); c.battleLose = clamp(int($('#c_bl').value), 0, 60); c.learnBonus = Math.max(0, int($('#c_lb').value)); c.arenaWin = clamp(int($('#c_aw').value), 0, 60); c.arenaLose = clamp(int($('#c_al').value), 0, 60); c.arenaMaxDay = clamp(int($('#c_ad').value) || 2, 1, 5); c.previewExpPerCorrect = clamp(int($('#c_pvp').value), 0, 5); c.previewExpCap = clamp(int($('#c_pvc').value), 0, 60); c.bossHpPer = clamp(int($('#c_bh').value) || 120, 30, 400); c.bossMin = clamp(int($('#c_bm').value) || 15, 5, 30); c.bossMaxDay = clamp(int($('#c_bd').value) || 2, 1, 5); c.bossExpPerCorrect = clamp(int($('#c_bp').value), 0, 5); c.bossExpCap = clamp(int($('#c_bc').value), 0, 40); c.bossWin = clamp(int($('#c_bwn').value), 0, 20); c.eventCapPerTerm = Math.max(0, int($('#c_ev').value)); c.teamRate = clamp(int($('#c_tr').value), 0, 100) / 100; c.towerRate = clamp(int($('#c_tw').value), 0, 100) / 100; c.needFullStar = $('#c_fs').value === '1'; c.examCap = Math.max(0, int($('#c_ex').value)); { const nt = Math.max(1, int($('#c_tm').value) || 1); if (nt > (DB.meta.term || 1)) { for (const k of [1, 2]) DB.tasks.push(touch({ id: uid('t'), name: `第${nt}學期段考訂正（第${k}張）`, pts: 1, cat: 'exam', corr: true, term: nt })); } DB.meta.term = nt; } touch(DB.meta); audit('ECO_CFG', JSON.stringify(c)); }, '已儲存');
 ACT.saveKey = () => { CFG.geminiKey = $('#c_key').value.trim(); CFG.geminiModel = $('#c_mod').value.trim() || 'gemini-2.0-flash'; saveCfg(); toast('已儲存', 'ok'); };
 ACT.toggleShared = async () => {
   const on = !sharedMode(); if (!await confirmBox(on ? '要把這台裝置設為「共用模式」嗎？會先登出老師帳號。' : '要關閉這台裝置的共用模式嗎？')) return;
