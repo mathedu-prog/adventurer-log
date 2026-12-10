@@ -1106,11 +1106,12 @@ function teamProgress(taskId, gid) {
 /* ---------- 野外採集（金幣） ---------- */
 /* 妖獸攻擊紀錄：教師手動觸發（不使用麥克風） */
 const monsterFor = (sid, exam) => DB.monsterLog.find(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase());
-function toggleMonster(sid, exam) {
-  const m = monsterFor(sid, exam), st = studentById(sid);
-  if (m) { m.void = true; touch(m); audit('MONSTER_CANCEL', `${tagS(st)}｜${exam}`); }
-  else { DB.monsterLog.push(touch({ id: uid('mo'), studentId: sid, classId: st.classId, exam, ts: now() })); audit('MONSTER', `妖獸襲擊 ${tagS(st)}｜${exam}`); }
-}
+const monsterN = (sid, exam) => DB.monsterLog.filter(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase()).length;
+const talismanN = sid => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === sid && c.itemId === 'g_talisman' && (c.status === 'OWNED' || c.status === 'ACTIVATED')).length;
+/* 掠奪規則：每次襲擊先由 1 張護符抵擋；沒護符的襲擊，每次把「目前金幣」再扣一半（50% → 75% → 87.5%…，無條件捨去） */
+const plunderCalc = (raw, hits, talis) => { const hit = Math.max(0, hits - talis); let net = raw; for (let k = 0; k < hit; k++) net -= Math.floor(net / 2); return { net, plunder: raw - net, blockedN: Math.min(hits, talis), hit }; };
+function monsterAdd(sid, exam) { const st = studentById(sid); DB.monsterLog.push(touch({ id: uid('mo'), studentId: sid, classId: st.classId, exam, ts: now() })); audit('MONSTER', `妖獸襲擊（第 ${monsterN(sid, exam)} 次）${tagS(st)}｜${exam}`); }
+function monsterUndo(sid, exam) { const L = DB.monsterLog.filter(m => !m.void && m.studentId === sid && m.exam.trim().toLowerCase() === String(exam).trim().toLowerCase()); const m = L[L.length - 1]; if (!m) return; m.void = true; touch(m); audit('MONSTER_CANCEL', `${tagS(studentById(sid))}｜${exam}`); }
 /* 結算：原始金幣 → 掠奪（-50% 無條件捨去）→ 實得；持有護符可抵擋一次 */
 function settleGold(o) {
   const st = studentById(o.studentId); const raw = int(o.raw);
@@ -1119,20 +1120,21 @@ function settleGold(o) {
   const refKey = o.refKey;
   if (refKey && refLive(refKey)) throw new LedgerError('DUP', '此測驗已結算過');
   let plunder = 0, blocked = false;
-  if (o.attacked) {
-    const tc = DB.inventory.find(c => c.ownerType === 's' && c.ownerId === st.id && c.itemId === 'g_talisman' && (c.status === 'OWNED' || c.status === 'ACTIVATED'));
-    if (tc) { blocked = true; cardTo(tc, 'ACTIVATED', '妖獸攻擊自動啟用'); cardTo(tc, 'CONSUMED', '抵擋妖獸攻擊'); }
-    else plunder = Math.floor(raw * 0.5);
+  const hits = o.hits !== undefined ? int(o.hits) : (o.attacked ? 1 : 0); let blockedN = 0, hitN = 0;
+  if (hits > 0) {
+    const cards = DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === st.id && c.itemId === 'g_talisman' && (c.status === 'OWNED' || c.status === 'ACTIVATED')), pc = plunderCalc(raw, hits, cards.length);
+    cards.slice(0, pc.blockedN).forEach(tc => { cardTo(tc, 'ACTIVATED', '妖獸攻擊自動啟用'); cardTo(tc, 'CONSUMED', '抵擋妖獸攻擊'); });
+    blockedN = pc.blockedN; hitN = pc.hit; plunder = pc.plunder; blocked = blockedN > 0;
   }
   let net = raw - plunder, bonus = 0;
-  const safe = !o.attacked || blocked, pct = o.pct ?? raw;
+  const safe = hitN === 0, pct = o.pct ?? raw;
   if (safe && hasPassive(st, 'g_compass') && pct >= 80) bonus += Math.floor(net * 0.15);
   const total = net + bonus;
-  const meta = { raw, plunder, net, bonus, blocked, item: o.item || '', exam: o.exam, studentId: st.id, date: o.date || today() };
-  const tx = total ? post({ acct: sAcct(st.id), cur: 'GOLD', amt: total, kind: o.kind || 'HARVEST', source: o.source || ('採集：' + o.exam), refKey, meta, note: plunder ? `原始${raw} 掠奪${plunder}` : (blocked ? '護符抵擋' : '') }) : null;
+  const meta = { raw, plunder, net, bonus, blocked, hits, blockedN, hitN, item: o.item || '', exam: o.exam, studentId: st.id, date: o.date || today() };
+  const tx = total ? post({ acct: sAcct(st.id), cur: 'GOLD', amt: total, kind: o.kind || 'HARVEST', source: o.source || ('採集：' + o.exam), refKey, meta, note: plunder ? `原始${raw} 襲擊${hits}次${blockedN ? `（護符擋 ${blockedN}）` : ''} 掠奪${plunder}` : (blocked ? `護符抵擋${blockedN > 1 ? ' ×' + blockedN : ''}` : '') }) : null;
   DB.harvests.push(touch({ id: uid('hv'), studentId: st.id, classId: st.classId, exam: o.exam, raw, plunder, net: total, bonus, blocked, ts: now(), txId: tx?.id || '', refKey: refKey || '' }));
   if (total) grantExp(st, Math.round(total * (1 + expMult(st, o.exp || 'harvest'))), '採集 EXP：' + o.exam, refKey ? 'GX:' + refKey : '', meta);
-  return { raw, plunder, net: total, bonus, blocked };
+  return { raw, plunder, net: total, bonus, blocked, hits, blockedN };
 }
 
 /* ---------- 道具卡狀態機：OWNED → ACTIVATED → CONSUMED，另可 REFUNDED ---------- */
@@ -3463,12 +3465,12 @@ VIEWS.teacher.harv = () => {
   const cid = curCls(); const G = UI.gold && UI.gold.cls === cid ? UI.gold : (UI.gold = { cls: cid, exam: '', full: 100, mode: 'raw', scores: {} });
   const ss = classStudents(cid); const ex = G.exam.trim();
   return `<div class="card"><h3>${ic('coins')}野外採集結算</h3><div class="row">${clsSelect()}<input id="gx" placeholder="測驗名稱（例：第3次隨堂測驗）" value="${esc(G.exam)}" style="max-width:280px" data-chg="goldExam"><select data-chg="goldMode" style="max-width:260px"><option value="raw" ${G.mode !== 'auto' ? 'selected' : ''}>1 分 = 1 金幣（可超過 100，如加分題）</option><option value="auto" ${G.mode === 'auto' ? 'selected' : ''}>依滿分換算成百分制</option></select>${G.mode === 'auto' ? `<span class="sm mut">滿分</span><input id="gf" type="number" value="${G.full}" style="width:80px" data-chg="goldFull">` : ''}</div>
-  <div class="xs mut" style="margin-top:8px">預設 1 分 = 1 金幣，分數可超過 100（上限 300）；若選「依滿分換算」，則超過滿分的分數會被擋下。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
+  <div class="xs mut" style="margin-top:8px">妖獸可累計：每按一次 🐺 就多一次襲擊，每次襲擊先由 1 張護符抵擋，沒護符的襲擊會讓目前金幣再扣一半（50%→75%→87.5%…）。按錯用「−1」。預設 1 分 = 1 金幣，分數可超過 100（上限 300）；若選「依滿分換算」，則超過滿分的分數會被擋下。採集期間學生出聲，請手動按 🐺 觸發妖獸攻擊：該次金幣損失 50%（無條件捨去）；持有「靜音結界護符」者自動抵擋並核銷。系統分開記錄原始、掠奪、實得金幣。</div>
   <div class="row" style="margin-top:10px"><button class="btn" data-act="goldPaste">📋 貼上全班分數</button><button class="btn pri" data-act="goldAll">結算已輸入分數的全班</button></div></div>
   ${draftsCard(cid)}
   <div class="scroll"><table><tr><th>座</th><th>姓名</th><th style="width:96px">分數</th><th>妖獸</th><th>結果</th><th></th></tr>${ss.map(s => {
-    const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex && monsterFor(s.id, ex);
-    return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' 已襲擊' : ''}</button></td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
+    const key = 'GOLD:' + ex + ':' + s.id, tx = ex ? idx().refs.get(key) : null; const atk = ex ? monsterN(s.id, ex) : 0;
+    return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td><input type="number" min="0" data-chg="goldScore" data-a="${s.id}" value="${G.scores[s.id] ?? ''}" ${tx ? 'disabled' : ''} style="padding:5px 8px"></td><td style="white-space:nowrap"><button class="btn sm ${atk ? 'bad' : ''}" data-act="goldAtk" data-a="${s.id}" ${tx ? 'disabled' : ''}>🐺${atk ? ' ×' + atk : ' +1'}</button>${atk && !tx ? `<button class="btn sm" data-act="goldAtkUndo" data-a="${s.id}" style="margin-left:4px">−1</button>` : ''}${talismanN(s.id) ? `<span class="xs mut" title="持有護符"> 🛡️${talismanN(s.id)}</span>` : ''}</td><td class="xs">${tx ? `<span class="pos">已結算 +${tx.amt}</span> <span class="mut">${esc(tx.note)}</span>` : ''}</td><td>${tx ? '' : `<button class="btn sm" data-act="goldOne" data-a="${s.id}">結算</button>`}</td></tr>`; }).join('')}</table></div>`;
 };
 ACT.goldExam = el => { UI.gold.exam = el.value; render(); };
 const draftsOf = cid => (DB.scoreDrafts || []).filter(d => d.classId === cid && !d.deleted && d.status !== 'approved');
@@ -3490,12 +3492,13 @@ ACT.goldPaste = async () => {
   render(); toast(`已填入 ${n} 位的分數${miss.length ? '；有問題：' + miss.slice(0, 5).join('、') : ''}`, miss.length ? 'err' : 'ok');
 };
 ACT.goldScore = el => { UI.gold.scores[el.dataset.a] = el.value; };
-ACT.goldAtk = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => toggleMonster(el.dataset.a, UI.gold.exam)); };
+ACT.goldAtk = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => monsterAdd(el.dataset.a, UI.gold.exam)); };
+ACT.goldAtkUndo = el => run(() => monsterUndo(el.dataset.a, UI.gold.exam));
 function goldSettleOne(sid) {
   const G = UI.gold, ex = G.exam.trim(); const v = G.scores[sid]; if (v === '' || v === undefined) throw new LedgerError('BLK', '尚未輸入分數');
   const sc = Number(v); if (!Number.isFinite(sc) || sc < 0) throw new LedgerError('PTS', '分數不正確'); if (G.mode === 'auto' ? sc > G.full : sc > 300) throw new LedgerError('PTS', G.mode === 'auto' ? '分數超過滿分' : '分數異常（超過 300）');
   const raw = G.mode === 'auto' ? Math.round(sc / G.full * 100) : Math.round(sc);
-  return settleGold({ studentId: sid, raw, pct: raw, exam: ex, refKey: 'GOLD:' + ex + ':' + sid, attacked: !!monsterFor(sid, ex) });
+  return settleGold({ studentId: sid, raw, pct: raw, exam: ex, refKey: 'GOLD:' + ex + ':' + sid, hits: monsterN(sid, ex) });
 }
 ACT.goldOne = el => { if (!UI.gold.exam.trim()) return toast('請先輸入測驗名稱', 'err'); run(() => { const r = goldSettleOne(el.dataset.a); toast(`原始${r.raw} 掠奪${r.plunder} 實得${r.net}${r.blocked ? '（護符抵擋）' : ''}`, 'ok'); draftSettleMark(); }); };
 ACT.goldAll = async () => {
@@ -3743,7 +3746,7 @@ function impBuild() {
       else if (I.mode === 'auto' && Number(scoreS) > I.full) o.err = '超過滿分';
       else if (Number(scoreS) > 300) o.err = '分數異常（>300）';
       if (!o.err) { o.key = 'GOLD:' + exam + ':' + o.st.id; if (refLive(o.key) || seen.has(o.key)) o.err = '已匯入過'; seen.add(o.key); }
-      if (!o.err) { const sc = Number(scoreS); o.val = I.mode === 'auto' ? Math.round(sc / I.full * 100) : Math.round(sc); o.atk = ((M.mon >= 0 && /^(是|y|yes|1|true|v|✓)$/i.test(r[M.mon] || '')) || !!monsterFor(o.st.id, exam)); }
+      if (!o.err) { const sc = Number(scoreS); o.val = I.mode === 'auto' ? Math.round(sc / I.full * 100) : Math.round(sc); { const mv = M.mon >= 0 ? String(r[M.mon] || '').trim() : '', mc = /^\d+$/.test(mv) ? int(mv) : (/^(是|y|yes|true|v|✓)$/i.test(mv) ? 1 : 0); o.hits = Math.max(mc, monsterN(o.st.id, exam)); o.atk = o.hits > 0; } }
       out.push(o);
     });
   });
@@ -3751,7 +3754,7 @@ function impBuild() {
 }
 function impPreview() {
   const I = UI.imp, list = I.list || []; const ok = list.filter(x => !x.err), bad = list.filter(x => x.err);
-  const gold = x => x.atk ? x.val - Math.floor(x.val / 2) : x.val, sumG = ok.reduce((a, x) => a + gold(x), 0);
+  const gold = x => plunderCalc(x.val, x.hits || 0, talismanN(x.st.id)).net, sumG = ok.reduce((a, x) => a + gold(x), 0);
   const by = {}; ok.forEach(x => { by[x.item] = (by[x.item] || 0) + gold(x); });
   const dup = bad.filter(x => x.err === '已匯入過').length, shown = bad.filter(x => x.err !== '已匯入過').concat(ok.slice(0, 60));
   return { html: `<div class="card"><h3>3. 入帳預覽</h3><div class="row"><span class="chip e">可入帳 ${ok.length}</span><span class="chip">已匯入過（略過）${dup}</span><span class="chip r">有問題 ${bad.length - dup}</span>${I.blank ? `<span class="chip">空白／缺考（略過）${I.blank}</span>` : ''}<span class="chip a">預估發放 ${sumG} 金幣</span><span class="sp"></span><button class="btn pri" data-act="impCommit" ${ok.length ? '' : 'disabled'}>確認寫入 ${ok.length} 筆交易</button></div>
@@ -3764,7 +3767,7 @@ ACT.impCommit = async () => {
   run(() => {
     let n = 0, fail = [];
     ok.forEach(x => { try {
-      settleGold({ studentId: x.st.id, raw: x.val, pct: x.val, exam: x.exam, refKey: x.key, attacked: x.atk, source: `匯入成績【${ITEMS[x.item]}】：${x.exam}`, kind: 'IMPORT', item: x.item });
+      settleGold({ studentId: x.st.id, raw: x.val, pct: x.val, exam: x.exam, refKey: x.key, hits: x.hits || 0, source: `匯入成績【${ITEMS[x.item]}】：${x.exam}`, kind: 'IMPORT', item: x.item });
       n++; } catch (e) { fail.push(`第 ${x.n} 列：${e.message}`); } });
     DB.imports.push({ id: uid('im'), ts: now(), mode: I.mode, n });
     audit('IMPORT', `${I.mode} ${n} 筆`); UI.imp = { stage: 'done', msg: `成功 ${n} 筆` + (fail.length ? `，失敗 ${fail.length} 筆：<br>${esc(fail.join('；'))}` : '') };
