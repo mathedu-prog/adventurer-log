@@ -1807,7 +1807,7 @@ function pickBattleQs(st) {
 const BT_SEC = { 1: 45, 2: 70, 3: 100 };   // 依題目難度（★1／★2／★3）給不同作答時間
 const btSec = q => settings()['battleSec' + (q.difficulty || 2)] ?? BT_SEC[q.difficulty || 2] ?? 70;
 VIEWS.student.arena = st => {
-  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」（單局對決）：同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負。對戰只獲得夥伴 EXP 與稱號，不會得到礦石或金幣。每天最多 ${BT_MAXDAY} 場。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div>`;
+  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」（單局對決）：同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或答滿 ${DC.MAX_REG_QUESTIONS} 題（最多 ${DC.ROUND_TIME_LIMIT_SEC} 秒）就比能量分勝負。對戰只獲得夥伴 EXP 與稱號，不會得到礦石或金幣。每天最多 ${BT_MAXDAY} 場。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div>`;
   if (!c) return head + '<div class="mut sm" style="margin-top:10px">你還沒有主戰夥伴，請先到「商店」孵化一隻夥伴。</div></div>';
   const s = battleStats(st.id), left = Math.max(0, BT_MAXDAY - s.today), titles = studentTitles(st.id);
   return head + `<div class="row" style="margin:10px 0"><div>${petBox(c)}</div><div class="sp"><div class="b">${compDef(c).name} ${elemChip(c)}</div><div class="xs mut">戰力 ${statLine(c)}</div><div class="xs" style="margin-top:4px">戰技：${c.kind === 'zoo' ? BATTLE[c.line].skill : esc(compDef(c).pas)}</div></div></div>
