@@ -1807,7 +1807,7 @@ function pickBattleQs(st) {
 const BT_SEC = { 1: 45, 2: 70, 3: 100 };   // 依題目難度（★1／★2／★3）給不同作答時間
 const btSec = q => settings()['battleSec' + (q.difficulty || 2)] ?? BT_SEC[q.difficulty || 2] ?? 70;
 VIEWS.student.arena = st => {
-  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」（單局對決）：同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或答滿 ${DC.MAX_REG_QUESTIONS} 題（最多 ${DC.ROUND_TIME_LIMIT_SEC} 秒）就比能量分勝負。對戰只獲得夥伴 EXP 與稱號，不會得到礦石或金幣。每天最多 ${BT_MAXDAY} 場。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div>`;
+  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」（單局對決）：同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負；越後面傷害越高，落後時蓄力更快。對戰只獲得夥伴 EXP 與稱號，不會得到礦石或金幣。每天最多 ${BT_MAXDAY} 場。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div>`;
   if (!c) return head + '<div class="mut sm" style="margin-top:10px">你還沒有主戰夥伴，請先到「商店」孵化一隻夥伴。</div></div>';
   const s = battleStats(st.id), left = Math.max(0, BT_MAXDAY - s.today), titles = studentTitles(st.id);
   return head + `<div class="row" style="margin:10px 0"><div>${petBox(c)}</div><div class="sp"><div class="b">${compDef(c).name} ${elemChip(c)}</div><div class="xs mut">戰力 ${statLine(c)}</div><div class="xs" style="margin-top:4px">戰技：${c.kind === 'zoo' ? BATTLE[c.line].skill : esc(compDef(c).pas)}</div></div></div>
@@ -1840,11 +1840,11 @@ const GAME_CONFIG = {
   START_COUNTDOWN_MS: 2000, SCAN_COUNTDOWN_MS: 1500, MATCH_START_COUNTDOWN_SEC: 3,
   FINAL_DECISION_QUESTION_ENABLED: true,
   SCAN_OPERATION_LIMIT_MS: 3000, SCAN_PERIOD_MS: 1400, SCAN_ZONE: { P: .04, G: .10, W: .20 }, NETWORK_GRACE_MS: 5000,
-  BASE_ATTACK_DAMAGE: 16, ATTACK_MULTIPLIER: { P: 1.5, G: 1, W: .6, M: 0 }, DEFENSE_REDUCTION: { P: .8, G: .5, W: .25, M: 0 },
-  DEFENSE_CHARGE: { P: 10, G: 0, W: 0, M: 0 }, ATTACK_CHARGE: { P: 5, G: 2, W: 0, M: 0 }, STAR_CHARGE: { 1: 5, 2: 8, 3: 12 },
-  SPECIAL_BASE_DAMAGE: 50, SPECIAL_ATTACK_MULTIPLIER: { P: 1.3, G: 1, W: .6, M: 0 }, SPECIAL_DEFENSE_REDUCTION: { P: .6, G: .4, W: .2, M: 0 },
+  BASE_ATTACK_DAMAGE: 26, ATTACK_MULTIPLIER: { P: 1.5, G: 1, W: .6, M: 0 }, DEFENSE_REDUCTION: { P: .75, G: .3, W: .12, M: 0 },
+  DEFENSE_CHARGE: { P: 10, G: 0, W: 0, M: 0 }, ATTACK_CHARGE: { P: 5, G: 2, W: 0, M: 0 }, STAR_CHARGE: { 1: 8, 2: 12, 3: 16 },
+  SPECIAL_BASE_DAMAGE: 60, SPECIAL_ATTACK_MULTIPLIER: { P: 1.3, G: 1, W: .6, M: 0 }, SPECIAL_DEFENSE_REDUCTION: { P: .6, G: .4, W: .2, M: 0 },
   FINISHER_THRESHOLD: 25, FINISHER_EFFECT: { G: .5, W: .75, M: 1 }, SPECIAL_DECISION_WINDOW_SEC: 2,
-  MAX_REG_QUESTIONS: 8, OVERTIME_MAX_QUESTIONS: 3, OVERTIME_INCLUDE_IN_TIEBREAK_STATS: true,
+  MAX_REG_QUESTIONS: 0, ESC_START: 4, ESC_STEP: .1, ESC_MAX: 2, COMEBACK_GAP: 20, COMEBACK_MULT: 1.5, OVERTIME_MAX_QUESTIONS: 3, OVERTIME_INCLUDE_IN_TIEBREAK_STATS: true,
   OPENING_DICE_MAX_REROLL: 3, OPENING_SIDE_SELECTION_WINDOW_SEC: 10, SWAP_SIDES_EACH_ROUND: true,
   RECONNECT_GRACE_SEC: 15, IDLE_WARNING_QUESTION_COUNT: 2, IDLE_FORFEIT_QUESTION_COUNT: 3,
   MIN_POOL_QUESTIONS: 20, QUESTIONS_PER_ROUND_SLOT: 24,
@@ -1877,22 +1877,24 @@ const duelMod = (a, d) => {
 const duelCanSpecial = (R, A) => A.mode === 'single' && R.c[A.pri] >= 100 ? (R.e[1 - A.pri] < DC.FINISHER_THRESHOLD ? 'f' : 's') : '';
 
 /* 攻防結算（單方：z[att]=攻擊判定、z[def]=防守判定；雙重攻擊：z[i]=各自攻擊判定，先暫存再同步更新）*/
+const duelEsc = nq => Math.min(DC.ESC_MAX, 1 + Math.max(0, nq + 1 - DC.ESC_START) * DC.ESC_STEP);   // 越到後面傷害越高，避免拖戲
 function duelCombat(R, f, x) {
+  const esc = duelEsc(R.nq);
   const L = { mode: x.mode, att: x.att, sp: 'n', z: x.z.slice(), dmg: [0, 0], dc: [0, 0], blocked: false, both: false };
   if (x.mode === 'dual') {
-    [0, 1].forEach(i => { L.dmg[1 - i] = DC.BASE_ATTACK_DAMAGE * DC.ATTACK_MULTIPLIER[x.z[i]] * duelMod(f[i], f[1 - i]); L.dc[i] += DC.ATTACK_CHARGE[x.z[i]]; });
+    [0, 1].forEach(i => { L.dmg[1 - i] = DC.BASE_ATTACK_DAMAGE * DC.ATTACK_MULTIPLIER[x.z[i]] * duelMod(f[i], f[1 - i]) * esc; L.dc[i] += DC.ATTACK_CHARGE[x.z[i]]; });
     L.dmg = L.dmg.map((d, i) => dr1(Math.min(d, R.e[i])));
     R.e = [dr1(R.e[0] - L.dmg[0]), dr1(R.e[1] - L.dmg[1])];
     if (R.e[0] <= 0 && R.e[1] <= 0) { R.e = [1, 1]; L.both = true; }
   } else {
     const a = x.att, d = 1 - a, za = x.z[a], zd = x.z[d]; let dmg = 0; L.sp = x.sp === 's' || x.sp === 'f' ? x.sp : 'n';
-    if (L.sp === 's') { R.c[a] = 0; dmg = DC.SPECIAL_BASE_DAMAGE * DC.SPECIAL_ATTACK_MULTIPLIER[za] * (1 - DC.SPECIAL_DEFENSE_REDUCTION[zd]) * duelMod(f[a], f[d]); }
+    if (L.sp === 's') { R.c[a] = 0; dmg = DC.SPECIAL_BASE_DAMAGE * DC.SPECIAL_ATTACK_MULTIPLIER[za] * (1 - DC.SPECIAL_DEFENSE_REDUCTION[zd]) * duelMod(f[a], f[d]) * esc; }
     else if (L.sp === 'f') { R.c[a] = 0; if (za === 'M') dmg = 0; else if (zd === 'P') { dmg = 0; L.blocked = true; } else dmg = R.e[d] * (DC.FINISHER_EFFECT[zd] ?? 1); }
-    else dmg = DC.BASE_ATTACK_DAMAGE * DC.ATTACK_MULTIPLIER[za] * (1 - DC.DEFENSE_REDUCTION[zd]) * duelMod(f[a], f[d]);
+    else dmg = DC.BASE_ATTACK_DAMAGE * DC.ATTACK_MULTIPLIER[za] * (1 - DC.DEFENSE_REDUCTION[zd]) * duelMod(f[a], f[d]) * esc;
     L.dmg[d] = dr1(Math.min(dmg, R.e[d])); R.e[d] = dr1(R.e[d] - L.dmg[d]);
     L.dc[a] += DC.ATTACK_CHARGE[za]; L.dc[d] += DC.DEFENSE_CHARGE[zd];
   }
-  [0, 1].forEach(i => { R.c[i] = Math.min(100, dr1(R.c[i] + L.dc[i])); });
+  [0, 1].forEach(i => { if (R.e[i] + DC.COMEBACK_GAP <= R.e[1 - i]) L.dc[i] = dr1(L.dc[i] * DC.COMEBACK_MULT); R.c[i] = Math.min(100, dr1(R.c[i] + L.dc[i])); });   // 落後 20% 以上：蓄力 ×1.5
   return L;
 }
 /* 每題完整結算後：勝負、時間到、延長賽、比較答對數／平均時間、最終決勝題 */
@@ -1900,7 +1902,7 @@ function duelAfter(R, lockT) {
   const win = (w, how) => { R.done = true; R.win = w; R.how = how; };
   if (R.e[0] <= 0 || R.e[1] <= 0) return win(R.e[0] <= 0 ? 1 : 0, 'ko');
   R.nq++; const diff = R.e[0] !== R.e[1], hi = R.e[0] > R.e[1] ? 0 : 1;
-  if (R.phase === 'reg') { R.clock += lockT; const qmax = R.nq >= DC.MAX_REG_QUESTIONS; if (qmax || R.clock >= DC.ROUND_TIME_LIMIT_SEC * 1000) { if (diff) win(hi, qmax ? 'qmax' : 'time'); else { R.phase = 'ot'; R.ot = 0; } } }
+  if (R.phase === 'reg') { R.clock += lockT; const qmax = DC.MAX_REG_QUESTIONS > 0 && R.nq >= DC.MAX_REG_QUESTIONS; if (qmax || R.clock >= DC.ROUND_TIME_LIMIT_SEC * 1000) { if (diff) win(hi, qmax ? 'qmax' : 'time'); else { R.phase = 'ot'; R.ot = 0; } } }
   else if (R.phase === 'ot') {
     R.ot++; if (diff) return win(hi, 'overtime');
     if (R.ot >= DC.OVERTIME_MAX_QUESTIONS) {
@@ -1959,7 +1961,7 @@ function duelSim(m, rows, opt = {}) {
       const att = [0, 1].map(i => ((ev[i][K + '.at'] || {}).l || []).map(x => ({ t: x.t, ok: !!x.ok, a: x.a })));
       const A = duelAnswer(att); S.A = A; const star = q.difficulty || 2, gain = [0, 0];
       const lockSv = Math.max(T(fn[0]), T(fn[1]));
-      [0, 1].forEach(i => { if (A.valid[i]) { gain[i] = DC.STAR_CHARGE[star] || 5; R.c[i] = Math.min(100, R.c[i] + gain[i]); if (R.phase !== 'final') { R.nc[i]++; R.tt[i] += A.tc[i]; } } R.idle[i] = A.tried[i] ? 0 : R.idle[i] + 1; if (R.idle[i] >= DC.IDLE_WARNING_QUESTION_COUNT) S.idleWarn[i] = true; });
+      [0, 1].forEach(i => { if (A.valid[i]) { gain[i] = (DC.STAR_CHARGE[star] || 8) * (R.e[i] + DC.COMEBACK_GAP <= R.e[1 - i] ? DC.COMEBACK_MULT : 1); R.c[i] = Math.min(100, R.c[i] + gain[i]); if (R.phase !== 'final') { R.nc[i]++; R.tt[i] += A.tc[i]; } } R.idle[i] = A.tried[i] ? 0 : R.idle[i] + 1; if (R.idle[i] >= DC.IDLE_WARNING_QUESTION_COUNT) S.idleWarn[i] = true; });
       let L = null;
       if (A.mode !== 'none') {
         let sp = 'n';
@@ -2557,7 +2559,7 @@ function arHead(m, S, me) {
   FX.watch(m, S);
   const nm = arNames(m, S), need = S.need, left = S.sides && S.sides[0] === 'L' ? [0, 1] : [1, 0];   // 左右場地是競技場固定座標
   const R = S.R, rem = R && R.phase === 'reg' ? Math.max(0, DC.ROUND_TIME_LIMIT_SEC - Math.round(R.clock / 1000)) : 0;
-  const ph = !R ? '' : R.phase === 'reg' ? `第 ${Math.min(R.nq + 1, DC.MAX_REG_QUESTIONS)} / ${DC.MAX_REG_QUESTIONS} 題　剩餘 ${rem} 秒` : R.phase === 'ot' ? `延長賽 第 ${R.ot + 1} / ${DC.OVERTIME_MAX_QUESTIONS} 題` : R.phase === 'final' ? '最終決勝題' : '命運骰子';
+  const ph = !R ? '' : R.phase === 'reg' ? `第 ${R.nq + 1} 題　剩餘 ${rem} 秒${duelEsc(R.nq) > 1 ? `　🔥 激戰傷害 ×${duelEsc(R.nq).toFixed(1)}` : ''}` : R.phase === 'ot' ? `延長賽 第 ${R.ot + 1} / ${DC.OVERTIME_MAX_QUESTIONS} 題` : R.phase === 'final' ? '最終決勝題' : '命運骰子';
   return `<div class="card" style="border-color:var(--amber)"><div class="row" style="justify-content:center;gap:12px;font-size:18px"><b>${esc(nm[0])}</b><span>${arPips(S.wins[0], need)}</span><span class="mut">VS</span><span>${arPips(S.wins[1], need)}</span><b>${esc(nm[1])}</b></div>
   <div class="xs mut" style="text-align:center;margin:4px 0">第 ${S.r} 局${m.bo === 1 ? '（單局）' : '（三局兩勝）'}　${ph}${m.paused ? '　⏸ 暫停中' : ''}　<button class="btn sm" data-act="fxTog" style="padding:0 8px">✨特效：${FX.on() ? '開' : '關'}</button></div>
   <div style="display:flex;gap:6px;align-items:flex-end;background:linear-gradient(180deg,transparent 60%,rgba(255,255,255,.05));border-bottom:2px solid rgba(255,255,255,.12);padding-bottom:8px">${arFighterBox(m, S, left[0], me, left[0] ? 'var(--sky)' : 'var(--emer)', nm[left[0]], false)}<div style="font:900 22px system-ui;color:var(--amber);align-self:center;text-shadow:0 0 8px rgba(251,191,36,.6)">VS</div>${arFighterBox(m, S, left[1], me, left[1] ? 'var(--sky)' : 'var(--emer)', nm[left[1]], true)}</div></div>`;
