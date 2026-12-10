@@ -1844,7 +1844,7 @@ const GAME_CONFIG = {
   DEFENSE_CHARGE: { P: 10, G: 0, W: 0, M: 0 }, ATTACK_CHARGE: { P: 5, G: 2, W: 0, M: 0 }, STAR_CHARGE: { 1: 5, 2: 8, 3: 12 },
   SPECIAL_BASE_DAMAGE: 50, SPECIAL_ATTACK_MULTIPLIER: { P: 1.3, G: 1, W: .6, M: 0 }, SPECIAL_DEFENSE_REDUCTION: { P: .6, G: .4, W: .2, M: 0 },
   FINISHER_THRESHOLD: 25, FINISHER_EFFECT: { G: .5, W: .75, M: 1 }, SPECIAL_DECISION_WINDOW_SEC: 2,
-  OVERTIME_MAX_QUESTIONS: 3, OVERTIME_INCLUDE_IN_TIEBREAK_STATS: true,
+  MAX_REG_QUESTIONS: 8, OVERTIME_MAX_QUESTIONS: 3, OVERTIME_INCLUDE_IN_TIEBREAK_STATS: true,
   OPENING_DICE_MAX_REROLL: 3, OPENING_SIDE_SELECTION_WINDOW_SEC: 10, SWAP_SIDES_EACH_ROUND: true,
   RECONNECT_GRACE_SEC: 15, IDLE_WARNING_QUESTION_COUNT: 2, IDLE_FORFEIT_QUESTION_COUNT: 3,
   MIN_POOL_QUESTIONS: 20, QUESTIONS_PER_ROUND_SLOT: 24,
@@ -1900,7 +1900,7 @@ function duelAfter(R, lockT) {
   const win = (w, how) => { R.done = true; R.win = w; R.how = how; };
   if (R.e[0] <= 0 || R.e[1] <= 0) return win(R.e[0] <= 0 ? 1 : 0, 'ko');
   R.nq++; const diff = R.e[0] !== R.e[1], hi = R.e[0] > R.e[1] ? 0 : 1;
-  if (R.phase === 'reg') { R.clock += lockT; if (R.clock >= DC.ROUND_TIME_LIMIT_SEC * 1000) { if (diff) win(hi, 'time'); else { R.phase = 'ot'; R.ot = 0; } } }
+  if (R.phase === 'reg') { R.clock += lockT; const qmax = R.nq >= DC.MAX_REG_QUESTIONS; if (qmax || R.clock >= DC.ROUND_TIME_LIMIT_SEC * 1000) { if (diff) win(hi, qmax ? 'qmax' : 'time'); else { R.phase = 'ot'; R.ot = 0; } } }
   else if (R.phase === 'ot') {
     R.ot++; if (diff) return win(hi, 'overtime');
     if (R.ot >= DC.OVERTIME_MAX_QUESTIONS) {
@@ -2468,7 +2468,7 @@ function arStats(sid) {
 }
 
 /* ---------- 畫面元件 ---------- */
-const arHow = { ko: '能量歸零', time: '時間到，能量較高', overtime: '延長賽', count: '延長賽後答對題數較多', speed: '平均答對速度較快', final: '最終決勝題', fate: '命運骰子' };
+const arHow = { ko: '能量歸零', time: '時間到，能量較高', qmax: `答完 ${DC.MAX_REG_QUESTIONS} 題，能量較高`, overtime: '延長賽', count: '延長賽後答對題數較多', speed: '平均答對速度較快', final: '最終決勝題', fate: '命運骰子' };
 const arE = v => Math.max(0, Math.ceil(v - 1e-9));
 const arPips = (n, need) => '●'.repeat(n) + '○'.repeat(Math.max(0, need - n));
 const arSideTxt = s => s === 'L' ? '左側' : '右側';
@@ -2514,15 +2514,24 @@ FX.shield = (D, col) => {   // 格擋：護盾環亮起後碎裂成碎片
   FX.node(`left:${D.x - 60}px;top:${D.y - 70}px;width:120px;white-space:nowrap;text-align:center;font:900 18px system-ui;color:#fff;text-shadow:0 0 6px ${col},0 2px 3px #000`, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-10px)', opacity: 1, offset: .3 }, { transform: 'translateY(-36px)', opacity: 0 }], 900).textContent = '🛡️ 格擋！';
 };
 FX.push = el => { try { const c = el && el.closest('.card'); if (c) c.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' }); } catch (e) { } };
+FX.banner = (txt, col, sub) => { const n = FX.node(`left:0;right:0;top:24%;text-align:center;font:900 44px system-ui;letter-spacing:4px;color:#fff;text-shadow:0 0 14px ${col},0 0 30px ${col},0 3px 5px #000;white-space:nowrap`, [{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: .22 }, { transform: 'scale(1.06)', opacity: 1, offset: .75 }, { transform: 'scale(1.2)', opacity: 0 }], 1100); if (n) n.innerHTML = txt + (sub ? `<div style="font:700 16px system-ui;letter-spacing:1px;margin-top:2px">${sub}</div>` : ''); };
+FX.flash = (col, dur = 520) => FX.node(`left:0;top:0;right:0;bottom:0;background:radial-gradient(circle at 50% 45%,${col}cc,${col}33 55%,transparent 80%)`, [{ opacity: 0 }, { opacity: .85, offset: .18 }, { opacity: 0 }], dur);
+FX.shake = amp => { try { const e = document.querySelector('.page') || document.body; e.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${-amp}px,${amp / 2}px)` }, { transform: `translate(${amp}px,${-amp / 2}px)` }, { transform: `translate(${-amp / 2}px,${amp / 3}px)` }, { transform: 'translate(0,0)' }], { duration: 420 }); } catch (e) { } };
+FX.lunge = (A, D) => { try { const e = A.el.querySelector('[data-face]') || A.el; const dir = D.x > A.x ? 1 : -1, f = e.style.transform.includes('scaleX(-1)') ? ' scaleX(-1)' : ''; e.animate([{ transform: 'translateX(0)' + f }, { transform: `translateX(${dir * 34}px)` + f, offset: .35 }, { transform: 'translateX(0)' + f }], { duration: 420, easing: 'ease-out' }); } catch (e) { } };
+FX.tag = (P, txt, col, dy = -64) => { const n = FX.node(`left:${P.x - 70}px;top:${P.y + dy}px;width:140px;white-space:nowrap;text-align:center;font:900 20px system-ui;color:${col};text-shadow:0 0 8px ${col},0 2px 3px #000`, [{ transform: 'translateY(8px) scale(.6)', opacity: 0 }, { transform: 'translateY(-6px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translateY(-30px) scale(1)', opacity: 0 }], 900); if (n) n.textContent = txt; };
 FX.play = (L, S) => {
   if (!FX.on() || !L || !L.dmg || !S.f) return;
   const fl = S.f, el = i => fl[i] && fl[i].elem || '金', col = i => (ELEM[el(i)] || ELEM['金']).c, big = L.sp === 's' || L.sp === 'f', blocked = !!L.blocked && L.mode !== 'dual';
   const hits = L.mode === 'dual' ? [[0, 1, L.dmg[1]], [1, 0, L.dmg[0]]] : [[L.att, 1 - L.att, L.dmg[1 - L.att]]];
   hits.forEach(([a, d, dmg]) => {
     const A = FX.pt(a), D = FX.pt(d); if (!A || !D) return;
-    FX.charge(A, col(a), big);
-    setTimeout(() => FX.beam(A, D, col(a), big, blocked), 220);
-    setTimeout(() => { if (blocked) FX.shield(D, col(d)); else { FX.impact(D, col(a), el(a), dmg, big); if (big) FX.push(D.el); } }, 460);
+    const z = (L.z && L.z[a]) || 'G', fin = L.sp === 'f';
+    if (z === 'M' && !big) { FX.tag(A, 'MISS', '#94a3b8'); return; }
+    FX.lunge(A, D); FX.charge(A, col(a), big);
+    if (big) { FX.flash(fin ? '#ef4444' : col(a), fin ? 700 : 560); FX.banner(fin ? '💥 終結一擊！' : '🔥 必殺技！', fin ? '#ef4444' : col(a), fin ? '對手能量見底，全力一擊' : esc(fl[a].name)); FX.charge(A, '#fff', true); }
+    setTimeout(() => FX.beam(A, D, col(a), big, blocked), big ? 520 : 220);
+    if (big) setTimeout(() => FX.beam({ x: A.x, y: A.y - 18 }, { x: D.x, y: D.y - 18 }, '#fff', false, blocked), 600);
+    setTimeout(() => { if (blocked) FX.shield(D, col(d)); else { FX.impact(D, col(a), el(a), dmg, big); if (big) { FX.push(D.el); FX.shake(9); FX.impact(D, '#fff', el(a), '', true); } else if (z === 'P') { FX.tag(D, 'PERFECT!', '#fde047', -86); FX.spark(D, '#fde047', el(a), 10, 70); } else if (z === 'W') FX.tag(D, 'Weak', '#94a3b8', -86); } }, big ? 840 : 460);
   });
 };
 FX.watch = (m, S) => {   // 在畫面產生時呼叫：第一次看到這場只記錄目前進度（不重播舊戰況），之後出現新的結算才播放
@@ -2533,19 +2542,19 @@ FX.watch = (m, S) => {   // 在畫面產生時呼叫：第一次看到這場只�
   } catch (e) { console.error(e); }
 };
 ACT.fxTog = () => { try { localStorage.setItem(FX.KEY, FX.on() ? '0' : '1'); } catch (e) { } toast(FX.on() ? '戰鬥特效：開' : '戰鬥特效：關', 'ok'); render(); };
-function arFighterBox(m, S, i, me, col, nm) {
+function arFighterBox(m, S, i, me, col, nm, flip) {
   const f = S.f && S.f[i], R = S.R || duelNewRound(), side = S.sides ? S.sides[i] : '';
-  const em = f ? `<div style="font-size:40px">${artImg(f.art, f.em, 56)}</div>` : '<div style="font-size:40px">❔</div>';
-  return `<div data-fx="${i}" style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
+  const em = `<div style="font-size:56px;line-height:1.1;min-height:80px;display:flex;align-items:flex-end;justify-content:center"><span data-face="${i}" style="display:inline-block;${flip ? 'transform:scaleX(-1)' : ''}">${f ? artImg(f.art, f.em, 80) : '❔'}</span></div>`;
+  return `<div data-fx="${i}" style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px;${flip ? 'transform:scaleX(-1)' : ''}"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px;${flip ? 'transform:scaleX(-1)' : ''}"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
 }
 function arHead(m, S, me) {
   FX.watch(m, S);
   const nm = arNames(m, S), need = S.need, left = S.sides && S.sides[0] === 'L' ? [0, 1] : [1, 0];   // 左右場地是競技場固定座標
   const R = S.R, rem = R && R.phase === 'reg' ? Math.max(0, DC.ROUND_TIME_LIMIT_SEC - Math.round(R.clock / 1000)) : 0;
-  const ph = !R ? '' : R.phase === 'reg' ? `本局剩餘答題時間 ${rem} 秒` : R.phase === 'ot' ? `延長賽 第 ${R.ot + 1} / ${DC.OVERTIME_MAX_QUESTIONS} 題` : R.phase === 'final' ? '最終決勝題' : '命運骰子';
+  const ph = !R ? '' : R.phase === 'reg' ? `第 ${Math.min(R.nq + 1, DC.MAX_REG_QUESTIONS)} / ${DC.MAX_REG_QUESTIONS} 題　剩餘 ${rem} 秒` : R.phase === 'ot' ? `延長賽 第 ${R.ot + 1} / ${DC.OVERTIME_MAX_QUESTIONS} 題` : R.phase === 'final' ? '最終決勝題' : '命運骰子';
   return `<div class="card" style="border-color:var(--amber)"><div class="row" style="justify-content:center;gap:12px;font-size:18px"><b>${esc(nm[0])}</b><span>${arPips(S.wins[0], need)}</span><span class="mut">VS</span><span>${arPips(S.wins[1], need)}</span><b>${esc(nm[1])}</b></div>
   <div class="xs mut" style="text-align:center;margin:4px 0">第 ${S.r} 局${m.bo === 1 ? '（單局）' : '（三局兩勝）'}　${ph}${m.paused ? '　⏸ 暫停中' : ''}　<button class="btn sm" data-act="fxTog" style="padding:0 8px">✨特效：${FX.on() ? '開' : '關'}</button></div>
-  <div class="row" style="gap:10px;align-items:flex-start">${arFighterBox(m, S, left[0], me, left[0] ? 'var(--sky)' : 'var(--emer)', nm[left[0]])}${arFighterBox(m, S, left[1], me, left[1] ? 'var(--sky)' : 'var(--emer)', nm[left[1]])}</div></div>`;
+  <div style="display:flex;gap:6px;align-items:flex-end;background:linear-gradient(180deg,transparent 60%,rgba(255,255,255,.05));border-bottom:2px solid rgba(255,255,255,.12);padding-bottom:8px">${arFighterBox(m, S, left[0], me, left[0] ? 'var(--sky)' : 'var(--emer)', nm[left[0]], false)}<div style="font:900 22px system-ui;color:var(--amber);align-self:center;text-shadow:0 0 8px rgba(251,191,36,.6)">VS</div>${arFighterBox(m, S, left[1], me, left[1] ? 'var(--sky)' : 'var(--emer)', nm[left[1]], true)}</div></div>`;
 }
 function arRevInfo(m, S, rec, me) {   // 該題的正解與詳解：老師／單機從 keys，選手從後端附上的 _rv
   const k = arKeys(m); if (k && k.c[rec.qi] !== undefined) return { c: k.c[rec.qi], x: k.x[rec.qi] };
@@ -2812,13 +2821,13 @@ render = function () { _renderA(); try { arLoop(); if (document.getElementById('
    輕量化：全部用 Web Audio API 即時合成（零音檔、零 BGM、零載入）；事件由有效遊戲事件觸發，不等待音效結束。
    控制：學生個人偏好（這台裝置）＋ 老師統一設定（全班開關、最大音量、學生可否調整、僅投影幕發聲、各模式是否允許）。
    防重播：同一事件鍵只播一次（重新連線／重繪／重新同步不會重播）；同類音效 150ms 節流；最多同時 4 軌，高優先權可蓋過低優先權。 */
-const AUDIO_CONFIG = { BGM_ENABLED_V1: false, DEFAULT_VOLUME: 80, MAX_VOICES: 4, THROTTLE_MS: 150, DEDUP_KEEP: 400, MASTER_GAIN: 1 };
+const AUDIO_CONFIG = { BGM_ENABLED_V1: false, DEFAULT_VOLUME: 80, MAX_VOICES: 4, THROTTLE_MS: 150, DEDUP_KEEP: 400, MASTER_GAIN: 2.4 };
 /* 優先權：P1 大招 > P2 個人必殺 > P3 勝負 > P4 命中／Perfect > P5 答題／防守 > P6 Good／Weak／Miss／按鈕 */
 const SND = {
   S01: { n: '按鈕', p: 6, d: .05 }, S02: { n: '對戰開始', p: 5, d: .5 }, S03: { n: '倒數', p: 5, d: .1 }, S04: { n: '答對', p: 5, d: .25 }, S05: { n: '答錯', p: 5, d: .2 },
   S06: { n: '攻擊命中', p: 4, d: .3 }, S07: { n: 'Perfect', p: 4, d: .3 }, S08: { n: 'Good', p: 6, d: .2 }, S09: { n: 'Weak', p: 6, d: .2 }, S10: { n: 'Miss', p: 6, d: .2 },
   S11: { n: '蓄力', p: 5, d: .4 }, S12: { n: '個人必殺', p: 2, d: .8 }, S13: { n: '勝利', p: 3, d: 1 }, S14: { n: '失敗', p: 3, d: 1 }, S15: { n: '防守成功', p: 5, d: .25 },
-  T01: { n: '紅隊聯盟大招', p: 1, d: 1.2 }, T02: { n: '白隊聯盟大招', p: 1, d: 1.2 }, T03: { n: '全班共同大招', p: 1, d: 1.2 },
+  S16: { n: '完美重擊', p: 3, d: .6 }, S17: { n: '終結一擊', p: 1, d: 1.2 }, T01: { n: '紅隊聯盟大招', p: 1, d: 1.2 }, T02: { n: '白隊聯盟大招', p: 1, d: 1.2 }, T03: { n: '全班共同大招', p: 1, d: 1.2 },
   T04: { n: 'Boss 普通攻擊', p: 4, d: .4 }, T05: { n: 'Boss 大招警告', p: 1, d: .6 }, T06: { n: 'Boss 大招爆發', p: 1, d: 1.5 }, T07: { n: 'Boss 被擊敗', p: 1, d: 1.5 }
 };
 const Snd = {
@@ -2845,7 +2854,8 @@ const Snd = {
       this.unlock(); const ctx = this.ctx; if (!ctx) return false;
       const T = ctx.currentTime; this.voices = this.voices.filter(v => v.end > T);
       if (this.voices.length >= AUDIO_CONFIG.MAX_VOICES) { const low = this.voices.slice().sort((a, b) => b.p - a.p)[0]; if (def.p < low.p) { try { low.g.gain.cancelScheduledValues(T); low.g.gain.setTargetAtTime(0, T, .01); } catch (e) { } low.end = T; this.voices = this.voices.filter(v => v !== low); } else return false; }
-      const g = ctx.createGain(); g.gain.value = this.volume() * AUDIO_CONFIG.MASTER_GAIN; g.connect(ctx.destination);
+      if (!this.comp) { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 10; c.ratio.value = 8; c.attack.value = .003; c.release.value = .2; c.connect(ctx.destination); this.comp = c; }
+      const g = ctx.createGain(); g.gain.value = this.volume() * AUDIO_CONFIG.MASTER_GAIN; g.connect(this.comp);
       this.voices.push({ id, p: def.p, g, end: T + def.d + .05 });
       synth(ctx, g, T + .005, id); this.hist.push({ id, key: o.key || '', t }); if (this.hist.length > 80) this.hist.shift(); return true;
     } catch (e) { this.fail++; return false; }
@@ -2862,13 +2872,15 @@ function synth(ctx, out, t, id) {
     case 'S03': tone(t, 1320, .1, 'sine', .4); break;
     case 'S04': tone(t, 660, .12, 'sine', .45); tone(t + .1, 990, .15, 'sine', .45); break;
     case 'S05': tone(t, 190, .2, 'triangle', .5, 130); break;
-    case 'S06': noise(t, .15, .5, 2200, 'lowpass', 300); tone(t, 140, .3, 'sine', .6, 55); break;
+    case 'S06': noise(t, .2, .7, 2400, 'lowpass', 300); tone(t, 150, .35, 'sine', .8, 55); tone(t, 420, .12, 'square', .25, 200); break;
+    case 'S16': impact(1.25, .5, true); [1320, 1760, 2349].forEach((f, i) => tone(t + .05 + i * .06, f, .25, 'triangle', .35)); break;
+    case 'S17': impact(.6, 1.2, true); noise(t, 1, .6, 5000, 'highpass', 800); tone(t, 100, 1.1, 'sawtooth', .5, 30); [880, 660, 440].forEach((f, i) => tone(t + .1 + i * .12, f, .4, 'square', .2)); break;
     case 'S07': tone(t, 1320, .14, 'sine', .4); tone(t + .1, 1760, .2, 'triangle', .45); break;
     case 'S08': tone(t, 990, .2, 'sine', .4); break;
     case 'S09': tone(t, 330, .2, 'triangle', .3, 280); break;
     case 'S10': tone(t, 210, .18, 'square', .18, 120); break;
     case 'S11': tone(t, 300, .4, 'sine', .35, 1200); tone(t + .05, 450, .35, 'triangle', .15, 1500); break;
-    case 'S12': impact(1, .8, true); tone(t, 200, .8, 'sawtooth', .25, 900); break;
+    case 'S12': tone(t, 180, .5, 'sawtooth', .35, 1400); tone(t + .05, 360, .45, 'triangle', .3, 1800); impact(.85, 1, true); tone(t + .5, 90, .6, 'sine', .9, 35); [523, 784, 1046].forEach((f, i) => tone(t + .45 + i * .08, f, .5, 'triangle', .3)); break;
     case 'S13': [523, 659, 784, 1046].forEach((f, i) => tone(t + i * .15, f, .4, 'triangle', .4)); break;
     case 'S14': [392, 330, 262, 196].forEach((f, i) => tone(t + i * .2, f, .35, 'triangle', .35)); break;
     case 'S15': noise(t, .12, .3, 2500, 'highpass'); tone(t, 520, .25, 'sine', .4, 300); break;
@@ -2897,7 +2909,7 @@ function sndWatch(m, S, me, big) {
   for (; w.hist < S.hist.length; w.hist++) {
     const rec = S.hist[w.hist], L = rec.L, k = rec.K; if (!L) continue;
     const hit = L.dmg[0] > 0 || L.dmg[1] > 0;
-    if (L.sp === 's' || L.sp === 'f') P('S12', k + ':sp'); else if (hit) P('S06', k + ':hit');
+    if (L.sp === 'f') P('S17', k + ':sp'); else if (L.sp === 's') P('S12', k + ':sp'); else if (hit) P(L.z.some((z, ii) => z === 'P' && L.dmg[1 - ii] > 0) ? 'S16' : 'S06', k + ':hit');
     if (me >= 0) {
       const z = L.z[me]; P({ P: 'S07', G: 'S08', W: 'S09', M: 'S10' }[z], k + ':z');
       if (L.mode === 'single' && me !== L.att && (z === 'P' || z === 'G')) P('S15', k + ':def');
