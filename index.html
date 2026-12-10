@@ -2306,9 +2306,9 @@ const AWAY_NOTE = '<div class="xs mut" style="margin-top:8px">📵 作答時請�
    引擎在 p3c2_duel.js。真人對決：兩位選手各寫自己的事件列（arenaMoves.ev），後端蓋伺服器時間與答對旗標；
    影子對戰：對手那一列由本機 AI 依時間點產生。EXP 由老師確認後發放（影子對戰自動發放，沿用每日場次上限）。 */
 const arCfg = () => { const c = settings(); return { win: c.arenaWin ?? 40, lose: c.arenaLose ?? 15, maxDay: c.arenaMaxDay ?? 2 }; };
-const arMatchesOf = cid => (DB.arenaMatches || []).filter(m => m.classId === cid && !m.ghost).sort((a, b) => a.ts - b.ts);
+const arMatchesOf = cid => (DB.arenaMatches || []).filter(m => m.classId === cid && !m.ghost && m.mode !== 'room').sort((a, b) => a.ts - b.ts);
 const arLive = cid => arMatchesOf(cid).filter(m => m.status === 'live').pop() || null;
-const arMy = st => { const m = arLive(st.classId); return m && (m.p1 === st.id || m.p2 === st.id) ? m : null; };
+const arMy = st => { const m = arLive(st.classId); return m && (m.p1 === st.id || m.p2 === st.id) ? m : rmLive(st); };
 const arName = sid => studentById(sid)?.name || '?';
 const SV = { off: 0 }, svNow = () => Date.now() + SV.off;
 const duelOn = () => typeof syncOn === 'function' && syncOn();
@@ -2657,7 +2657,7 @@ function arStudentView(st) {
   const m = arMy(st); if (!m) return ''; const me = m.p1 === st.id ? 0 : 1, S = duelSimOf(m);
   if (!UI.ar || UI.ar.mid !== m.id) UI.ar = { mid: m.id, selC: null };
   const warn = S.idleWarn[me] ? '<div class="card" style="border-color:var(--red)"><b>⚠️ 你是否還在線？</b><div class="xs mut">已經連續幾題沒有作答，請回到畫面作答，否則老師會收到通知。</div></div>' : '';
-  return arHead(m, S, me) + warn + arPanel(m, S, me);
+  return arHead(m, S, me) + warn + arPanel(m, S, me) + (m.mode === 'room' ? '<div style="text-align:center;margin-top:10px"><button class="btn sm" data-act="rmLeave">離開這場對戰（不計 EXP）</button></div>' : '');
 }
 ACT.arSelC = el => { if (UI.ar) { UI.ar.selC = el.dataset.a; render(); } };
 const arMeIdx = () => { const st = meSt(); if (UI.gh) return [UI.gh.m, 0, st]; const m = st && arMy(st); return m ? [m, m.p1 === st.id ? 0 : 1, st] : [null, -1, st]; };
@@ -2673,7 +2673,7 @@ ACT.arTap = () => {
   const S = duelSimOf(mm); if (S.stage !== 'sc' || !S.wait.some(x => x.who === me) || !S.scStart) return; const el = dEl(mm, S.scStart); if (el < 0) return;
   const z = el > DC.SCAN_OPERATION_LIMIT_MS ? 'M' : duelJudge(duelScanPos(el), duelZoneCenter(`${mm.id}:${S.K}:sc`)); duelPut(mm, me, S.K + '.sc', { z, e: Math.round(el) }); render();
 };
-function arBanner(st) { const m = arMy(st); return m ? `<div class="card" style="border-color:var(--amber);background:#2a2008"><div class="row"><span style="font-size:28px">⚔️</span><div class="sp"><b>你被選為擂台選手！</b><div class="xs mut">到「競技場」開始對決</div></div><button class="btn pri sm" data-act="go" data-a="arena">前往</button></div></div>` : ''; }
+function arBanner(st) { const m = arMy(st); return m ? `<div class="card" style="border-color:var(--amber);background:#2a2008"><div class="row"><span style="font-size:28px">⚔️</span><div class="sp"><b>${m.mode === 'room' ? '你的真人對戰正在進行中' : '你被選為擂台選手！'}</b><div class="xs mut">到「競技場」開始對決</div></div><button class="btn pri sm" data-act="go" data-a="arena">前往</button></div></div>` : ''; }
 function arStatCard(st) {
   const s = arStats(st.id), last = arMatchesOf(st.classId).filter(x => x.status === 'done' && (x.p1 === st.id || x.p2 === st.id) && now() - x.ts < 900000).pop();
   if (!s.n && !last) return '';
@@ -2707,8 +2707,50 @@ function ghView(st) {
   if (S.done) { const win = S.winner === 0; end = `<div class="card" style="text-align:center"><div style="font-size:48px">${win ? '🏆' : '🛡️'}</div><h2 style="margin:6px 0;color:${win ? 'var(--amber)' : 'var(--sky)'}">${win ? '勝利！' : '這場惜敗，下次再來'}</h2><div class="xs mut">${arHow[S.rounds[0].how] || ''}</div>${G.exp ? `<div class="pos b" style="font-size:26px">+${G.exp} EXP</div><div class="xs mut">已灌注給主戰夥伴</div>` : `<div class="xs mut">${battleStats(st.id).today >= BT_MAXDAY ? '今天的場次已滿，這場不計 EXP' : '結算中…'}</div>`}${G.title ? `<div class="chip e" style="margin-top:8px">🎖️ 獲得稱號：${esc(G.title)}</div>` : ''}<button class="btn pri" style="width:100%;margin-top:12px" data-act="btDone">回競技場</button></div>`; }
   return arHead(m, S, 0) + (S.done ? end : arPanel(m, S, 0) + (S.stage === 'q' ? '' : AWAY_NOTE));
 }
+
+/* ===== 對戰房間：真人自由對戰 =====
+ * 學生開房間 → 同班同學加入 → 開打；30 秒沒人加入自動改打影子。題目由雲端現場出（答案不下發），
+ * 雙方各自領自由對戰 EXP（勝 30／敗 10，與影子對戰共用每日 3 場）。需要連線雲端。 */
+const RM_WAIT = 30000, RM_STALE = 150000, RM_LIVE_MAX = 40 * 60000;
+const rmSkip = () => UI.rmSkip || (UI.rmSkip = new Set());
+const rmRooms = cid => (DB.arenaMatches || []).filter(m => m.mode === 'room' && m.classId === cid);
+const rmFresh = m => svNow() - (m.ts || 0) < (m.status === 'wait' ? RM_STALE : RM_LIVE_MAX);
+const rmSettled = (m, sid) => rmSkip().has(m.id) || DB.transactions.some(t => t.kind === 'EXP' && t.meta && t.meta.mid === m.id && t.meta.studentId === sid);
+function rmLive(st) { return rmRooms(st.classId).find(m => m.status === 'live' && (m.p1 === st.id || m.p2 === st.id) && rmFresh(m) && !rmSettled(m, st.id)) || null; }
+const rmWait = st => rmRooms(st.classId).find(m => m.status === 'wait' && m.p1 === st.id && rmFresh(m)) || null;
+const rmOpenRooms = st => rmRooms(st.classId).filter(m => m.status === 'wait' && m.p1 !== st.id && rmFresh(m));
+const rmLobbyOn = st => syncOn() && UI.route === 'arena' && !UI.gh && !UI.rmEnd && !!activeComp(st);
+function rmLobby(st) {
+  if (!syncOn() || !activeComp(st)) return '';
+  const left = Math.max(0, BT_MAXDAY - battleStats(st.id).today), w = rmWait(st), rooms = rmOpenRooms(st);
+  if (w) { const sec = Math.max(0, Math.ceil((RM_WAIT - (svNow() - w.ts)) / 1000)); return `<div class="card" style="border-color:var(--amber)"><h3>⏳ 房間開好了，等同學加入…</h3><div class="mut sm">還有 <b id="rmCd">${sec}</b> 秒，沒人加入就自動改打影子。</div><div class="row" style="margin-top:8px"><button class="btn" data-act="rmCancel">取消房間</button><button class="btn pri" data-act="rmGhost">不等了，直接打影子</button></div></div>`; }
+  return `<div class="card"><h3>👥 真人對戰房間</h3><div class="mut sm">和同班同學真人單局對決。一樣只得夥伴 EXP，和影子對戰共用每日 ${BT_MAXDAY} 場。</div>${rooms.length ? rooms.map(m => `<div class="row" style="margin-top:8px"><span class="sp b">${esc(arName(m.p1))} 的房間</span><button class="btn sm pri" data-act="rmJoin" data-a="${m.id}" ${left ? '' : 'disabled'}>加入</button></div>`).join('') : '<div class="xs mut" style="margin-top:8px">現在沒有人開房間。</div>'}<button class="btn pri" style="width:100%;margin-top:10px" data-act="rmOpen" ${left ? '' : 'disabled'}>開房間，等同學加入</button></div>`;
+}
+let _rmSig = '', _rmGo = false;
+function rmTick(st) {   // 大廳每 0.5 秒檢查：房間清單有變才重畫；等滿 30 秒自動改打影子
+  if (!rmLobbyOn(st)) return;
+  const w = rmWait(st), sig = rmRooms(st.classId).map(m => m.id + m.status + m.p2).join() + (w ? 'w' : '');
+  if (sig !== _rmSig) { _rmSig = sig; render(); return; }
+  const cd = document.getElementById('rmCd'); if (w && cd) cd.textContent = Math.max(0, Math.ceil((RM_WAIT - (svNow() - w.ts)) / 1000));
+  if (w && !_rmGo && svNow() - w.ts >= RM_WAIT) { _rmGo = true; ACT.rmGhost().finally(() => { _rmGo = false; }); }
+}
+const rmGuard = st => { if (!st || !activeComp(st)) { toast('請先孵化主戰夥伴', 'err'); return false; } if (battleStats(st.id).today >= BT_MAXDAY) { toast(`今天已打滿 ${BT_MAXDAY} 場，明天再來！`, 'err'); return false; } return true; };
+ACT.rmOpen = async () => { const st = meSt(); if (!rmGuard(st)) return; try { toast('開房間中…'); await call('POST', 'room', { op: 'open' }); await pullNow(true); render(); } catch (e) { toast(e.code === 'GONE' || e.code === 'BUSY' || e.code === 'POOL' ? e.message : '開房間失敗：' + errMsg(e), 'err'); } };
+ACT.rmJoin = async el => { const st = meSt(); if (!rmGuard(st)) return; try { toast('加入中…'); await call('POST', 'room', { op: 'join', id: el.dataset.a }); await pullNow(true); render(); } catch (e) { toast(['GONE', 'BUSY', 'POOL', 'SELF'].includes(e.code) ? e.message : '加入失敗：' + errMsg(e), 'err'); await pullNow(true); render(); } };
+ACT.rmCancel = async () => { const st = meSt(), w = st && rmWait(st); try { if (w) await call('POST', 'room', { op: 'close', id: w.id }); await pullNow(true); } catch (e) { toast(errMsg(e), 'err'); } render(); };
+ACT.rmGhost = async () => { await ACT.rmCancel(); ACT.btStart(); };
+ACT.rmLeave = async () => { if (!await confirmBox('離開這場對戰？這場不會得到 EXP。', { ok: '離開', cls: 'bad' })) return; const m = arMy(meSt()); if (m) rmSkip().add(m.id); render(); };
+ACT.rmEndOk = () => { UI.rmEnd = null; render(); };
+function rmPay(m, S, st) {
+  const skip = rmSkip(); if (skip.has(m.id) || rmSettled(m, st.id)) return; skip.add(m.id);
+  const me = m.p1 === st.id ? 0 : 1, win = S.winner === me, cfg = settings(), date = today(), n = battleStats(st.id).today + 1, amt = clamp(win ? (cfg.battleWin ?? 30) : (cfg.battleLose ?? 10), 0, 60), opp = arName(me ? m.p1 : m.p2);
+  const wu = S.hist.filter(h => !h.A.valid[me] && h.att[me].length).map(h => h.q.unit).join('|'), tm = S.hist.filter(h => h.A.valid[me]).map(h => `${h.q.difficulty || 2}:${Math.round(h.A.tc[me] / 1000)}`).join('|');
+  let exp = 0; if (n <= BT_MAXDAY && activeComp(st)) run(() => { const tx = grantExp(st, amt, `自由對戰（真人）：${win ? '勝' : '敗'}（${opp}）`, `FB:${st.id}:${date}:${n}`, { date, battle: 'free', win, n, mid: m.id, human: 1, wu, tm }, `FB_${st.id}_${date}_${n}`); if (tx) exp = amt; });
+  UI.rmEnd = { win, exp, opp, capped: n > BT_MAXDAY }; render();
+}
+function rmEndView(st) { const E = UI.rmEnd; return `<div class="card" style="text-align:center"><div style="font-size:48px">${E.win ? '🏆' : '🛡️'}</div><h2 style="margin:6px 0;color:${E.win ? 'var(--amber)' : 'var(--sky)'}">${E.win ? '勝利！' : '這場惜敗'}</h2><div class="mut sm">對手：${esc(E.opp)}</div><div style="margin-top:8px">${E.exp ? `<span class="chip e">夥伴 +${E.exp} EXP</span>` : `<span class="chip">${E.capped ? `今天已打滿 ${BT_MAXDAY} 場，這場不計 EXP` : '這場沒有 EXP'}</span>`}</div><button class="btn pri" style="margin-top:12px" data-act="rmEndOk">回競技場</button></div>`; }
 const _btIntro = VIEWS.student.arena;
-VIEWS.student.arena = st => UI.gh ? ghView(st) : (arMy(st) ? arStudentView(st) : arStatCard(st) + _btIntro(st));
+VIEWS.student.arena = st => UI.gh ? ghView(st) : UI.rmEnd ? rmEndView(st) : (arMy(st) ? arStudentView(st) : arStatCard(st) + rmLobby(st) + _btIntro(st));
 const _arenaT3 = VIEWS.teacher.arena;
 VIEWS.teacher.arena = () => (UI.bigAr && arLive(curCls())) ? arTeacherCard() : arTeacherCard() + _arenaT3();
 const _homeS3 = VIEWS.student.home;
@@ -2716,7 +2758,7 @@ VIEWS.student.home = st => arBanner(st) + _homeS3(st);
 
 /* ---------- 迴圈：自動事件、計時顯示、掃描條動畫、同步 ---------- */
 let _arT = 0, _arN = 0, _arRaf = 0, _arSig = '';
-function arWanted() { if (!SES) return false; if (SES.role === 'teacher') return DB.classes.some(c => arLive(c.id)); const st = meSt(); return !!UI.gh || (!!st && !!arMy(st)); }
+function arWanted() { if (!SES) return false; if (SES.role === 'teacher') return DB.classes.some(c => arLive(c.id)); const st = meSt(); return !!UI.gh || (!!st && (!!arMy(st) || rmLobbyOn(st))); }
 const arSig = (m, S) => [S.stage, S.K, S.hist.length, S.wins.join(), S.wait.map(x => x.who + x.key).join(), S.done, m.paused, S.dice.length, S.fate.length, S.rounds.length, S.qStart ? Math.floor(Math.max(0, dEl(m, S.qStart)) / 1000) : '', S.stage === 'q' || S.stage === 'sc' || S.stage === 'sp' || S.stage === 'side' ? Math.floor(Math.abs(dEl(m, S.stage === 'sc' ? S.scStart : S.stage === 'sp' ? S.spStart : S.qStart || 0)) / 1000) : ''].join('|');
 function arScanAnim() {
   cancelAnimationFrame(_arRaf); const mk = document.getElementById('scMk'); if (!mk) return;
@@ -2731,7 +2773,7 @@ function arLoop() {
     _arN++; let m = null, me = -1;
     try {
       if (UI.gh) { m = UI.gh.m; me = 0; ghostDrive(m); duelAuto(m, 0, duelSimOf(m)); if (!UI.gh.paid && duelSimOf(m).done) ghFinish(); }
-      else if (SES.role === 'student') { const st = meSt(); m = st && arMy(st); if (m) { me = m.p1 === st.id ? 0 : 1; duelAuto(m, me, duelSimOf(m)); } }
+      else if (SES.role === 'student') { const st = meSt(); m = st && arMy(st); if (m) { me = m.p1 === st.id ? 0 : 1; duelAuto(m, me, duelSimOf(m)); if (m.mode === 'room' && duelSimOf(m).done) rmPay(m, duelSimOf(m), st); } else if (st) rmTick(st); }
       else { const cid = curCls(), t = cid && arLive(cid); if (t) m = t; }
       if (m) { const S = duelSimOf(m); try { sndWatch(m, S, me, SES.role === 'teacher' && !!UI.bigAr && !UI.gh); } catch (e) { } const sig = arSig(m, S); if (sig !== _arSig) { _arSig = sig; render(); } else { const q = document.getElementById('arq'); if (q && S.qStart) q.textContent = Math.max(0, DC.ANSWER_TIME_LIMIT_SEC - Math.floor(dEl(m, S.qStart) / 1000)); } }
     } catch (e) { console.error(e); }
