@@ -53,6 +53,17 @@ h1,h2,h3{margin:0}
 .btn.pri{background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1c1100;border-color:var(--amber2);font-weight:700}
 .btn.ok{background:#065f46;border-color:var(--emer)}.btn.bad{background:#7f1d1d;border-color:var(--red)}
 .btn.sm{padding:4px 9px;min-height:30px;font-size:13px}.btn[disabled]{opacity:.45;cursor:not-allowed}
+.ugsem{margin:14px 0 6px;padding:5px 10px;border-radius:8px;background:var(--s2);font-weight:700;font-size:13px;color:var(--txt,#fff)}
+.ugch{margin:8px 0;border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden}
+.ugh{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,.04)}
+.ugname{flex:1;font-weight:700;font-size:13px}
+.ugcnt{font-size:12px;color:var(--mut);background:var(--s2);border-radius:99px;padding:1px 8px}
+.ugl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.ugr{display:flex;align-items:center;gap:8px;padding:5px 10px;margin:0;min-height:0;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;font-size:13px}
+.ugr input{width:18px;height:18px;flex:none}
+.ugt{flex:1;line-height:1.35}
+.ugn{font-size:11px;color:var(--mut);white-space:nowrap}
+.ugr:has(input:checked){background:rgba(16,185,129,.18);box-shadow:inset 3px 0 0 var(--emer)}
 .chip:has(input:checked){background:rgba(16,185,129,.25);color:var(--txt,#fff);box-shadow:inset 0 0 0 1px var(--emer)}
 .chip{display:inline-flex;gap:4px;align-items:center;padding:2px 9px;border-radius:99px;background:var(--s2);font-size:12px;color:var(--mut)}
 .chip.a{background:#422006;color:var(--amber)}.chip.s{background:#082f49;color:var(--sky)}.chip.e{background:#022c22;color:var(--emer)}.chip.r{background:#450a0a;color:var(--red)}.chip.v{background:#2e1065;color:var(--vio)}
@@ -3903,11 +3914,11 @@ ACT.ledCsv = () => { const rows = [['時間', '帳戶', '幣別', '金額', '類
 const lgrades = () => [7, 8, 9].filter(g => gradeClasses(g).length);
 const lgSel = () => { const gs = lgrades(); if (!gs.includes(UI.lg)) UI.lg = gs[0] || 0; return UI.lg; };
 const unitGrid = (g, cls, chk) => { const cnt = {}; allQuestions().filter(q => q.grade === g).forEach(q => cnt[q.unit] = (cnt[q.unit] || 0) + 1);
-  const chip = (u, lab, ch) => `<label class="chip" style="cursor:pointer;${cnt[u] ? '' : 'opacity:.55'}" title="${cnt[u] ? cnt[u] + ' 題' : '題庫準備中'}"><input type="checkbox" class="${cls}" data-g="${g}" data-ch="${ch}" value="${esc(u)}" ${chk.includes(u) ? 'checked' : ''}> ${lab}<span class="xs mut"> ${cnt[u] || 0}</span></label>`;
+  const chip = (u, lab, ch) => `<label class="ugr" style="${cnt[u] ? '' : 'opacity:.55'}" title="${cnt[u] ? cnt[u] + ' 題' : '題庫準備中'}"><input type="checkbox" class="${cls}" data-g="${g}" data-ch="${ch}" value="${esc(u)}" ${chk.includes(u) ? 'checked' : ''}><span class="ugt">${lab}</span><span class="ugn">${cnt[u] || 0} 題</span></label>`;
   let h = '';
-  CURR.filter(b => b.g === g).forEach(b => { h += `<div class="xs b" style="margin-top:10px">${g} 年級・${b.sem}學期</div>`; b.ch.forEach(([cn, secs], ci) => { const key = g + b.sem + (ci + 1);
-    h += `<div class="row" style="margin-top:4px"><span class="xs b" style="flex-basis:100%">第 ${ci + 1} 章　${esc(cn)}　<span class="chip" style="padding:0 6px" data-chn="${key}">${secs.filter((sn, si) => chk.includes(currUnit(b.sem, ci + 1, si + 1, sn))).length}/${secs.length}</span>　<button type="button" class="btn sm" data-act="unitChap" data-a="${cls}|${key}" style="padding:1px 8px">整章勾選／取消</button></span>${secs.map((sn, si) => chip(currUnit(b.sem, ci + 1, si + 1, sn), `${ci + 1}-${si + 1} ${esc(sn)}`, key)).join('')}</div>`; }); });
-  const ex = allUnits(g).filter(u => !(u in CURR_IDX)); if (ex.length) h += `<div class="xs b" style="margin-top:10px">綜合／延伸</div><div class="row">${ex.map(u => chip(u, esc(u), g + 'x')).join('')}</div>`;
+  CURR.filter(b => b.g === g).forEach(b => { h += `<div class="ugsem">${g} 年級・${b.sem}學期</div>`; b.ch.forEach(([cn, secs], ci) => { const key = g + b.sem + (ci + 1);
+    h += `<div class="ugch"><div class="ugh"><span class="ugname">第 ${ci + 1} 章　${esc(cn)}</span><span class="ugcnt" data-chn="${key}">${secs.filter((sn, si) => chk.includes(currUnit(b.sem, ci + 1, si + 1, sn))).length}/${secs.length}</span><button type="button" class="btn sm" data-act="unitChap" data-a="${cls}|${key}" style="padding:2px 10px">整章全選／取消</button></div><div class="ugl">${secs.map((sn, si) => chip(currUnit(b.sem, ci + 1, si + 1, sn), `${ci + 1}-${si + 1} ${esc(sn)}`, key)).join('')}</div></div>`; }); });
+  const ex = allUnits(g).filter(u => !(u in CURR_IDX)); if (ex.length) h += `<div class="ugsem">綜合／延伸</div><div class="ugch"><div class="ugl">${ex.map(u => chip(u, esc(u), g + 'x')).join('')}</div></div>`;
   return h; };
 function pgStat(g, chk) {   // 進度摘要：已教幾個、教到哪、中間有沒有漏勾
   const L = CURR_LIST.filter(x => x.g === g), set = new Set(chk), n = allUnits(g).filter(u => set.has(u)).length, tot = allUnits(g).length;
