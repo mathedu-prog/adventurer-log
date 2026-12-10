@@ -303,6 +303,7 @@ const SHOP_DEFAULT = [
   { id: 'g_seat', cur: 'GOLD', name: '同桌夥伴指定券', desc: '下次換座位時指定鄰座', price: 180, type: 'consumable', scope: 'student', icon: 'users', active: true },
   { id: 'g_half', cur: 'GOLD', name: '作業減免半價券', desc: '一般作業減半（段考訂正不適用）', price: 250, type: 'consumable', scope: 'student', icon: 'pen', active: true },
   { id: 'o_helmet', cur: 'ORE', name: '礦工安全帽', desc: '上課前「整備」帶上；挖礦時被老師提醒（聲音、離位…），抵擋一次，該次礦石不減半', price: 20, type: 'consumable', scope: 'student', icon: 'shield', active: true },
+  { id: 'o_move', cur: 'ORE', name: '動動卡', desc: '完成任務後，可持卡站起來伸展 2 分鐘（或到教室後方站著寫）；亮出憑證給老師核銷', price: 12, type: 'consumable', scope: 'student', icon: 'zap', active: true },
   { id: 'o_frame', cur: 'ORE', name: '公會榮譽徽章框', desc: '黃金史詩頭像框', price: 140, type: 'passive', scope: 'student', icon: 'star', active: true },
   { id: 'o_pickaxe', cur: 'ORE', name: '精鋼礦鎬', desc: '永久：每個上課日第一次挖礦額外 +1 礦石', price: 180, type: 'passive', scope: 'student', icon: 'pick', active: true },
   { id: 'o_revive', cur: 'ORE', name: '免死金牌', desc: '（已停用）提問單改為隨時可交，不再需要', price: 140, type: 'consumable', scope: 'student', icon: 'bell', active: false },
@@ -402,6 +403,10 @@ function migrate() {   // 補齊舊版缺漏欄位
     if (!DB.shopItems.some(i => i.id === 'o_helmet')) DB.shopItems.push({ ...SHOP_DEFAULT.find(i => i.id === 'o_helmet'), stock: null, _u: now() });
     DB.shopItems.forEach(i => { if (i.id === 'g_talisman' && /^抵擋一次妖獸攻擊/.test(i.desc)) { i.desc = SHOP_DEFAULT.find(x => x.id === 'g_talisman').desc; touch(i); } });
     DB.meta.cfg.cat5 = true; touch(DB.meta);
+  }
+  if (!DB.meta.cfg.cat6) {   // v3.58：動動卡
+    if (!DB.shopItems.some(i => i.id === 'o_move')) DB.shopItems.push({ ...SHOP_DEFAULT.find(i => i.id === 'o_move'), stock: null, _u: now() });
+    DB.meta.cfg.cat6 = true; touch(DB.meta);
   }
   if (!DB.meta.cfg.cat3) {   // v3.9：提問單改為「進度包」制，免死金牌停用
     DB.shopItems.forEach(i => { if (i.id === 'o_revive' && i.active) { i.active = false; i.desc = '（已停用）提問單改為隨時可交，不再需要'; touch(i); } });
