@@ -81,6 +81,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 /* 極速點名網格 */
 .sbd{display:grid;gap:6px}.sbd .seat,.sbd .sempty{min-height:58px;min-width:0;padding:4px 2px}.sempty{border:1px dashed rgba(255,255,255,.18);border-radius:10px;background:transparent;color:var(--mut);font-size:11px;display:flex;align-items:center;justify-content:center}
 .sbd .seat .nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbd .seat.sel{outline:3px solid var(--amber);outline-offset:1px}.sbd .sempty.tgt{border-color:var(--amber);color:var(--amber)}
+.sbd>div>.seat,.sbd>div>.sempty{width:100%;box-sizing:border-box}
 .sbstage{text-align:center;font-size:12px;padding:3px;border-radius:8px;background:var(--s2);color:var(--mut);margin:4px 0}
 .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
 .seat{border:1px solid var(--s3);background:#0b1220;border-radius:12px;padding:8px 4px;text-align:center;min-height:74px;user-select:none;position:relative}
@@ -3416,30 +3417,43 @@ ACT.ptsStep = el => { UI.pts = UI.pts || {}; UI.pts[UI.task] = Math.max(1, curPt
 /* ---------- 座位表（可照教室座位排；老師端專用，每班一份） ---------- */
 const seatMapOf = cid => { const M = (classById(cid) || {}).seatMap; return M && M.cells && Object.keys(M.cells).length ? M : null; };
 const seatXY = (M, dr, dc) => M.flip ? [M.rows - 1 - dr, M.cols - 1 - dc] : [dr, dc];
+const SG_CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'], SG_COL = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#2dd4bf', '#facc15', '#60a5fa', '#f97316'];
+const sgNum = name => { const m = String(name || '').match(/第\s*([一二三四五六七八九十]|\d+)\s*組/); return m ? (SG_CN.indexOf(m[1]) > 0 ? SG_CN.indexOf(m[1]) : int(m[1])) : 0; };
+const sgName = n => '第' + SG_CN[n] + '組';
+const sgGroupOf = (cid, n) => DB.groups.find(g => g.classId === cid && !g.deleted && sgNum(g.name) === n);
+const sgCell = (inner, g) => g ? `<div style="border-radius:12px;padding:2px;background:${SG_COL[g - 1]}26;box-shadow:0 0 0 1px ${SG_COL[g - 1]}88">${inner}</div>` : `<div>${inner}</div>`;
+const sgLegend = (reg, cells, by) => { const ns = [...new Set(Object.values(reg))].sort((a, b) => a - b); return ns.length ? `<div class="row xs" style="margin:6px 0">${ns.map(n => `<span class="chip" style="box-shadow:inset 0 0 0 1px ${SG_COL[n - 1]};color:${SG_COL[n - 1]}">${sgName(n)}・${Object.keys(cells).filter(k => reg[k] === n && by.get(cells[k])).length} 人</span>`).join('')}</div>` : ''; };
 function seatBoard(cid, btn) {   // btn(s) → 該學生的按鈕 HTML；沒設定座位表就維持原本依座號排列
   const ss = classStudents(cid), M = seatMapOf(cid);
   if (!M) return `<div class="roster">${ss.map(btn).join('')}</div><div class="xs mut" style="margin-top:6px">想照教室座位排？ <button class="btn sm" data-act="seatEdit">🪑 設定座位表</button></div>`;
-  const by = new Map(ss.map(x => [x.id, x])), placed = new Set(); let h = `<div class="sbstage">${M.flip ? '▲ 教室後方' : '▲ 講台'}　<button class="btn sm" data-act="seatEdit" style="padding:1px 8px">🪑 調整座位表</button></div><div class="sbd" style="grid-template-columns:repeat(${M.cols},minmax(0,1fr))">`;
-  for (let dr = 0; dr < M.rows; dr++) for (let dc = 0; dc < M.cols; dc++) { const [r, c] = seatXY(M, dr, dc), st = by.get(M.cells[r + ',' + c]); if (st) placed.add(st.id); h += st ? btn(st) : '<div class="sempty"></div>'; }
+  const by = new Map(ss.map(x => [x.id, x])), placed = new Set(), reg = M.regions || {}; let h = `<div class="sbstage">${M.flip ? '▲ 教室後方' : '▲ 講台'}　<button class="btn sm" data-act="seatEdit" style="padding:1px 8px">🪑 調整座位表</button></div>${sgLegend(reg, M.cells, by)}<div class="sbd" style="grid-template-columns:repeat(${M.cols},minmax(0,1fr))">`;
+  for (let dr = 0; dr < M.rows; dr++) for (let dc = 0; dc < M.cols; dc++) { const [r, c] = seatXY(M, dr, dc), k = r + ',' + c, st = by.get(M.cells[k]); if (st) placed.add(st.id); h += sgCell(st ? btn(st) : '<div class="sempty"></div>', reg[k]); }
   h += '</div>'; const rest = ss.filter(x => !placed.has(x.id));
   return h + (rest.length ? `<div class="xs mut" style="margin-top:10px">尚未排位（${rest.length} 人）</div><div class="roster" style="margin-top:4px">${rest.map(btn).join('')}</div>` : '');
 }
 function seatEditor() {
   const E = UI.seatEd, ss = classStudents(E.cid), by = new Map(ss.map(x => [x.id, x])), M = { cols: E.cols, rows: E.rows, flip: E.flip }, placed = new Set(Object.values(E.cells)), rest = ss.filter(x => !placed.has(x.id));
-  const sel = E.sel; let h = `<div class="card"><h3>🪑 座位表設定（${esc((classById(E.cid) || {}).name || '')}）</h3>
+  const sel = E.sel, gm = E.gmode; let h = `<div class="card"><h3>🪑 座位表設定（${esc((classById(E.cid) || {}).name || '')}）</h3>
   <div class="row"><label class="xs">欄數</label><input type="number" min="1" max="12" value="${E.cols}" style="width:64px" data-chg="seatDim" data-a="cols"><label class="xs">列數</label><input type="number" min="1" max="10" value="${E.rows}" style="width:64px" data-chg="seatDim" data-a="rows"><button class="btn sm" data-act="seatFlip">${E.flip ? '上方＝教室後方' : '上方＝講台'}（點此切換）</button></div>
-  <div class="xs mut" style="margin-top:6px">操作：點一位學生（變黃框）→ 再點要放的格子；點到有人的格子會互換；點「尚未排位」區的學生，可把已選的人移回待排。這張圖只有老師看得到。</div>
+  <div class="row" style="margin-top:8px"><button class="btn sm ${gm ? '' : 'pri'}" data-act="seatMode" data-a="0">① 排學生</button><button class="btn sm ${gm ? 'pri' : ''}" data-act="seatMode" data-a="1">② 劃分小組</button><button class="btn sm" data-act="seatTpl">套用範本：5 組（上排 3 組、下排 2 組）</button></div>
+  ${gm ? `<div class="xs mut" style="margin-top:6px">先選一個組別，再依序點「左上角」「右下角」兩格，就會把這個長方形範圍劃給該組（再點同範圍可換組或用橡皮擦清除）。存檔時，座位在該範圍內的同學會自動進入該組。</div><div class="row" style="margin-top:6px"><label class="xs">組數</label><input type="number" min="1" max="10" value="${E.gn}" style="width:60px" data-chg="seatGn">${Array.from({ length: E.gn }, (_, i) => `<button class="btn sm" data-act="seatGsel" data-a="${i + 1}" style="${E.gsel === i + 1 ? `background:${SG_COL[i]};color:#000` : `box-shadow:inset 0 0 0 1px ${SG_COL[i]};color:${SG_COL[i]}`}">${sgName(i + 1)}</button>`).join('')}<button class="btn sm" data-act="seatGsel" data-a="0" style="${E.gsel === 0 ? 'background:#94a3b8;color:#000' : ''}">橡皮擦</button></div>` : `<div class="xs mut" style="margin-top:6px">操作：點一位學生（黃框）→ 再點要放的格子；點到有人的格子會互換；點「尚未排位」區的學生，可把已選的人移回待排。</div>`}
   <div class="row" style="margin-top:8px"><button class="btn sm" data-act="seatAuto">依座號自動排</button><button class="btn sm" data-act="seatClear">全部清空</button><span class="sp"></span><button class="btn" data-act="seatCancel">取消</button><button class="btn pri" data-act="seatSave">儲存座位表</button></div></div>
-  <div class="card"><div class="sbstage">${E.flip ? '▲ 教室後方' : '▲ 講台'}</div><div class="sbd" style="grid-template-columns:repeat(${E.cols},minmax(0,1fr))">`;
-  for (let dr = 0; dr < E.rows; dr++) for (let dc = 0; dc < E.cols; dc++) { const [r, c] = seatXY(M, dr, dc), k = r + ',' + c, st = by.get(E.cells[k]);
-    h += st ? `<button class="seat ${sel && sel.sid === st.id ? 'sel' : ''}" data-act="seatPick" data-a="c:${k}"><div class="no">${st.seat}</div><div class="nm">${esc(st.name)}</div></button>` : `<button class="sempty ${sel ? 'tgt' : ''}" data-act="seatPick" data-a="c:${k}">${sel ? '放這裡' : ''}</button>`; }
+  <div class="card"><div class="sbstage">${E.flip ? '▲ 教室後方' : '▲ 講台'}</div>${sgLegend(E.regions, E.cells, by)}<div class="sbd" style="grid-template-columns:repeat(${E.cols},minmax(0,1fr))">`;
+  for (let dr = 0; dr < E.rows; dr++) for (let dc = 0; dc < E.cols; dc++) { const [r, c] = seatXY(M, dr, dc), k = r + ',' + c, st = by.get(E.cells[k]), g = E.regions[k], act = gm ? 'seatPaint' : 'seatPick', corner = gm && E.corner === k;
+    const lab = g ? `<div style="font-size:10px;opacity:.8;color:${SG_COL[g - 1]}">${sgName(g)}</div>` : '';
+    h += sgCell(st ? `<button class="seat ${!gm && sel && sel.sid === st.id ? 'sel' : ''} ${corner ? 'sel' : ''}" data-act="${act}" data-a="${gm ? k : 'c:' + k}"><div class="no">${st.seat}</div><div class="nm">${esc(st.name)}</div></button>` : `<button class="sempty ${!gm && sel ? 'tgt' : ''} ${corner ? 'tgt' : ''}" data-act="${act}" data-a="${gm ? k : 'c:' + k}" style="width:100%;flex-direction:column">${!gm && sel ? '放這裡' : lab}</button>`, g); }
   h += `</div></div><div class="card"><b class="sm">尚未排位（${rest.length} 人）</b><div class="roster" style="margin-top:6px">${rest.map(st => `<button class="seat ${sel && sel.sid === st.id ? 'sel' : ''}" data-act="seatPick" data-a="p:${st.id}"><div class="no">${st.seat}</div><div class="nm">${esc(st.name)}</div></button>`).join('') || '<span class="xs mut">全部都排好了</span>'}</div></div>`;
   return h;
 }
-ACT.seatEdit = () => { const cid = curCls(), M = (classById(cid) || {}).seatMap; UI.seatEd = { cid, cols: M ? M.cols : 6, rows: M ? M.rows : 5, flip: !!(M && M.flip), cells: M ? { ...M.cells } : {}, sel: null }; render(); };
+ACT.seatEdit = () => { const cid = curCls(), M = (classById(cid) || {}).seatMap, reg = M && M.regions ? { ...M.regions } : {}; UI.seatEd = { cid, cols: M ? M.cols : 6, rows: M ? M.rows : 5, flip: !!(M && M.flip), cells: M ? { ...M.cells } : {}, regions: reg, gn: Math.max(5, ...Object.values(reg)), gmode: false, gsel: 1, corner: null, sel: null }; render(); };
+ACT.seatMode = el => { UI.seatEd.gmode = el.dataset.a === '1'; UI.seatEd.sel = null; UI.seatEd.corner = null; render(); };
+ACT.seatGsel = el => { UI.seatEd.gsel = int(el.dataset.a); UI.seatEd.corner = null; render(); };
+ACT.seatGn = el => { const E = UI.seatEd; E.gn = clamp(int(el.value) || 1, 1, 10); Object.keys(E.regions).forEach(k => { if (E.regions[k] > E.gn) delete E.regions[k]; }); if (E.gsel > E.gn) E.gsel = 1; render(); };
+ACT.seatPaint = el => { const E = UI.seatEd, k = el.dataset.a; if (!E.corner) { E.corner = k; return render(); } const [r1, c1] = E.corner.split(',').map(Number), [r2, c2] = k.split(',').map(Number); for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) { if (E.gsel > 0) E.regions[r + ',' + c] = E.gsel; else delete E.regions[r + ',' + c]; } E.corner = null; render(); };
+ACT.seatTpl = () => { const E = UI.seatEd; E.cols = 6; E.rows = 5; E.flip = false; E.gn = 5; E.regions = {}; const box = (g, r1, r2, c1, c2) => { for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) E.regions[r + ',' + c] = g; }; box(3, 0, 2, 0, 1); box(2, 0, 2, 2, 3); box(1, 0, 2, 4, 5); box(5, 3, 4, 0, 2); box(4, 3, 4, 3, 5); Object.keys(E.cells).forEach(k => { const [r, c] = k.split(',').map(Number); if (r >= 5 || c >= 6) delete E.cells[k]; }); E.sel = null; E.corner = null; toast('已套用範本：圖左到右、上排為第三、二、一組，下排為第五、四組', 'ok'); render(); };
 ACT.seatCancel = () => { UI.seatEd = null; render(); };
 ACT.seatFlip = () => { UI.seatEd.flip = !UI.seatEd.flip; render(); };
-ACT.seatDim = el => { const E = UI.seatEd, k = el.dataset.a, v = clamp(int(el.value) || 1, 1, k === 'cols' ? 12 : 10); E[k] = v; Object.keys(E.cells).forEach(key => { const [r, c] = key.split(',').map(Number); if (r >= E.rows || c >= E.cols) delete E.cells[key]; }); E.sel = null; render(); };
+ACT.seatDim = el => { const E = UI.seatEd, k = el.dataset.a, v = clamp(int(el.value) || 1, 1, k === 'cols' ? 12 : 10); E[k] = v; Object.keys(E.cells).forEach(key => { const [r, c] = key.split(',').map(Number); if (r >= E.rows || c >= E.cols) delete E.cells[key]; }); Object.keys(E.regions).forEach(key => { const [r, c] = key.split(',').map(Number); if (r >= E.rows || c >= E.cols) delete E.regions[key]; }); E.sel = null; render(); };
 ACT.seatAuto = () => { const E = UI.seatEd, ss = classStudents(E.cid); E.cells = {}; ss.forEach((st, i) => { const r = Math.floor(i / E.cols); if (r < E.rows) E.cells[r + ',' + (i % E.cols)] = st.id; }); if (ss.length > E.cols * E.rows) toast('格子不夠，請增加欄數或列數', 'err'); E.sel = null; render(); };
 ACT.seatClear = () => { UI.seatEd.cells = {}; UI.seatEd.sel = null; render(); };
 ACT.seatPick = el => {
@@ -3451,7 +3465,24 @@ ACT.seatPick = el => {
   if (here && sel.from === 'c') E.cells[sel.key] = here; else if (sel.from === 'c') delete E.cells[sel.key];
   E.cells[key] = sel.sid; E.sel = null; render();
 };
-ACT.seatSave = () => { const E = UI.seatEd, c = classById(E.cid); if (!c) return; run(() => { c.seatMap = { cols: E.cols, rows: E.rows, flip: E.flip, cells: { ...E.cells } }; touch(c); audit('SEATMAP', `${c.name} ${E.cols}×${E.rows}（${Object.keys(E.cells).length} 人）`); UI.seatEd = null; }, '座位表已儲存'); };
+ACT.seatSave = async () => {
+  const E = UI.seatEd, c = classById(E.cid); if (!c) return; const cid = E.cid;
+  const want = []; Object.keys(E.cells).forEach(k => { const g = E.regions[k], st = studentById(E.cells[k]); if (g && st) want.push([st, g]); });
+  const chg = want.filter(([st, g]) => sgNum((groupById(st.groupId) || {}).name) !== g);
+  let settle = false;
+  if (chg.length) {
+    const plan = settlePlan(cid), hasTower = DB.inventory.some(x => x.itemId === 'o_tower' && cardLive(x)), oldG = chg.filter(([st]) => st.groupId).length;
+    const fields = oldG && (plan.length || hasTower) ? [{ k: 't', label: `小組公庫共 ${plan.reduce((a, p) => a + p.have, 0)} 礦石，換組前要怎麼處理？`, type: 'select', value: 'settle', options: [['settle', '先均分給現任組員、餘數歸零、拆除水晶塔，再換組（建議）'], ['keep', '不結算，公庫與水晶塔留在原小組']] }] : [];
+    const names = [...new Set(chg.map(([, g]) => sgName(g)))].map(n => n).join('、');
+    const f = await formBox('座位表 → 同步小組', fields, '儲存並更新小組', `<div class="xs mut">座位表上有 ${chg.length} 位同學的小組要改成座位所在的組別（${names}）。學生頁的「小組」欄會同步更新；座位沒在小組範圍內的同學不受影響。</div>`); if (!f) return; settle = f.t === 'settle';
+  }
+  run(() => {
+    if (settle) settleRun(cid, { demolish: true });
+    c.seatMap = { cols: E.cols, rows: E.rows, flip: E.flip, cells: { ...E.cells }, regions: { ...E.regions } }; touch(c);
+    chg.forEach(([st, g]) => { let go = sgGroupOf(cid, g); if (!go) { go = touch({ id: uid('g'), classId: cid, name: sgName(g) }); DB.groups.push(go); } st.groupId = go.id; touch(st); });
+    audit('SEATMAP', `${c.name} ${E.cols}×${E.rows}（${Object.keys(E.cells).length} 人）${chg.length ? '，同步小組 ' + chg.length + ' 人' : ''}`); UI.seatEd = null;
+  }, chg.length ? `座位表已儲存，${chg.length} 位同學的小組已同步` : '座位表已儲存');
+};
 ACT.seatTap = async el => {
   const sid = el.dataset.a, tid = curSlot(), st = studentById(sid), task = taskById(tid);
   const inp = $('#ptsIn'); if (inp) ACT.ptsSet(inp);
