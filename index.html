@@ -408,6 +408,11 @@ function migrate() {   // 補齊舊版缺漏欄位
     if (!DB.shopItems.some(i => i.id === 'o_move')) DB.shopItems.push({ ...SHOP_DEFAULT.find(i => i.id === 'o_move'), stock: null, _u: now() });
     DB.meta.cfg.cat6 = true; touch(DB.meta);
   }
+  if (!DB.meta.cfg.cat7) {   // v3.58.1：動動卡排在安全帽下面
+    const mv = DB.shopItems.findIndex(i => i.id === 'o_move');
+    if (mv >= 0) { const [it] = DB.shopItems.splice(mv, 1); const h = DB.shopItems.findIndex(i => i.id === 'o_helmet'); DB.shopItems.splice(h >= 0 ? h + 1 : DB.shopItems.length, 0, it); }
+    DB.meta.cfg.cat7 = true; touch(DB.meta);
+  }
   if (!DB.meta.cfg.cat3) {   // v3.9：提問單改為「進度包」制，免死金牌停用
     DB.shopItems.forEach(i => { if (i.id === 'o_revive' && i.active) { i.active = false; i.desc = '（已停用）提問單改為隨時可交，不再需要'; touch(i); } });
     DB.meta.cfg.cat3 = true; touch(DB.meta);
