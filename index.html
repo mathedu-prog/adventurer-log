@@ -3020,7 +3020,7 @@ function ghView(st) {
 }
 
 /* ===== 對戰大廳：真人自由對戰 =====
- * 學生開房間 → 同班同學加入 → 開打；30 秒沒人加入自動改打影子。題目由雲端現場出（答案不下發），
+ * 學生發起對戰 → 同班同學加入 → 開打；30 秒沒人加入自動改打影子。題目由雲端現場出（答案不下發），
  * 雙方各自領自由對戰 EXP（勝 30／敗 10，與影子對戰共用每日 3 場）。需要連線雲端。 */
 const RM_END_HOLD = 4500, RM_WAIT = 30000, RM_STALE = 150000, RM_LIVE_MAX = 40 * 60000;
 const rmSkip = () => UI.rmSkip || (UI.rmSkip = new Set());
@@ -3041,8 +3041,8 @@ function rmLobby(st) {
   if (!syncOn() || !activeComp(st)) return '';
   if (!rmOpenNow(st.classId)) return `<div class="card"><h3>👥 真人對戰大廳</h3><div class="mut sm">🔒 老師目前沒有開放真人對戰大廳${rmCfg(st.classId).on && rmCfg(st.classId).from ? `（開放時段 ${rmCfg(st.classId).from}–${rmCfg(st.classId).to}）` : ''}，先和影子練練吧。</div></div>`;
   const left = Math.max(0, BT_MAXDAY - battleStats(st.id).today), w = rmWait(st), rooms = rmOpenRooms(st);
-  if (w) { const sec = Math.max(0, Math.ceil((RM_WAIT - (svNow() - w.ts)) / 1000)); return `<div class="card" style="border-color:var(--amber)"><h3>⏳ 房間開好了，等同學加入…</h3><div class="mut sm">還有 <b id="rmCd">${sec}</b> 秒，沒人加入就自動改打影子。</div><div class="row" style="margin-top:8px"><button class="btn" data-act="rmCancel">取消房間</button><button class="btn pri" data-act="rmGhost">不等了，直接打影子</button></div></div>`; }
-  return `<div class="card"><h3>👥 真人對戰大廳</h3><div class="mut sm">和同班同學真人單局對決。一樣只得夥伴 EXP，和影子對戰共用每日 ${BT_MAXDAY} 場。</div>${rooms.length ? rooms.map(m => `<div class="row" style="margin-top:8px"><span class="sp b">${esc(arName(m.p1))} 的房間</span><button class="btn sm pri" data-act="rmJoin" data-a="${m.id}" ${left ? '' : 'disabled'}>加入</button></div>`).join('') : '<div class="xs mut" style="margin-top:8px">現在沒有人開房間。</div>'}<button class="btn pri" style="width:100%;margin-top:10px" data-act="rmOpen" ${left ? '' : 'disabled'}>開房間，等同學加入</button></div>`;
+  if (w) { const sec = Math.max(0, Math.ceil((RM_WAIT - (svNow() - w.ts)) / 1000)); return `<div class="card" style="border-color:var(--amber)"><h3>⏳ 對戰已發起，等同學加入…</h3><div class="mut sm">還有 <b id="rmCd">${sec}</b> 秒，沒人加入就自動改打影子。</div><div class="row" style="margin-top:8px"><button class="btn" data-act="rmCancel">取消對戰</button><button class="btn pri" data-act="rmGhost">不等了，直接打影子</button></div></div>`; }
+  return `<div class="card"><h3>👥 真人對戰大廳</h3><div class="mut sm">和同班同學真人單局對決。一樣只得夥伴 EXP，和影子對戰共用每日 ${BT_MAXDAY} 場。</div>${rooms.length ? rooms.map(m => `<div class="row" style="margin-top:8px"><span class="sp b">${esc(arName(m.p1))} 的對戰</span><button class="btn sm pri" data-act="rmJoin" data-a="${m.id}" ${left ? '' : 'disabled'}>加入</button></div>`).join('') : '<div class="xs mut" style="margin-top:8px">現在沒有人發起對戰。</div>'}<button class="btn pri" style="width:100%;margin-top:10px" data-act="rmOpen" ${left ? '' : 'disabled'}>發起對戰，等同學加入</button></div>`;
 }
 let _rmSig = '', _rmGo = false;
 function rmTick(st) {   // 大廳每 0.5 秒檢查：房間清單有變才重畫；等滿 30 秒自動改打影子
@@ -3053,7 +3053,7 @@ function rmTick(st) {   // 大廳每 0.5 秒檢查：房間清單有變才重畫
   if (w && !_rmGo && svNow() - w.ts >= RM_WAIT) { _rmGo = true; ACT.rmGhost().finally(() => { _rmGo = false; }); }
 }
 const rmGuard = st => { if (st && !rmOpenNow(st.classId)) { toast('老師目前沒有開放對戰大廳', 'err'); return false; } if (!st || !activeComp(st)) { toast('請先孵化主戰夥伴', 'err'); return false; } if (battleStats(st.id).today >= BT_MAXDAY) { toast(`今天已打滿 ${BT_MAXDAY} 場，明天再來！`, 'err'); return false; } return true; };
-ACT.rmOpen = async () => { const st = meSt(); if (!rmGuard(st)) return; try { toast('開房間中…'); await call('POST', 'room', { op: 'open' }); await pullNow(true); render(); } catch (e) { toast(e.code === 'GONE' || e.code === 'BUSY' || e.code === 'POOL' ? e.message : '開房間失敗：' + errMsg(e), 'err'); } };
+ACT.rmOpen = async () => { const st = meSt(); if (!rmGuard(st)) return; try { toast('發起對戰中…'); await call('POST', 'room', { op: 'open' }); await pullNow(true); render(); } catch (e) { toast(e.code === 'GONE' || e.code === 'BUSY' || e.code === 'POOL' ? e.message : '發起對戰失敗：' + errMsg(e), 'err'); } };
 ACT.rmJoin = async el => { const st = meSt(); if (!rmGuard(st)) return; try { toast('加入中…'); await call('POST', 'room', { op: 'join', id: el.dataset.a }); await pullNow(true); render(); } catch (e) { toast(['GONE', 'BUSY', 'POOL', 'SELF'].includes(e.code) ? e.message : '加入失敗：' + errMsg(e), 'err'); await pullNow(true); render(); } };
 ACT.rmCancel = async () => { const st = meSt(), w = st && rmWait(st); try { if (w) await call('POST', 'room', { op: 'close', id: w.id }); await pullNow(true); } catch (e) { toast(errMsg(e), 'err'); } render(); };
 ACT.rmGhost = async () => { await ACT.rmCancel(); ACT.btStart(); };
@@ -3073,11 +3073,11 @@ function rmTeacherCard() {
   const cid = curCls(); if (!cid || UI.bigBoss || (UI.bigAr && arLive(cid))) return ''; const r = rmCfg(cid), open = rmOpenNow(cid);
   const rooms = rmRooms(cid).filter(m => (m.status === 'wait' || m.status === 'live') && rmFresh(m));
   const rl = rooms.map(m => `<div class="row xs" style="margin-top:4px"><span class="sp">${m.status === 'live' ? '⚔️ 進行中' : '⏳ 等人'}：${esc(arName(m.p1))}${m.p2 ? ' vs ' + esc(arName(m.p2)) : ''}</span></div>`).join('');
-  return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">👥 真人對戰大廳</h3><div class="xs mut">預設關閉；開啟後同班學生可開房、加入（題目由系統出）。${r.on && r.from ? `目前時段 ${r.from}–${r.to}：${open ? '開放中' : '尚未開放'}` : ''}</div></div><button class="sw ${r.on ? 'on' : 'off'}" data-act="rmSwitch">${r.on ? cx('dotg') + ' 已開放' : cx('dotr') + ' 已關閉'}</button></div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="rmWindow">⏰ 開放時段${r.from ? '：' + r.from + '–' + r.to : '：不限'}</button><button class="btn sm bad" data-act="rmKill" ${rooms.length ? '' : 'disabled'}>強制結束全部房間（${rooms.length}）</button></div>${rl}</div>`;
+  return `<div class="card"><div class="row"><div class="sp"><h3 style="margin:0">👥 真人對戰大廳</h3><div class="xs mut">預設關閉；開啟後同班學生可發起對戰、加入（題目由系統出）。${r.on && r.from ? `目前時段 ${r.from}–${r.to}：${open ? '開放中' : '尚未開放'}` : ''}</div></div><button class="sw ${r.on ? 'on' : 'off'}" data-act="rmSwitch">${r.on ? cx('dotg') + ' 已開放' : cx('dotr') + ' 已關閉'}</button></div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="rmWindow">⏰ 開放時段${r.from ? '：' + r.from + '–' + r.to : '：不限'}</button><button class="btn sm bad" data-act="rmKill" ${rooms.length ? '' : 'disabled'}>強制結束全部對戰（${rooms.length}）</button></div>${rl}</div>`;
 }
 ACT.rmSwitch = () => { const c = classById(curCls()); if (!c) return; run(() => { c.rm = { ...(c.rm || {}), on: !(c.rm && c.rm.on) }; touch(c); audit('RM_SWITCH', `${c.name} 對戰大廳${c.rm.on ? '開放' : '關閉'}`); }, '已更新'); };
 ACT.rmWindow = async () => { const c = classById(curCls()); if (!c) return; const r = c.rm || {}; const f = await formBox('對戰大廳開放時段', [{ k: 'a', label: '開始（HH:MM，留空＝不限時段）', value: r.from || '' }, { k: 'b', label: '結束（HH:MM）', value: r.to || '' }]); if (!f) return; const ok = x => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.trim()), pad = x => x.trim().replace(/^(\d):/, '0$1:'); if (!f.a.trim() && !f.b.trim()) { run(() => { c.rm = { ...r, from: '', to: '' }; touch(c); }, '已改為不限時段'); return; } if (!ok(f.a) || !ok(f.b)) return toast('時間格式請填 HH:MM，例如 10:10', 'err'); run(() => { c.rm = { ...r, from: pad(f.a), to: pad(f.b) }; touch(c); audit('RM_WINDOW', `${c.name} ${pad(f.a)}–${pad(f.b)}`); }, '已設定時段'); };
-ACT.rmKill = async () => { const cid = curCls(), rooms = rmRooms(cid).filter(m => m.status === 'wait' || m.status === 'live'); if (!rooms.length || !await confirmBox(`強制結束 ${rooms.length} 間房間？進行中的學生不計 EXP。`, { ok: '結束', cls: 'bad' })) return; run(() => { rooms.forEach(m => { m.status = 'ended'; touch(m); }); audit('RM_KILL', `${rooms.length} 間`); }, '已結束房間'); };
+ACT.rmKill = async () => { const cid = curCls(), rooms = rmRooms(cid).filter(m => m.status === 'wait' || m.status === 'live'); if (!rooms.length || !await confirmBox(`強制結束 ${rooms.length} 場對戰？進行中的學生不計 EXP。`, { ok: '結束', cls: 'bad' })) return; run(() => { rooms.forEach(m => { m.status = 'ended'; touch(m); }); audit('RM_KILL', `${rooms.length} 間`); }, '已結束對戰'); };
 const _arenaT3 = VIEWS.teacher.arena;
 VIEWS.teacher.arena = () => (UI.bigAr && arLive(curCls())) ? arTeacherCard() : arTeacherCard() + rmTeacherCard() + _arenaT3();
 const _homeS3 = VIEWS.student.home;
