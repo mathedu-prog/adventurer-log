@@ -245,7 +245,7 @@ let S3=null,view="3d";try{view=MS.getItem(MI.PRE+".view")||"3d"}catch(e){}
 function setView(v){view=v;try{MS.setItem(MI.PRE+".view",v)}catch(e){}
  const on=v==="3d"&&S3;$("map3").hidden=!on;map.style.display=on?"none":"";
  $("vt").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));
- if(on)S3.resize()}
+ if(on)S3.resize();else requestAnimationFrame(()=>{if(typeof layout==="function"){layout();if(reduce){drawSea(0);drawSky(0)}}})}
 if(window.Scene3D&&Scene3D.supported()){
  try{S3=Scene3D.hub({isles:ISLES.map(t=>({k:t.k,tag:t.tag,name:t.name,col:t.col,ready:t.ready,units:t.units,special:!!t.special,frac:t.special?0:isleStat(t.k).right/qTot(t.k),last:last===t.k})),onPick:i=>openSheet(i)});
   S3.mount($("map3"));$("vt").hidden=false;
@@ -263,7 +263,7 @@ function buildRoute(){const P=islePts(),ix=k=>ISLES.findIndex(t=>t.k===k);route=
 function drawCourse(T){const P=islePts();if(LORD.length<2)return;const g=sg;g.save();g.lineCap="round";
  for(let i=0;i<LORD.length-1;i++){const a=P[LORD[i]],b=P[LORD[i+1]],dn=LORD[i]!==NEXT&&LORD[i+1]!==NEXT?0:1,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
   const r0=RP[LORD[i]]/W*SW*.95,r1=RP[LORD[i+1]]/W*SW*.95,x0=a[0]+ux*r0,y0=a[1]+uy*r0,x1=b[0]-ux*r1,y1=b[1]-uy*r1;if(Math.hypot(x1-x0,y1-y0)<14)continue;
-  g.strokeStyle=LORD[i]===NEXT?"#e0861a":"rgba(22,40,58,.55)";g.lineWidth=LORD[i]===NEXT?3.4:2.4;g.setLineDash([7,7]);g.lineDashOffset=-T*14;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);
+  g.setLineDash([]);g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=8;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.strokeStyle=LORD[i]===NEXT?"#e0861a":"rgba(16,36,56,.85)";g.lineWidth=LORD[i]===NEXT?4.4:3.4;g.setLineDash([8,7]);g.lineDashOffset=-T*14;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);
   const mx=(x0+x1)/2+ux*((T*10)%1?0:0),my=(y0+y1)/2;g.fillStyle=g.strokeStyle;g.beginPath();g.moveTo(mx+ux*8,my+uy*8);g.lineTo(mx-ux*6-uy*6,my-uy*6+ux*6);g.lineTo(mx-ux*6+uy*6,my-uy*6-ux*6);g.closePath();g.fill()}
  g.restore()}
 function sizeSea(){DPR=Math.min(2,devicePixelRatio||1);SW=map.clientWidth;SH=map.clientHeight;sc.width=SW*DPR;sc.height=SH*DPR;sg.setTransform(DPR,0,0,DPR,0,0);buildRoute()}
