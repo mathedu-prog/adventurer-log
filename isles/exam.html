@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>會考減C塔島</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* 版面：頂端列 → 說明卡與題數選擇 → 計時作答 → 成績與各領域答對率 */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.top-in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top a.back{text-decoration:none;font-weight:800;font-size:14px;padding:8px 12px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);min-height:40px;display:inline-flex;align-items:center}
+.top .ttl{flex:1;font-family:var(--f-display);font-size:20px;letter-spacing:.05em}
+.intro{border-radius:24px;padding:22px 20px;background:var(--navy);color:var(--navy-ink);display:flex;flex-direction:column;gap:12px}
+.intro h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:32px;letter-spacing:.05em}
+.intro p{margin:0;font-size:14.5px;opacity:.9}
+.intro .btn.alt{background:rgba(244,248,251,.14);color:#f4f8fb;box-shadow:inset 0 0 0 1.5px rgba(244,248,251,.35)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.dom{display:grid;gap:10px;margin-top:14px}
+.dr{display:grid;grid-template-columns:96px 1fr 52px;gap:10px;align-items:center;font-size:14px}
+.dr i{display:block;height:10px;border-radius:9px;background:var(--line);overflow:hidden}.dr i b{display:block;height:100%;background:var(--accent)}
+.dr em{font-style:normal;font-family:var(--f-mono);text-align:right}
+</style></head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">會考減C塔島</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),main=$('main');
+const DOMS={number:'數與量',algebra:'代數基礎',geometry:'幾何與坐標',stats:'統計與機率'};
+const W={number:.3,algebra:.3,geometry:.25,stats:.15};
+const params=new URLSearchParams(location.search);let N=Math.min(30,Math.max(5,+params.get('n')||10));
+/* 依領域比例抽考點，每題現場出題 */
+function makeSet(n){
+  const by={};Object.keys(RC_GEN).forEach(c=>{(by[RC_GEN[c][0]]=by[RC_GEN[c][0]]||[]).push(c)});
+  const picks=[];let left=n;const ds=Object.keys(W);
+  ds.forEach((d,i)=>{const k=i===ds.length-1?left:Math.max(1,Math.round(n*W[d]));left-=k;const cs=MI.shuffle(by[d]);for(let j=0;j<k;j++)picks.push(cs[j%cs.length])});
+  const out=[],seen=new Set();
+  MI.shuffle(picks).forEach(con=>{for(let t=0;t<30;t++){const q=rcFreshQ(con);if(q&&!seen.has(q.question)){seen.add(q.question);out.push({...q,src:'rc',con,unit:RC_NAME[con]||con});return}}});
+  return out;
+}
+function intro(){
+  const c=MI.S.get('cap');
+  main.innerHTML=`<div class="intro"><h1>模擬會考</h1><p>題目依 78 個會考考點現場出題，數字每次都不一樣。依「數與量、代數、幾何、統計」的比例抽題，計時作答，交卷後看詳解與各領域答對率。</p>
+   <div class="row"><button class="btn hot" data-n="10">隨機 10 題（約 ${Math.round(10*75/60)} 分鐘）</button><button class="btn alt" data-n="20">隨機 20 題（約 ${Math.round(20*75/60)} 分鐘）</button><button class="btn alt" data-n="30">隨機 30 題</button></div>
+   ${c.tot?`<p>累計作答 <b>${c.tot}</b> 次，答對率 <b>${Math.round(c.ok/c.tot*100)}%</b>。</p>`:''}</div>`;
+  main.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;start()});
+}
+function start(){
+  const items=makeSet(N),res={};
+  window.scrollTo(0,0);main.innerHTML='<div id="stg"></div>';
+  MI.runQuiz({mount:$('stg'),items,title:'模擬會考 '+N+' 題',mode:'exam',seconds:N*75,
+    onAnswer:(q,ok)=>{MI.capNote(q.con,ok);MI.report(q,ok,true);if(ok)MI.dailyAdd('c');const d=q.domain;res[d]=res[d]||[0,0];res[d][1]++;if(ok)res[d][0]++},
+    onDone:()=>{const rows=Object.keys(DOMS).filter(d=>res[d]).map(d=>`<div class="dr"><span>${DOMS[d]}</span><i><b style="width:${res[d][0]/res[d][1]*100}%"></b></i><em>${res[d][0]}/${res[d][1]}</em></div>`).join('');
+      const m=$('stg').querySelector('.qz-sum');if(m)m.insertAdjacentHTML('afterbegin',`<div class="dom">${rows}</div>`)},
+    onExit:intro,again:start});
+}
+intro();if(params.get('n'))start();
+})();
+</script>
+</body></html>

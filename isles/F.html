@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>函數機率島</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
+</head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">九下　函數機率島</span><span class="chip">集章 <b id="tSt">0</b>/7</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>window.ISLE_CFG={"K":"F","tag":"九下","name":"函數機率島","intro":"從二次函數的拋物線出發，走過統計分布與機率，再認識柱體、錐體和三角函數，最後回到生活裡的函數。每個單元答對 5 題中的 4 題就能蓋章。","chapters":[["二次函數","第 1 章"],["統計與機率","第 2 章"],["空間與三角函數","第 3 章與延伸"],["生活廣場","綜合應用"]],"floors":[[1],[1,2],[2],[2,3],[3]],"lab":{"type":"parabola","name":"拋物線頂點","desc":"看一條拋物線的式子，找出它的頂點。連做三題，會發現頂點的坐標就藏在 (x − h)² + k 裡。"},"units":[{"k":"下1-1 二次函數及其圖形","ch":0,"cons":["QUAD_VERTEX"],"who":["拋球手","噴泉工"],"say":"二次函數 y = ax² + bx + c 的圖形是拋物線。a > 0 開口向上，a \u003c 0 開口向下，|a| 越大開口越窄。y = a(x − h)² + k 的頂點是 (h, k)。"},{"k":"下1-2 二次函數的最大值或最小值","ch":0,"cons":["QUAD_VERTEX"],"who":["投手教練","彈弓匠"],"say":"開口向上的拋物線，頂點是最低點，函數有最小值 k；開口向下，頂點是最高點，函數有最大值 k。用配方法可以把一般式改成頂點式。"},{"k":"下2-1 統計數據的分布","ch":1,"cons":["BOX_DATA","BOX_FIG"],"who":["統計員","氣象員"],"say":"把資料由小到大排好，中位數把資料分成兩半。第一四分位數 Q1、第三四分位數 Q3 加上最小值和最大值，就能畫出盒狀圖。"},{"k":"下2-2 機率","ch":1,"cons":["PROB","PROB_TREE","DICE_SUM"],"who":["骰子師","賭局守門人"],"say":"機率 = 事件發生的方法數 ÷ 全部可能的方法數，值在 0 到 1 之間。多步驟的事件可以畫樹狀圖，一條一條數出來。"},{"k":"下3-1 柱體、錐體、空間中的線與平面","ch":2,"cons":["NET_PYR","NET_CONE","NET_PRISM"],"who":["建築師","積木匠"],"say":"柱體有兩個全等且平行的底面，錐體只有一個底面和一個頂點。展開圖能幫你數出面、邊、頂點，也能算表面積。"},{"k":"延伸：三角函數","ch":2,"cons":[],"who":["測角員","登山嚮導"],"say":"直角三角形中，sin 是對邊比斜邊，cos 是鄰邊比斜邊，tan 是對邊比鄰邊。知道一個銳角和一邊，就能求出其他邊長。"},{"k":"素養情境：函數與生活","ch":3,"cons":["QUAD_VERTEX","PROB"],"who":["市集商人","旅行商人"],"say":"生活中的最大獲利、最短時間，常常可以寫成二次函數，再找頂點。機率則幫我們在不確定的時候做出比較好的選擇。"}],"s3":true};</script>
+<script src="island.js"></script>
+</body></html>

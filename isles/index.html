@@ -1,0 +1,360 @@
+<title>科學之母島</title>
+<meta name="claude:search" content="科學之母島：國中數學的闖關學習大廳，守衛是 Q 版學者姆姆。依 108 課綱把七到九年級分成學期島與會考塔島，在方格紙航海圖上選島登陸，做例題、練習、動手實驗，集章並依數與量、代數、幾何、函數、機率拿領域徽章，最後挑戰母源神殿 Boss。有模擬會考、弱點診斷、每日任務與存檔，又稱數學島。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="scene3d.css">
+<style>
+/* 版面：天空（依真實時間變化）→ 方格紙海面上的七座六角島與一條航線 → 準備區與島嶼目錄 */
+:root{
+  --sky-1:#7fbde3;--sky-2:#c6e6f2;--sky-3:#f6ecd6;--sea-1:#5fa8c4;--sea-2:#3f87a8;--sea-3:#2c6b8c;--hero-ink:#10344a;--sail-bg:#10344a;--sail-fg:#f4f8fb;
+}
+body{background:var(--sea-3)}
+.sky{position:relative;overflow:hidden;background:linear-gradient(180deg,var(--sky-1),var(--sky-2) 62%,var(--sky-3));transition:background 1.2s}
+.sky canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero{position:relative;z-index:1;max-width:760px;margin:0 auto;padding-block:30px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));color:var(--hero-ink);display:flex;flex-direction:column;gap:14px}
+.greet{font-size:14px;font-weight:700;letter-spacing:.04em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tod{border:0;background:rgba(255,255,255,.6);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer;color:var(--hero-ink)}
+h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(46px,14vw,80px);line-height:1;letter-spacing:.05em;text-shadow:0 2px 0 rgba(255,255,255,.35)}
+.sub{margin:0;font-size:15px;max-width:34em;text-wrap:balance}
+.panel{display:flex;flex-wrap:wrap;gap:10px}
+.panel .chip{background:rgba(255,255,255,.7);box-shadow:none;color:#10344a}
+.sails{display:flex;gap:10px;flex-wrap:wrap}
+.sail{display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:16px;background:var(--sail-bg);color:var(--sail-fg);font-weight:800;font-size:15px;text-decoration:none;border:0;cursor:pointer;min-height:48px}
+.sail.ghost{background:rgba(255,255,255,.85);color:#10344a}
+.ocean{position:relative;background:linear-gradient(180deg,var(--sea-1),var(--sea-2) 45%,var(--sea-3));transition:background 1.2s;margin-top:-1px}
+.ocean::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grid-l) 1px,transparent 1px),linear-gradient(90deg,var(--grid-l) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
+:root{--grid-l:rgba(255,255,255,.1)}
+.horizon{position:absolute;left:0;right:0;top:-28px;height:30px;background:linear-gradient(180deg,transparent,var(--sea-1));pointer-events:none}
+.mapwrap{position:relative;max-width:640px;margin:0 auto;padding-bottom:44px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+.map{position:relative;width:100%}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.hxmap{position:relative;display:block;width:100%;height:auto}
+.isle{cursor:pointer;outline:none}.isle .bobg{animation:hbob 6s ease-in-out infinite;animation-delay:var(--dl,0s)}@keyframes hbob{50%{transform:translateY(-2.5px)}}
+.isle .top{transition:transform .25s}.isle:hover .top,.isle:focus-visible .top{transform:translateY(-3px)}
+.isle:focus-visible .pill rect{stroke:#e0861a;stroke-width:2.5}
+.dir{position:relative;background:var(--bg);border-radius:28px 28px 0 0;margin-top:8px}
+.dir-in{max-width:900px;margin:0 auto;padding-block:26px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.dir h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:26px;letter-spacing:.06em}
+.lead{margin:0;color:var(--ink2);font-size:14px}
+.prep{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+@media (max-width:640px){.prep{grid-template-columns:1fr}}
+.pc{border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
+.pc h2{font-size:22px}.pc p{margin:0;font-size:14px;color:var(--ink2)}
+.pey{font-size:12px;font-weight:800;letter-spacing:.16em;color:var(--accent)}
+.pc-day,.pc-save{grid-column:1/-1}
+.pc-exam{background:var(--navy);color:var(--navy-ink);box-shadow:none}.pc-exam p{color:rgba(244,248,251,.82)}.pc-exam .pey{color:#ffd68c}
+.prow{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.pdh{display:flex;gap:14px;align-items:center}.pdh>div:last-child{min-width:0}.pc h2{overflow-wrap:anywhere}
+.pfl{position:relative;width:64px;height:64px;flex:none;border-radius:20px;background:var(--card2);color:var(--ink2);display:grid;place-items:center;opacity:.8}
+.pfl.on{color:#e8463b;opacity:1}.pfl b{position:absolute;right:-4px;bottom:-4px;min-width:26px;text-align:center;font:800 15px var(--f-mono);color:var(--ink);background:var(--card);border-radius:9px;padding:1px 6px;box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.ptk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media (max-width:640px){.ptk{grid-template-columns:1fr}}
+.ptk div{display:flex;flex-direction:column;gap:6px;background:var(--card2);border-radius:14px;padding:10px 12px;font-size:14px;font-weight:700}
+.ptk div.ok span{color:var(--ink2);text-decoration:line-through}
+.ptk i{display:block;height:6px;border-radius:6px;background:var(--line);overflow:hidden}.ptk i b{display:block;height:100%;background:var(--ok)}
+.ptk em{font-style:normal;font:600 12px var(--f-mono);color:var(--ink2)}
+.pdr{display:grid;grid-template-columns:6px 1fr auto;gap:10px;align-items:center;background:var(--card2);border-radius:14px;padding:9px 12px;text-decoration:none;color:var(--ink)}
+.pdr>i{align-self:stretch;border-radius:4px}.pdr b{font-size:14.5px}.pdr span{display:block;font-size:12.5px;color:var(--ink2)}.pdr em{font-style:normal;font:700 13px var(--f-mono);color:var(--ink2)}
+.pdiag{display:flex;flex-direction:column;gap:8px}
+.pc-save.due{box-shadow:inset 0 0 0 2px #e9a23b}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;border:0;padding:0;background:var(--card);border-radius:18px;overflow:hidden;cursor:pointer;text-align:left;min-width:0;box-shadow:inset 0 0 0 1.5px var(--line)}
+.card .ph{position:relative;aspect-ratio:5/3;display:grid;place-items:center;color:#fff;font-family:var(--f-display);font-size:38px}
+.card .ph i{position:absolute;left:8px;top:8px;font-style:normal;font-family:var(--f-mono);font-weight:700;font-size:12px;background:rgba(0,0,0,.28);border-radius:8px;padding:3px 7px}
+.card .tx{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card .nm{font-weight:900;font-size:15px}.card .th{font-size:12px;color:var(--ink2);line-height:1.5;min-height:3em}
+.card .pb{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.card .pb b{display:block;height:100%;border-radius:99px}
+.card .pn{font-family:var(--f-mono);font-size:11.5px;color:var(--ink2)}
+.foot{text-align:center;font-size:12px;color:var(--ink2);margin-top:10px}
+.sheet{position:fixed;z-index:6;left:0;right:0;bottom:0;background:var(--card);border-radius:26px 26px 0 0;box-shadow:0 -12px 40px rgba(10,30,45,.3);padding-block:10px calc(env(safe-area-inset-bottom,0px) + 22px);padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px));transform:translateY(105%);transition:transform .4s cubic-bezier(.2,.8,.2,1);max-width:640px;margin:0 auto;max-height:86vh;overflow:auto}
+body.open .sheet{transform:none}
+.grab{width:48px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+.x{position:absolute;top:14px;right:16px;width:40px;height:40px;border:0;border-radius:50%;background:var(--card2);font-size:20px;cursor:pointer}
+.banner{position:relative;height:110px;border-radius:18px;overflow:hidden;margin-bottom:14px;display:grid;place-items:center;color:#fff;font-family:var(--f-display);font-size:56px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;font-weight:700}
+.sheet h3{margin:3px 0 0;font-size:21px;font-weight:900;line-height:1.35}
+.st{margin:10px 0 0;font-size:15px;color:var(--ink2)}
+.bar{margin-top:14px;height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tg{padding:6px 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line);font-size:13px;font-weight:500;color:var(--ink2)}
+.go{margin-top:18px;width:100%;height:54px;font-size:16px}
+.scrim{position:fixed;inset:0;z-index:5;background:rgba(10,30,40,.3);opacity:0;pointer-events:none;transition:opacity .3s}body.open .scrim{opacity:1;pointer-events:auto}
+.svm{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(14,26,37,.55)}
+.svm .bx{width:min(440px,100%);max-height:88vh;overflow:auto;background:var(--card);border-radius:22px;padding:20px 18px 16px}
+.svm h3{margin:0 0 6px;font-size:19px}.svm p{margin:6px 0;font-size:14px}.svm table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}.svm th,.svm td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}.svm .err{color:var(--bad);font-weight:700}
+.svm .btn.warn{background:var(--bad);color:#fff}
+
+.slg{margin:0;font-family:var(--f-display);font-size:19px;letter-spacing:.06em}
+.mumu{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:end;background:linear-gradient(135deg,#1c2a63,#3b2f7a);color:#eef0ff;border-radius:24px;padding:16px 18px 0;overflow:hidden;position:relative}
+.mumu::before{content:"∞";position:absolute;right:-10px;top:-26px;font-family:var(--f-display);font-size:150px;line-height:1;opacity:.1}
+.mumu img{display:block;width:112px;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,30,.45));animation:mfloat 5s ease-in-out infinite}
+@keyframes mfloat{50%{transform:translateY(-5px)}}
+.mumu .mb{padding-bottom:16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mumu h2{font-size:26px}.mumu .pey{color:#c8b8ff}
+.mumu .say{margin:4px 0 0;background:rgba(255,255,255,.12);border-radius:14px;padding:9px 13px;font-size:14.5px;line-height:1.7}
+.mumu .sg{margin:6px 0 0;font-size:12.5px;color:#b9c3ee;font-family:var(--f-display);letter-spacing:.06em}
+.zn{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.zgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.zgrid{grid-template-columns:1fr}}
+.zc{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px var(--line);min-width:0}
+.zc.got{box-shadow:inset 0 0 0 2px var(--zc)}
+.zc.pend{opacity:.6}
+.zi{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);font-size:22px;color:var(--zc);background:var(--card2);box-shadow:inset 0 0 0 2px var(--line)}
+.zc.got .zi{background:var(--zc);color:#fff;box-shadow:none}
+.zt{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.zt>b{font-size:15px}.zt>span{font-size:12px;color:var(--ink2)}
+.zt>i{display:block;height:6px;border-radius:6px;background:var(--line);overflow:hidden}.zt>i b{display:block;height:100%;background:var(--zc)}
+.zt>em{font-style:normal;font:600 11.5px var(--f-mono);color:var(--ink2)}
+.temple{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.temple .tx{flex:1;min-width:200px}.temple b{font-size:16px}.temple p{margin:2px 0 0;font-size:13.5px;color:var(--ink2)}
+.temple.open{box-shadow:inset 0 0 0 2.5px #7a5fd0}
+@media (min-width:760px){.hero{padding-block:44px 80px}}
+</style>
+
+<header class="sky" id="sky">
+  <canvas id="skyCv" aria-hidden="true"></canvas>
+  <div class="hero">
+    <div class="greet"><span id="greet">午安，海面很平靜</span><button class="tod" id="tod" type="button" aria-label="切換時段">跟著真實時間</button></div>
+    <h1>科學之母島</h1>
+    <p class="sub">這裡是所有科學的起點。科技島和自然科學島，都是從這裡誕生的。想去其他島冒險，先在這裡證明你的數學實力。</p><p class="slg">解開數學，就能打包世界。</p>
+    <div class="panel"><span class="chip">已登島 <b id="sVis">0</b>/6</span><span class="chip">集章 <b id="sSt">0</b>/<span id="sStT">0</span></span><span class="chip">例題答對 <b id="sQ">0</b>/<span id="sQT">0</span></span></div>
+    <div class="sails"><a class="sail" id="sail" href="A.html">從整數分數島出發</a><a class="sail ghost" href="exam.html">模擬會考</a></div>
+  </div>
+</header>
+
+<section class="ocean" aria-label="群島航海圖">
+  <div class="horizon"></div>
+  <div class="mapwrap"><div class="vt" id="vt" hidden></div><div id="map3" hidden></div><div class="map" id="map"><canvas id="seaCv" aria-hidden="true"></canvas></div></div>
+  <p class="hint" id="course" style="margin:8px 0 0;padding:0 16px;font-size:13px;opacity:.8">學習航線：依序從 ① 七上駛向 ⑥ 九下，虛線箭頭指出航向，橘色是你的下一段。</p>
+</section>
+
+<section class="dir">
+  <div class="dir-in">
+    <div class="mumu"><img src="mumu.webp" alt="母源守衛 姆姆" width="112" height="174"><div class="mb"><div class="pey">母源守衛</div><h2>姆姆</h2><p class="say" id="mumuSay"></p><p class="sg">島上大家都叫她姆姆，只有戰鬥時才會叫她的全名。</p></div></div>
+    <section class="zn"><h2>六區徽章</h2><p class="lead">每區答對 25 題、答對率 70% 以上，拿到一枚徽章。集滿徽章，才能進母源神殿。</p><div class="zgrid" id="zgrid"></div><div class="temple" id="temple"></div></section>
+    <div class="prep">
+      <div class="pc pc-day">
+        <div class="pdh"><div class="pfl" id="dFl"><svg viewBox="0 0 20 20" width="34" height="34" aria-hidden="true"><path d="M10 1.5c1 3.5 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-3.8 2.4-5 .2 1.6.9 2.6 1.8 3 .2-3.2 0-5.6.8-8z" fill="currentColor"/></svg><b id="dSt">0</b></div>
+          <div><div class="pey">每日任務</div><h2 id="dT">完成三個任務，點燃火焰</h2></div></div>
+        <div class="ptk" id="dTk"></div>
+      </div>
+      <div class="pc pc-exam">
+        <div class="pey">會考備戰</div><h2>模擬會考</h2>
+        <p>依 78 個會考考點現場出題，每次數字都不一樣，不會有背答案的問題。計時作答，交卷馬上看詳解。</p>
+        <div class="prow"><a class="btn hot" href="exam.html?n=10">隨機 10 題</a><a class="btn alt" href="exam.html?n=20" style="background:rgba(244,248,251,.14);color:#f4f8fb;box-shadow:inset 0 0 0 1.5px rgba(244,248,251,.35)">隨機 20 題</a></div>
+      </div>
+      <div class="pc">
+        <div class="pey">弱點診斷</div><h2 id="capDT">該先去哪座島？</h2>
+        <div id="capDiag" class="pdiag"><p>做完一回模擬會考或會考塔練習，這裡會依答對率推薦要複習的島嶼和考點。</p></div>
+      </div>
+      <div class="pc pc-save" id="saveCard">
+        <div class="pey">我的存檔</div><h2 id="svT">把進度存成檔案</h2>
+        <p id="svP">進度平常存在這台裝置的瀏覽器裡。下載一個存檔檔案自己保管，換手機、換電腦或清掉瀏覽器資料後，讀取存檔就能接著玩。</p>
+        <div class="prow"><button class="btn" id="svDl" type="button">下載存檔</button><button class="btn alt" id="svUp" type="button">讀取存檔</button><input type="file" id="svIn" accept=".json,application/json,text/plain" hidden></div>
+      </div>
+    </div>
+    <h2>島嶼目錄</h2>
+    <p class="lead">點一座島看看它在教什麼。進度只存在這台裝置的瀏覽器裡。</p>
+    <div class="cards" id="cards"></div>
+    <p class="foot">章節依 108 課綱國中數學學習內容整理。題庫與減C出題引擎取自冒險者學習紀錄所。</p>
+  </div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" aria-live="polite">
+  <div class="grab"></div><button class="x" id="x" type="button" aria-label="關閉">✕</button>
+  <div class="banner" id="bBan"></div>
+  <div class="eyebrow" id="bE"></div><h3 id="bT"></h3><p class="st" id="bS"></p><div id="bProg"></div>
+  <a class="btn hot go" id="bGo" href="A.html">登島 →</a>
+</aside>
+
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),{ISLES,S}=MI;
+const PLAY=ISLES.filter(t=>!t.special);
+const isleStat=k=>{const p=MI.isleProg(k);return{right:Object.keys(p.answered).filter(i=>p.answered[i]).length,stamps:Object.keys(p.stamps).filter(i=>p.stamps[i]).length,seen:!!(p.visited||Object.keys(p.stamps).length||Object.keys(p.answered).length)}};
+const qTot=k=>k==='T'?Object.keys(RC_GEN).length:MI.bankOf(k).length;
+let last=null;try{last=MS.getItem(MI.PRE+'.lastIsle')}catch(e){}
+const remember=k=>{try{MS.setItem(MI.PRE+'.lastIsle',k)}catch(e){}};
+
+/* 時段 */
+const PAL={dawn:{sky:["#f6b9a8","#fbd9c0","#fff1d8"],sea:["#7fb4c4","#5f9bb4","#4a82a0"],ink:"#5a2f2a",sun:"#ffd9a0",g:"早安，晨光剛照到海面"},
+ day:{sky:["#7fbde3","#c6e6f2","#f6ecd6"],sea:["#5fa8c4","#3f87a8","#2c6b8c"],ink:"#10344a",sun:"#fff2c0",g:"午安，海面很平靜，適合出航"},
+ dusk:{sky:["#6f6aa8","#e58f7a","#f8c98a"],sea:["#6d8fa8","#4f7395","#3a5a80"],ink:"#2c1d3a",sun:"#ffb36a",g:"傍晚了，夕陽把海染成金色"},
+ night:{sky:["#0e1838","#22305e","#3c4a7a"],sea:["#2a4a6e","#1e3a5c","#142b48"],ink:"#eef0ff",sun:"#f4f1dc",g:"晚安，島上的燈都亮起來了"}};
+const MODES=["auto","dawn","day","dusk","night"],MN={auto:"跟著真實時間",dawn:"清晨",day:"白天",dusk:"黃昏",night:"夜晚"};
+let mode="auto";try{mode=MS.getItem(MI.PRE+".tod")||"auto"}catch(e){}
+const realTod=()=>{const h=new Date().getHours()+new Date().getMinutes()/60;return h<5?"night":h<7.5?"dawn":h<16.5?"day":h<18.8?"dusk":"night"};
+let tod="day";
+function applyTod(){tod=mode==="auto"?realTod():mode;const p=PAL[tod],r=document.documentElement.style;
+ ["sky-1","sky-2","sky-3"].forEach((v,i)=>r.setProperty("--"+v,p.sky[i]));["sea-1","sea-2","sea-3"].forEach((v,i)=>r.setProperty("--"+v,p.sea[i]));
+ r.setProperty("--hero-ink",p.ink);r.setProperty("--sail-bg",tod==="night"?"#f4e9c8":p.ink);r.setProperty("--sail-fg",tod==="night"?"#1b2440":"#f4f8fb");
+ $("greet").textContent=p.g;$("tod").textContent=MN[mode]}
+$("tod").onclick=()=>{mode=MODES[(MODES.indexOf(mode)+1)%MODES.length];try{MS.setItem(MI.PRE+".tod",mode)}catch(e){}applyTod();if(window.__S3)window.__S3.refreshTod()};
+applyTod();setInterval(()=>{if(mode==="auto")applyTod()},60000);
+
+/* 統計與出發 */
+function stats(){let st=0,tq=0,gq=0,seen=0;PLAY.forEach(t=>{const s=isleStat(t.k);st+=s.stamps;gq+=s.right;tq+=qTot(t.k);if(s.seen)seen++});
+ $("sVis").textContent=seen;$("sSt").textContent=st;$("sStT").textContent=PLAY.reduce((a,t)=>a+t.units,0);$("sQ").textContent=gq;$("sQT").textContent=tq;
+ const t=ISLES.find(t=>t.k===last&&t.ready&&!t.special);
+ if(t){$("sail").textContent="繼續航行："+t.name;$("sail").href=t.file}else{const nx=ISLES.find(i=>i.ready&&!i.special&&!isleStat(i.k).seen)||ISLES[0],any=ISLES.some(i=>i.ready&&!i.special&&isleStat(i.k).seen);$("sail").textContent=(any?"下一站：":"從這裡出發：")+nx.name;$("sail").href=nx.file;$("sail").dataset.k=nx.k}
+ $("sail").onclick=()=>remember(t?t.k:$("sail").dataset.k)}
+stats();
+
+/* 航海圖：北斗七星排列（與 3D 海圖相同）。島的大小依單元數；窄螢幕把北斗轉成直的 */
+const STAR={A:[0,0],E:[2,20],F:[22,24],T:[21,2],C:[40,-6],B:[60,4],D:[72,22]},NARROW=innerWidth<640;
+const RS=ISLES.map(t=>3.2+(t.special?4:t.units)*.6),U=NARROW?7:8;
+const SP=ISLES.map((t,o)=>{const p=(STAR[t.k]||[o*20,0]).map(v=>v*1.18);return NARROW?[p[1],p[0]]:[p[0],p[1]]});
+const bx0=Math.min(...SP.map((p,i)=>p[0]-RS[i])),bx1=Math.max(...SP.map((p,i)=>p[0]+RS[i])),by0=Math.min(...SP.map((p,i)=>p[1]-RS[i])),by1=Math.max(...SP.map((p,i)=>p[1]+RS[i]));
+const PADX=36,PADT=44,PADB=46,R=46;
+const W=Math.round((bx1-bx0)*U+PADX*2),H=Math.round((by1-by0)*U+PADT+PADB);
+const map=$("map");map.style.aspectRatio=W+"/"+H;
+const hexPts=(cx,cy,r)=>[0,1,2,3,4,5].map(i=>{const a=Math.PI/180*(60*i-90);return[cx+r*Math.cos(a),cy+r*Math.sin(a)]});
+const ps=p=>p.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
+const RP=RS.map(r=>r*U);
+const HPOS=SP.map(p=>[PADX+(p[0]-bx0)*U,PADT+(p[1]-by0)*U]);
+let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="科學之母島地圖" class="hxmap"><defs><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
+HPOS.forEach(([x,y],o)=>{const R=RP[o];svg+=`<polygon points="${ps(hexPts(x,y+6,R+15))}" fill="#cfeaf0" opacity=".5" filter="url(#soft)"/><polygon points="${ps(hexPts(x,y+6,R+6))}" fill="#dff3f2" opacity=".7"/>`});
+ISLES.forEach((t,o)=>{const R=RP[o],kf=R/46,[x,y]=HPOS[o],p=hexPts(x,y,R),q=hexPts(x,y+11,R),s=isleStat(t.k),tot=qTot(t.k);
+ svg+=`<g class="isle" data-i="${o}" tabindex="0" role="button" aria-label="${t.tag} ${t.name}" style="--dl:${(-o*.7).toFixed(1)}s"><g class="bobg">`;
+ svg+=`<polygon points="${ps([p[1],p[2],p[3],p[4],q[4],q[3],q[2],q[1]])}" fill="${t.col}" opacity=".62"/>`;
+ svg+=`<g class="top"><polygon points="${ps(p)}" fill="${t.col}"/><polygon points="${ps(hexPts(x,y,R*.74))}" fill="#fff" opacity=".16"/><text x="${x}" y="${y+(t.glyph.length>2?7:12)}" text-anchor="middle" font-family="Huninn, Noto Sans TC, sans-serif" font-size="${((t.glyph.length>2?22:34)*Math.max(.8,Math.min(1.5,kf))).toFixed(1)}" fill="#fffaf0">${t.glyph}</text><polygon points="${ps(p)}" fill="none" stroke="#fffaf0" stroke-width="2.5"/></g>`;
+ const label=t.name,tw=t.tag.length*(/[^\x00-\x7f]/.test(t.tag)?13:7.5),w=14.5+tw+label.length*12.5;
+ svg+=`<g class="pill"><rect x="${x-w/2}" y="${y+R-6}" width="${w}" height="24" rx="12" fill="#f9fbfc"/><text x="${x-w/2+11}" y="${y+R+10.5}" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12" fill="${t.col}">${t.tag}</text><text x="${x-w/2+16.5+tw}" y="${y+R+10.5}" font-family="Noto Sans TC, sans-serif" font-weight="700" font-size="11.5" fill="#16283a">${label}</text></g>`;
+ const f=t.special?0:s.right/tot,cx=x+R*.78,cy=y-R*.68,rr=13,c=2*Math.PI*rr;
+ if(!t.special)svg+=`<g><circle cx="${cx}" cy="${cy}" r="${rr+4}" fill="#f9fbfc"/><circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#dbe5ec" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="${t.col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10" fill="#16283a">${Math.round(f*100)}</text></g>`;
+ if(!t.ready)svg+=`<g><rect x="${x-26}" y="${y-R-20}" width="52" height="18" rx="9" fill="#16283a" opacity=".78"/><text x="${x}" y="${y-R-7}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="700" font-size="10.5" fill="#fff">建置中</text></g>`;
+ else if(last===t.k)svg+=`<g><rect x="${x-39}" y="${y-R-22}" width="78" height="20" rx="10" fill="#e0861a"/><text x="${x}" y="${y-R-8}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="800" font-size="11" fill="#fff">上次在這裡</text></g>`;
+ svg+=`</g></g>`});
+const LORD=["A","B","C","D","E","F"].map(k=>ISLES.findIndex(t=>t.k===k)).filter(i=>i>=0);
+const NEXT=LORD.find(i=>{const t=ISLES[i];return t.ready&&isleStat(t.k).right/qTot(t.k)<1});
+LORD.forEach((o,n)=>{const R=RP[o],[x,y]=HPOS[o],cx=x-R*.78,cy=y-R*.68;
+ svg+=`<g class="lnum" pointer-events="none"><circle cx="${cx}" cy="${cy}" r="12" fill="${o===NEXT?"#e0861a":"#16283a"}" stroke="#fffaf0" stroke-width="2.5"/><text x="${cx}" y="${cy+4.5}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="800" font-size="12" fill="#fff">${n+1}</text></g>`;
+ if(o===NEXT&&last!==ISLES[o].k)svg+=`<g pointer-events="none"><rect x="${x-34}" y="${y-R-22}" width="68" height="20" rx="10" fill="#1f9d6b"/><text x="${x}" y="${y-R-8}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="800" font-size="11" fill="#fff">下一站 ▶</text></g>`});
+svg+=`</svg>`;map.insertAdjacentHTML("beforeend",svg);
+map.addEventListener("click",e=>{const g=e.target.closest(".isle");if(g)openSheet(+g.dataset.i)});
+map.addEventListener("keydown",e=>{const g=e.target.closest(".isle");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openSheet(+g.dataset.i)}});
+/* 3D 海圖：支援 WebGL 時預設使用，可切回 2D */
+let S3=null,view="3d";try{view=MS.getItem(MI.PRE+".view")||"3d"}catch(e){}
+function setView(v){view=v;try{MS.setItem(MI.PRE+".view",v)}catch(e){}
+ const on=v==="3d"&&S3;$("map3").hidden=!on;map.style.display=on?"none":"";
+ $("vt").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));
+ if(on)S3.resize()}
+if(window.Scene3D&&Scene3D.supported()){
+ try{S3=Scene3D.hub({isles:ISLES.map(t=>({k:t.k,tag:t.tag,name:t.name,col:t.col,ready:t.ready,units:t.units,special:!!t.special,frac:t.special?0:isleStat(t.k).right/qTot(t.k),last:last===t.k})),onPick:i=>openSheet(i)});
+  S3.mount($("map3"));$("vt").hidden=false;
+  $("vt").innerHTML='<button type="button" data-v="3d">3D 海圖</button><button type="button" data-v="2d">2D 地圖</button>';
+  $("vt").onclick=e=>{const b=e.target.closest("button");if(b)setView(b.dataset.v)};
+  setView(view);window.__S3=S3}catch(e){console.error(e);S3=null}}
+
+/* 海與天的動畫 */
+const sc=$("seaCv"),sg=sc.getContext("2d");let SW=0,SH=0,DPR=1,route=[],rlen=0;
+const islePts=()=>HPOS.map(([x,y])=>[x/W*SW,y/H*SH]);
+function buildRoute(){const P=islePts(),ix=k=>ISLES.findIndex(t=>t.k===k);route=[];
+ const ord=["A","E","F","T","A","T","C","B","D"].map(ix).filter(i=>i>=0);
+ for(let i=0;i<ord.length-1;i++){const a=P[ord[i]],b=P[ord[i+1]];for(let s=0;s<24;s++)route.push([a[0]+(b[0]-a[0])*s/24,a[1]+(b[1]-a[1])*s/24])}route.push(P[ord[ord.length-1]]);
+ rlen=0;route=route.map((p,i)=>{if(i)rlen+=Math.hypot(p[0]-route[i-1][0],p[1]-route[i-1][1]);return[p[0],p[1],rlen]})}
+function drawCourse(T){const P=islePts();if(LORD.length<2)return;const g=sg;g.save();g.lineCap="round";
+ for(let i=0;i<LORD.length-1;i++){const a=P[LORD[i]],b=P[LORD[i+1]],dn=LORD[i]!==NEXT&&LORD[i+1]!==NEXT?0:1,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+  const r0=RP[LORD[i]]/W*SW*.95,r1=RP[LORD[i+1]]/W*SW*.95,x0=a[0]+ux*r0,y0=a[1]+uy*r0,x1=b[0]-ux*r1,y1=b[1]-uy*r1;if(Math.hypot(x1-x0,y1-y0)<14)continue;
+  g.strokeStyle=LORD[i]===NEXT?"#e0861a":"rgba(22,40,58,.55)";g.lineWidth=LORD[i]===NEXT?3.4:2.4;g.setLineDash([7,7]);g.lineDashOffset=-T*14;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);
+  const mx=(x0+x1)/2+ux*((T*10)%1?0:0),my=(y0+y1)/2;g.fillStyle=g.strokeStyle;g.beginPath();g.moveTo(mx+ux*8,my+uy*8);g.lineTo(mx-ux*6-uy*6,my-uy*6+ux*6);g.lineTo(mx-ux*6+uy*6,my-uy*6-ux*6);g.closePath();g.fill()}
+ g.restore()}
+function sizeSea(){DPR=Math.min(2,devicePixelRatio||1);SW=map.clientWidth;SH=map.clientHeight;sc.width=SW*DPR;sc.height=SH*DPR;sg.setTransform(DPR,0,0,DPR,0,0);buildRoute()}
+const along=d=>{d=((d%rlen)+rlen)%rlen;let i=1;while(i<route.length-1&&route[i][2]<d)i++;const a=route[i-1],b=route[i],f=(d-a[2])/((b[2]-a[2])||1);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,Math.atan2(b[1]-a[1],b[0]-a[0])]};
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const sparks=Array.from({length:80},()=>({x:rnd(),y:rnd(),p:rnd()*6,s:.6+rnd()}));
+const gulls=Array.from({length:3},()=>({x:rnd(),y:.1+rnd()*.8,v:.012+rnd()*.01,p:rnd()*6}));
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function drawSea(T){if(!SW)return;const g=sg,night=tod==="night";g.clearRect(0,0,SW,SH);
+ sparks.forEach(s=>{const a=Math.max(0,Math.sin(T*1.6+s.p));if(a<.6)return;g.fillStyle=night?`rgba(255,250,210,${(a-.6)*1.6})`:`rgba(255,255,255,${(a-.6)*2})`;g.beginPath();g.arc(s.x*SW,s.y*SH,s.s*1.5,0,7);g.fill()});
+ if(route.length){g.strokeStyle=night?"rgba(255,240,200,.55)":"rgba(255,255,255,.8)";g.lineWidth=2.2;g.setLineDash([2,9]);g.lineDashOffset=-T*6;g.beginPath();route.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.setLineDash([]);drawCourse(T);
+  const[bx,by,ba]=along(T*16+40),s=Math.max(.8,Math.min(1.3,SW/420)),flip=Math.cos(ba)<0?-1:1;
+  g.save();g.translate(bx,by);g.scale(s*flip,s);g.fillStyle="rgba(255,255,255,.5)";g.beginPath();g.ellipse(-16,6,16,3,0,0,7);g.fill();g.rotate(Math.sin(T*1.7)*.05);
+  g.fillStyle="#8a5a3c";g.beginPath();g.moveTo(-13,0);g.lineTo(13,0);g.lineTo(9,7);g.lineTo(-9,7);g.closePath();g.fill();g.strokeStyle="#6a4a34";g.lineWidth=1.4;g.beginPath();g.moveTo(0,0);g.lineTo(0,-24);g.stroke();
+  g.fillStyle=night?"#e8e2d0":"#fffaf0";g.beginPath();g.moveTo(1.5,-23);g.quadraticCurveTo(14,-12,12,-2);g.lineTo(1.5,-2);g.closePath();g.fill();g.fillStyle="#e0861a";g.beginPath();g.moveTo(-1.5,-20);g.lineTo(-10,-3);g.lineTo(-1.5,-3);g.closePath();g.fill();g.restore()}
+ if(!night)gulls.forEach(b=>{const x=((b.x+T*b.v)%1.2-.1)*SW,y=b.y*SH+Math.sin(T*.7+b.p)*10,w=Math.sin(T*6+b.p)*4;g.strokeStyle="rgba(30,50,60,.55)";g.lineWidth=1.6;g.beginPath();g.moveTo(x-8,y-w);g.quadraticCurveTo(x-4,y-4,x,y);g.quadraticCurveTo(x+4,y-4,x+8,y-w);g.stroke()})}
+const kc=$("skyCv"),kg=kc.getContext("2d");let KW=0,KH=0;
+function sizeSky(){const r=$("sky");KW=r.clientWidth;KH=r.clientHeight;kc.width=KW*DPR;kc.height=KH*DPR;kg.setTransform(DPR,0,0,DPR,0,0)}
+const clouds=Array.from({length:6},()=>({x:rnd(),y:.12+rnd()*.5,s:.6+rnd()*.8,v:.004+rnd()*.006}));
+const stars=Array.from({length:70},()=>({x:rnd(),y:rnd()*.8,p:rnd()*6,s:.5+rnd()*1.2}));
+function drawSky(T){if(!KW)return;const g=kg,p=PAL[tod],night=tod==="night";g.clearRect(0,0,KW,KH);
+ if(night)stars.forEach(s=>{g.fillStyle=`rgba(255,255,240,${.4+.6*Math.abs(Math.sin(T*.8+s.p))})`;g.beginPath();g.arc(s.x*KW,s.y*KH,s.s,0,7);g.fill()});
+ const sx=KW*(tod==="dawn"?.18:tod==="dusk"?.82:night?.8:.78),sy=KH*(tod==="day"?.22:night?.2:.62),R=Math.min(70,KW*.09);
+ const gl=g.createRadialGradient(sx,sy,R*.3,sx,sy,R*3.2);gl.addColorStop(0,night?"rgba(240,240,220,.35)":"rgba(255,240,200,.75)");gl.addColorStop(1,"rgba(255,240,200,0)");g.fillStyle=gl;g.beginPath();g.arc(sx,sy,R*3.2,0,7);g.fill();
+ g.fillStyle=p.sun;g.beginPath();g.arc(sx,sy,R*.62,0,7);g.fill();if(night){g.fillStyle=p.sky[0];g.beginPath();g.arc(sx+R*.28,sy-R*.16,R*.55,0,7);g.fill()}
+ clouds.forEach(c=>{const x=((c.x+T*c.v*.3)%1.3-.15)*KW,y=c.y*KH,s=c.s*Math.max(.8,KW/700);g.fillStyle=night?"rgba(120,130,170,.35)":tod==="dusk"?"rgba(255,215,200,.75)":"rgba(255,255,255,.82)";[[0,0,26],[22,-10,22],[44,0,24],[20,6,24]].forEach(([dx,dy,r])=>{g.beginPath();g.arc(x+dx*s,y+dy*s,r*s,0,7);g.fill()})});
+ g.fillStyle=PAL[tod].sea[0];g.fillRect(0,KH-10,KW,12)}
+function frame(t){const T=t/1000;drawSea(T);drawSky(T);if(!reduce)requestAnimationFrame(frame)}
+function layout(){sizeSea();sizeSky()}
+addEventListener("resize",layout);layout();requestAnimationFrame(frame);if(reduce){$("tod").addEventListener("click",()=>{drawSea(0);drawSky(0)})}
+
+/* 目錄與島卡 */
+$("cards").innerHTML=ISLES.map((t,i)=>{const s=isleStat(t.k),tot=qTot(t.k),f=t.special?0:s.right/tot;
+ return`<button class="card" data-i="${i}" type="button"><div class="ph" style="background:linear-gradient(135deg,${t.col},${t.col}bb)">${t.glyph}<i>${t.tag}</i></div><div class="tx"><div class="nm">${t.name}</div><div class="th">${t.topic}</div><div class="pb"><b style="width:${f*100}%;background:${t.col}"></b></div><div class="pn">${t.ready?(t.special?"無限出題":"答對 "+s.right+"/"+tot):"建置中"}</div></div></button>`}).join("");
+$("cards").querySelectorAll(".card").forEach(c=>c.onclick=()=>openSheet(+c.dataset.i));
+function openSheet(i){const t=ISLES[i],s=isleStat(t.k),tot=qTot(t.k);
+ $("bBan").style.background=`linear-gradient(135deg,${t.col},${t.col}aa)`;$("bBan").textContent=t.glyph;
+ $("bE").textContent=t.special?"會考備戰":"國中"+t.tag.replace("上","年級上學期").replace("下","年級下學期");$("bE").style.color=t.col;
+ $("bT").textContent=t.name;$("bS").textContent=t.topic+"。";
+ if(t.special)$("bProg").innerHTML=`<div class="meta"><span class="tg">${tot} 個考點</span><span class="tg">每次現場出題</span><span class="tg">計時作答</span></div>`;
+ else $("bProg").innerHTML=`<div class="bar"><i style="width:${s.right/tot*100}%;background:${t.col}"></i></div><div class="meta"><span class="tg">${t.units} 個單元</span><span class="tg">集章 ${s.stamps}/${t.units}</span><span class="tg">例題答對 ${s.right}/${tot}</span><span class="tg">${t.ready?(s.seen?"已登島":"還沒登島"):"建置中"}</span></div>`;
+ const go=$("bGo");if(t.ready){go.removeAttribute("aria-disabled");go.href=t.file;go.textContent=t.special?"進入會考塔 →":"登上"+t.name+" →";go.style.opacity=1;go.onclick=()=>{if(!t.special)remember(t.k)}}
+ else{go.removeAttribute("href");go.setAttribute("aria-disabled","true");go.textContent="這座島還在建置中";go.style.opacity=.5;go.onclick=e=>e.preventDefault()}
+ document.body.classList.add("open");setTimeout(()=>$("x").focus({preventScroll:true}),350)}
+const closeSheet=()=>document.body.classList.remove("open");
+$("x").onclick=closeSheet;$("scrim").onclick=closeSheet;addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+/* 每日任務與弱點診斷 */
+function day(){const d=MI.dailyView();$("dSt").textContent=d.streak;$("dFl").classList.toggle("on",d.streak>0||d.done);
+ $("dT").textContent=d.done?"今天的任務都完成了":d.streak?`已連續 ${d.streak} 天，今天也別斷火`:"完成三個任務，點燃火焰";
+ $("dTk").innerHTML=d.tasks.map(t=>`<div class="${t[1]>=t[2]?"ok":""}"><span>${t[0]}</span><i><b style="width:${Math.min(1,t[1]/t[2])*100}%"></b></i><em>${Math.min(t[1],t[2])}/${t[2]}</em></div>`).join("")}
+function diag(){const c=S.get("cap"),by=c.byCon||{};const list=Object.keys(by).map(k=>({k,ok:by[k][0],n:by[k][1]})).filter(x=>x.n>=3&&x.ok/x.n<.7).sort((a,b)=>a.ok/a.n-b.ok/b.n).slice(0,3);
+ if(!c.tot||c.tot<3)return;$("capDT").textContent=list.length?"推薦先複習這幾個考點":"各考點表現都不錯";
+ $("capDiag").innerHTML=list.length?list.map(x=>{const t=ISLES.find(i=>i.k===MI.CON_ISLE[x.k]);const nm=(window.RC_NAME&&RC_NAME[x.k])||x.k;
+  return`<${t&&t.ready?`a href="${t.file}"`:"div"} class="pdr"><i style="background:${t?t.col:"#999"}"></i><div><b>${nm}</b><span>${t?t.tag+" "+t.name+(t.ready?"":"（建置中）"):""}</span></div><em>${Math.round(x.ok/x.n*100)}%</em></${t&&t.ready?"a":"div"}>`}).join(""):`<p>累計 ${c.tot} 次作答，答對率 ${Math.round(c.ok/c.tot*100)}%。繼續挑戰更高的樓層吧。</p>`}
+day();diag();MI.onChange(()=>{day();diag()});
+/* 姆姆、六區徽章與母源神殿 */
+function zones(){const z=MI.zoneStats(),c=S.get("cap");
+ $("zgrid").innerHTML=z.list.map(x=>{const f=x.pending?0:Math.min(1,x.score/MI.BADGE_NEED),st=x.pending?"題目建置中":x.have?"徽章到手":`答對 ${x.score}/${MI.BADGE_NEED}${x.att?`，答對率 ${Math.round(x.acc*100)}%`:""}`;
+  return`<div class="zc ${x.have?"got":""} ${x.pending?"pend":""}" style="--zc:${x.col}"><div class="zi">${x.icon}</div><div class="zt"><b>${x.name}</b><span>${x.sub}・${x.line}</span><i><b style="width:${f*100}%"></b></i><em>${st}</em></div></div>`}).join("");
+ const T=$("temple"),miss=z.need-z.got;T.classList.toggle("open",z.open);
+ T.innerHTML=z.cleared?`<div class="tx"><b>母源神殿已通關</b><p>${MI.MUMU.win}傳送門已經開啟。</p></div><a class="btn hot" href="temple.html">再挑戰</a>`:
+  z.open?`<div class="tx"><b>母源神殿的大門開了</b><p>前面各區的題目會混在一起考，姆姆會親自出手。</p></div><a class="btn hot" href="temple.html">挑戰神殿</a>`:
+  `<div class="tx"><b>母源神殿　${z.got}/${z.need} 枚徽章</b><p>還差 ${miss} 枚徽章才能進去。推理迷宮的題目還在準備，先不列入條件。</p></div><a class="btn alt" href="temple.html">看看神殿</a>`;
+ let n=0;MI.ISLES.forEach(i=>{if(!i.special)n+=isleStat(i.k).stamps+isleStat(i.k).right});
+ $("mumuSay").textContent=(!c.tot&&!n)?MI.MUMU.meet:z.cleared?MI.MUMU.win:z.open?"徽章都在你手上了。神殿的門，我替你開著。":`還差 ${miss} 枚徽章。別急，一題一題算。`}
+zones();MI.onChange(zones);
+
+
+/* 存檔 */
+const FMT="mathIsles-save",dstamp=t=>{const d=new Date(t);return`${d.getFullYear()}/${MI.pad(d.getMonth()+1)}/${MI.pad(d.getDate())} ${MI.pad(d.getHours())}:${MI.pad(d.getMinutes())}`};
+const sumOf=d=>{let st=0,ans=0;Object.keys(d).forEach(k=>{if(/^mathIsles\.isle\./.test(k)){try{const p=JSON.parse(d[k]);st+=Object.values(p.stamps||{}).filter(Boolean).length;ans+=Object.values(p.answered||{}).filter(Boolean).length}catch(e){}}});let cap=0;try{cap=(JSON.parse(d["mathIsles.cap"]||"{}").tot)||0}catch(e){}return{st,ans,cap}};
+const lastB=()=>{try{return+MS.getItem(MI.PRE+".lastBackup")||0}catch(e){return 0}};
+function refresh(){const s=sumOf(MI.snapshot()),t=lastB(),card=$("saveCard"),days=t?Math.floor((Date.now()-t)/864e5):-1,has=s.st||s.ans||s.cap;
+ card.classList.toggle("due",!!has&&(days<0||days>=7));$("svT").textContent=!has?"把進度存成檔案":t?(days<1?"今天已經備份過了":`上次備份是 ${days} 天前`):"還沒有備份過進度";
+ if(has)$("svP").innerHTML=`這台裝置目前有 <b>${s.st}</b> 個印章、例題答對 <b>${s.ans}</b> 題、會考考點作答 <b>${s.cap}</b> 次。建議每週下載一次存檔自己保管。`}
+function modal(html){const m=document.createElement("div");m.className="svm";m.innerHTML=`<div class="bx" role="dialog" aria-modal="true">${html}</div>`;m.addEventListener("click",e=>{if(e.target===m)m.remove()});document.body.appendChild(m);return m}
+async function save(){const d=MI.snapshot(),now=Date.now(),t=new Date(now),name=`數學島存檔_${t.getFullYear()}${MI.pad(t.getMonth()+1)}${MI.pad(t.getDate())}_${MI.pad(t.getHours())}${MI.pad(t.getMinutes())}.json`;
+ const txt=JSON.stringify({format:FMT,v:1,app:"數學島",savedAt:new Date(now).toISOString(),data:d});let ok=false;
+ try{const dl=window.claude&&await claude.use("downloads");if(dl){await dl.save({filename:name,data:txt});ok=true}}catch(e){if(e&&e.code==="declined")return}
+ if(!ok){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
+ if(ok){try{MS.setItem(MI.PRE+".lastBackup",String(now))}catch(e){}refresh();const m=modal(`<h3>存檔已下載</h3><p>檔名：<b>${name}</b></p><p>請存到雲端硬碟，或傳給自己，換裝置時才找得到。</p><div class="prow"><button class="btn" data-x type="button">好</button></div>`);m.querySelector("[data-x]").onclick=()=>m.remove()}
+ else{const m=modal(`<h3>這個環境無法下載檔案</h3><p>請複製下面的文字，貼到記事本存成 .json 檔。</p><textarea readonly style="width:100%;height:120px">${txt.replace(/</g,"\\u003c")}</textarea><div class="prow"><button class="btn" data-x type="button">關閉</button></div>`);m.querySelector("[data-x]").onclick=()=>m.remove()}}
+function load(file){const r=new FileReader();r.onload=()=>{let f=null;try{f=JSON.parse(r.result)}catch(e){}
+ if(!f||f.format!==FMT||!f.data||typeof f.data!=="object"){const m=modal(`<h3>讀不懂這個檔案</h3><p class="err">這不是數學島的存檔檔案。</p><p>請選擇檔名開頭是「數學島存檔」的 .json 檔。</p><div class="prow"><button class="btn" data-x type="button">好</button></div>`);m.querySelector("[data-x]").onclick=()=>m.remove();return}
+ const data={};Object.keys(f.data).forEach(k=>{if(k.indexOf(MI.PRE+".")===0&&typeof f.data[k]==="string")data[k]=f.data[k]});
+ const a=sumOf(MI.snapshot()),b=sumOf(data);
+ const m=modal(`<h3>要讀取這個存檔嗎？</h3><p>存檔時間：<b>${f.savedAt?dstamp(f.savedAt):"不明"}</b></p><table><tr><th></th><th>這台裝置目前</th><th>存檔裡</th></tr><tr><td>印章</td><td><b>${a.st}</b></td><td><b>${b.st}</b></td></tr><tr><td>例題答對</td><td><b>${a.ans}</b></td><td><b>${b.ans}</b></td></tr><tr><td>考點作答</td><td><b>${a.cap}</b></td><td><b>${b.cap}</b></td></tr></table><p>讀取後，這台裝置的進度會<b>換成存檔裡的內容</b>。</p><div class="prow"><button class="btn warn" data-go type="button">讀取存檔</button><button class="btn alt" data-x type="button">取消</button></div>`);
+ m.querySelector("[data-x]").onclick=()=>m.remove();
+ m.querySelector("[data-go]").onclick=()=>{try{MI.keys().forEach(k=>MS.removeItem(k));Object.keys(data).forEach(k=>MS.setItem(k,data[k]))}catch(e){m.querySelector(".bx").insertAdjacentHTML("beforeend",'<p class="err">寫入失敗，可能是瀏覽器空間不足或無痕模式。</p>');return}
+  m.querySelector(".bx").innerHTML="<h3>讀取完成</h3><p>正在重新載入…</p>";setTimeout(()=>location.reload(),700)}};r.readAsText(file)}
+$("svDl").onclick=save;$("svUp").onclick=()=>$("svIn").click();$("svIn").onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)load(f);e.target.value=""};refresh();
+})();
+</script>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>式與根號島</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
+</head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">八上　式與根號島</span><span class="chip">集章 <b id="tSt">0</b>/13</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>window.ISLE_CFG={"K":"C","tag":"八上","name":"式與根號島","intro":"從乘法公式和多項式出發，走過平方根與畢氏定理，學會因式分解，最後用它解一元二次方程式。每個單元答對 5 題中的 4 題就能蓋章。","chapters":[["乘法公式與多項式","第 1 章"],["平方根與畢氏定理","第 2 章"],["因式分解","第 3 章"],["一元二次方程式","第 4 章"],["統計圖表","第 5 章"],["生活廣場","綜合應用"]],"floors":[[1],[1,2],[2],[2,3],[3]],"lab":{"type":"sqrt","name":"根號夾擠","desc":"把平方根夾在兩個整數之間，再逼近到小數點後一位。連做三個數，看看你的估算夠不夠準。"},"units":[{"k":"上1-1 乘法公式","ch":0,"cons":["EXPAND_SQ","SQ_DIFF","EXPAND"],"who":["方塊匠","磁磚師傅"],"say":"(a + b)^2 = a^2 + 2ab + b^2，(a − b)^2 = a^2 − 2ab + b^2，(a + b)(a − b) = a^2 − b^2。用面積圖來記：大正方形拆成兩個小正方形加兩個長方形。"},{"k":"上1-2 多項式的加法與減法","ch":0,"cons":["POLY_ADD"],"who":["合併婆婆","布莊老闆娘"],"say":"多項式加減就是合併同類項。括號前面是負號時，括號裡每一項都要變號。"},{"k":"上1-3 多項式的乘法與除法","ch":0,"cons":["EXPAND","POLY_DIV"],"who":["分配師","麵包店老闆"],"say":"多項式相乘，要把每一項都乘過去，再合併同類項。除法用直式，從最高次項開始，一項一項消掉。"},{"k":"上2-1 平方根與近似值","ch":1,"cons":["SQRT"],"who":["根號老人","燈塔老人"],"say":"如果 a^2 = n，就說 a 是 n 的平方根。正數有兩個平方根，一正一負，√n 表示正的那個。√50 介於 7 和 8 之間，因為 7^2 = 49 \u003c 50 \u003c 8^2 = 64。"},{"k":"上2-2 根式的運算","ch":1,"cons":["SQRT_ADD","SQRT_SQ"],"who":["化簡師","礦坑工人"],"say":"根式化簡要把平方數提出去：√12 = 2√3，因為 12 = 4 × 3。同類根式才能加減，像 2√3 + 5√3 = 7√3。"},{"k":"上2-3 畢氏定理","ch":1,"cons":["PYTH","DIST","SQRT_DIST"],"who":["木匠","造船師傅"],"say":"直角三角形兩股的平方和等於斜邊的平方：a^2 + b^2 = c^2。3、4、5 和 5、12、13 是最常見的整數邊長。"},{"k":"上3-1 提公因式法與乘法公式因式分解","ch":2,"cons":["FACTOR","XY_SUM","SQ_DIFF"],"who":["提取家","搬運工"],"say":"因式分解就是把多項式寫成幾個整式相乘。先看有沒有共同的因式可以提出來，例如 6x^2 + 9x = 3x(2x + 3)。"},{"k":"上3-2 利用十字交乘法因式分解","ch":2,"cons":["FACTOR_CROSS"],"who":["交叉嚮導","路口警衛"],"say":"x^2 + bx + c 要找兩個數，相乘是 c、相加是 b。例如 x^2 + 5x + 6 = (x + 2)(x + 3)，因為 2 × 3 = 6、2 + 3 = 5。"},{"k":"上4-1 因式分解法解一元二次方程式","ch":3,"cons":["QUAD_SOL","FACTOR_CROSS"],"who":["零乘零","守門人"],"say":"如果 A × B = 0，那麼 A = 0 或 B = 0。先把方程式整理成一邊是 0，因式分解後，每個因式各自等於 0。"},{"k":"上4-2 配方法與一元二次方程式的公式解","ch":3,"cons":["QUAD_SOL"],"who":["配方師","陶藝師"],"say":"配方法是把 x^2 + bx 配成 (x + b/2)^2，兩邊同時加上 (b/2)^2。公式解是把這個過程一般化，可以解任何一元二次方程式。"},{"k":"上4-3 一元二次方程式的應用","ch":3,"cons":["QUAD_SOL"],"who":["農夫","牧場主人"],"say":"應用題先設未知數，列出二次方程式，解出兩個答案後要檢查。長度、人數不能是負數，不合題意的要捨去。"},{"k":"上5-1 相對與累積次數分配圖表","ch":4,"cons":["HISTOGRAM"],"who":["製表員","港務員"],"say":"相對次數是某組次數除以總次數；累積次數是從第一組加到這一組。畫次數分配圖時，每一組的組距要一樣。"},{"k":"素養情境：生活數學","ch":5,"cons":["PYTH","PERCENT"],"who":["市集商人","旅行商人"],"say":"生活應用常常可以變成直角三角形或方程式。先畫圖，標出已知和未知，再列式。"}],"s3":true};</script>
+<script src="island.js"></script>
+</body></html>

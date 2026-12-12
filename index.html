@@ -104,6 +104,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 .dlg.wide{max-width:860px}.dlg h2{font-size:18px;margin-bottom:10px;color:var(--amber)}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 @keyframes fade{from{opacity:0}}@keyframes pop{from{transform:scale(.6);opacity:0}}
+#islOv{position:fixed;inset:0;z-index:150;background:#0b1220;display:flex;flex-direction:column}
+#islOv .islBar{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--safe-t,0px)) 12px 8px;background:#0b1220;border-bottom:1px solid var(--bd)}
+#islOv iframe{flex:1;width:100%;border:0;background:#0b1220}
 #toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
 #toast div{background:#0b1220;border:1px solid var(--amber);color:var(--tx);padding:9px 14px;border-radius:12px;max-width:90vw;animation:pop .2s;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 #toast div.err{border-color:var(--red)}#toast div.ok{border-color:var(--emer)}
@@ -1668,6 +1671,7 @@ const NAV_S = [['home', '首頁', 'home'], ['pets', '夥伴', 'paw'], ['quiz', '
 
 function render() {
   const app = $('#app'); if (!app) return;
+  if (!SES || SES.role !== 'student') islRemove();
   if (!SES) { app.innerHTML = loginView(); if (syncOn() && Date.now() - (window._rosterT || 0) > 20000) { window._rosterT = Date.now(); loadRoster(); } return; }
   if (SES.role === 'teacher') { tutorAuto(); learnSync(); }
   else if (SES.role === 'student' && !UI._pinAsk && studentById(SES.studentId) && pinIsDefault(studentById(SES.studentId))) { UI._pinAsk = true; setTimeout(forcePin, 300); }
@@ -3423,13 +3427,61 @@ function wbTop(ss) {
   const top = Object.entries(m).sort((a, b) => b[1].n - a[1].n || b[1].miss - a[1].miss).slice(0, 8);
   return top.length ? `<div class="xs b" style="margin-top:10px">錯題本裡全班最多人收著的考點／單元</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${top.map(([k, v]) => `<span class="chip r">${esc(k)}　${v.n} 人</span>`).join('')}</div>` : '';
 }
+
+/* ===== 科學之母島（內嵌 isles/，同網域）：共用登入；進度存在學生資料 st.isles（隨雲端同步、換裝置不遺失）；
+   答對只給夥伴 EXP（與練功坊／北斗七星合併每日上限；題庫題只有第一次答對才算），答錯自動收進錯題本；學生不能自己出題 ===== */
+WB_SRC.isle = '科學之母島';
+const ISL_KV_MAX = 16000, ISL_ST_MAX = 46000;   // 雲端單格上限約 5 萬字，保留空間給其他資料
+const islSt = () => (SES && SES.role === 'student') ? studentById(SES.studentId) : null;
+const islOf = st => st.isles || (st.isles = { kv: {}, sum: null });
+const ISL = {
+  _pend: 0, _n: 0, _t: null,
+  ready() { return !!islSt(); },
+  kvGet(k) { const st = islSt(); if (!st) return null; const v = islOf(st).kv[k]; return v === undefined ? null : v; },
+  kvSet(k, v) {
+    const st = islSt(); if (!st) return; const o = islOf(st), old = o.kv[k]; if (old === v) return;
+    o.kv[k] = v; let sz = 0; for (const x in o.kv) sz += x.length + String(o.kv[x]).length;
+    if (sz > ISL_KV_MAX || JSON.stringify(st).length > ISL_ST_MAX) { if (old === undefined) delete o.kv[k]; else o.kv[k] = old; console.warn('isles：資料量超過上限，這次未儲存'); return; }
+    touch(st); save();
+  },
+  kvDel(k) { const st = islSt(); if (!st) return; const o = islOf(st); if (o.kv[k] !== undefined) { delete o.kv[k]; touch(st); save(); } },
+  kvKeys() { const st = islSt(); return st ? Object.keys(islOf(st).kv) : []; },
+  ping() { IDLE_T = Date.now(); },
+  summary(sum) { const st = islSt(); if (!st) return; islOf(st).sum = sum; touch(st); save(); },
+  answer(q, ok, first) {
+    const st = islSt(); if (!st) return null;
+    if (!ok) { wbAdd(st, q, 'isle'); save(); return { gain: 0 }; }
+    if (!first) return { gain: 0 };
+    if (!activeComp(st)) return { gain: 0, noComp: true };
+    const room = Math.max(0, rcCap() - rcExpToday(st.id) - this._pend), gain = Math.min(RC_CFG.EXP, room);
+    if (gain > 0) { this._pend += gain; this._n++; clearTimeout(this._t); if (this._n >= 5) this.flush(); else this._t = setTimeout(() => this.flush(), 20000); }
+    return { gain };
+  },
+  flush() {
+    clearTimeout(this._t); const st = islSt(); if (!st || this._pend <= 0) { this._pend = 0; this._n = 0; return; }
+    try { grantExp(st, this._pend, `科學之母島 ${this._n} 題`, 'RC:' + uid('isl'), { date: today(), rcExp: this._pend, rc: 'isle' }); touch(st); save(); } catch (e) { console.error(e); }
+    this._pend = 0; this._n = 0;
+  }
+};
+window.ISL = ISL;
+function islRemove() { const ov = document.getElementById('islOv'); if (ov) { try { ISL.flush(); } catch (e) { } ov.remove(); } }
+ACT.islOpen = () => { if (!islSt() || document.getElementById('islOv')) return; const ov = document.createElement('div'); ov.id = 'islOv'; ov.innerHTML = '<div class="islBar"><button class="btn sm" data-act="islClose">← 回冒險者</button><span class="xs mut">科學之母島　答對給夥伴 EXP，答錯進錯題本</span></div><iframe src="isles/index.html" title="科學之母島" allow="fullscreen" allowfullscreen></iframe>'; document.body.appendChild(ov); IDLE_T = Date.now(); };
+ACT.islClose = () => { islRemove(); render(); };
+const _islLogout = ACT.logout; ACT.logout = async (...a) => { islRemove(); return _islLogout(...a); };
+const islSum = st => { const sm = (st.isles || {}).sum; if (!sm) return '<span class="mut">—</span>'; const I = Object.values(sm.i || {}); return `${I.reduce((a, x) => a + x[0], 0)}／${I.reduce((a, x) => a + x[1], 0)}`; };
+const islCard = st => {
+  const sm = (st.isles || {}).sum, I = sm ? Object.values(sm.i || {}) : [], stamps = I.reduce((a, x) => a + x[0], 0), right = I.reduce((a, x) => a + x[1], 0);
+  return `<div class="card" style="border-color:#2f8fb5"><h3>🏝️ 科學之母島</h3><div class="mut sm">依北斗七星排列的六座學期島加會考塔島，沿著 2D 地圖上的學習航線，或在 3D 海圖自由登島。七上到九下的單元全部開放。答對給夥伴 EXP（題庫題只有第一次答對才算，與練功坊共用每日上限 ${rcCap()}），答錯的題自動進錯題本。</div>
+  <div class="row" style="margin:8px 0;gap:6px;flex-wrap:wrap"><span class="chip">印章 ${stamps}</span><span class="chip e">答對 ${right} 題</span></div>
+  <button class="btn pri" data-act="islOpen">出航　→</button></div>`;
+};
 /* ---------- 學生畫面 ---------- */
 const _rcQuizV = VIEWS.student.quiz;
 VIEWS.student.quiz = st => {
   if (UI.rc && UI.rc.stage !== 'menu') return rcRun(st);
   const b = _rcQuizV(st);
   if (UI.quiz && UI.quiz.stage !== 'setup') return b;
-  return b + wbCard(st) + rcAnchorCard() + rcEntry(st);
+  return b + wbCard(st) + islCard(st) + rcAnchorCard() + rcEntry(st);
 };
 const rcAnchorCard = () => `<div class="card" style="border-color:#7c6bd6"><h3>⏳ 時光迴廊・錨界</h3><div class="mut sm">時間靜止的結界，每天翻開一頁日曆，解開今天的數學謎題。全年級都可以進入。</div><div class="row" style="margin-top:10px"><a class="btn pri" href="${esc(rcAnchor())}" target="_blank" rel="noopener">進入時光迴廊</a><span class="xs mut">（另開分頁，不影響這裡的資料）</span></div></div>`;
 function rcEntry(st) {
@@ -3538,7 +3590,7 @@ VIEWS.teacher.rc = () => {
   <div class="xs mut" style="margin-top:6px">九年級預設開放；七、八年級看到的是「九年級傳說隱藏封印」。想讓某班先試用，就打開「這個班不限年級」。獎勵只有夥伴 EXP，練功坊與北斗七星合併每日上限 ${rcCap()} EXP。</div>
   <div class="row" style="margin-top:8px;gap:8px"><span class="xs">⏳ 錨界連結：</span><span class="xs mut" style="word-break:break-all">${esc(rcAnchor())}</span><button class="btn sm" data-act="rcAnchorSet">修改</button></div>
   <div style="margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><img src="${RC_QR}" alt="錨界每日入口 QR" style="width:140px;border-radius:8px;background:#fff"><div class="xs mut">投影給全班掃描，直接進入「錨界・每日入口」。</div></div></div>
-  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th><th>錯題本（未懂／待回顧／共）</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id), TI = rcTierInfo(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => rcMark(l.has(n) ? (TI.b[n] || 1) : 0)).join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td><td>${wbCnt(s)}</td></tr>`; }).join('') || '<tr><td colspan=7 class="mut">尚無學生</td></tr>'}</table></div>
+  <div class="card"><h3>全班進度</h3><div class="row">${clsSelect()}</div><div class="scroll" style="margin-top:8px"><table><tr><th>座</th><th>姓名</th><th>七星</th><th>練習題數</th><th>答對率</th><th>今日 EXP</th><th>錯題本（未懂／待回顧／共）</th><th>科學之母島（印章／答對）</th></tr>${ss.map(s => { const S = rcStats(s.id), l = rcLit(s.id), TI = rcTierInfo(s.id); return `<tr><td>${s.seat}</td><td>${esc(s.name)}</td><td>${[1, 2, 3, 4, 5, 6, 7].map(n => rcMark(l.has(n) ? (TI.b[n] || 1) : 0)).join('')}</td><td>${S.n}</td><td>${S.n ? Math.round(S.ok / S.n * 100) + '%' : '—'}</td><td>${rcExpToday(s.id)}</td><td>${wbCnt(s)}</td><td>${islSum(s)}</td></tr>`; }).join('') || '<tr><td colspan=8 class="mut">尚無學生</td></tr>'}</table></div>
   <div class="row" style="margin-top:10px;gap:6px">${Object.values(RC_DOM).map(d => { const x = dom[d.key]; return `<span class="chip">${d.icon} ${d.name}　${x ? Math.round(x.c / x.t * 100) + '%（' + x.t + ' 題）' : '尚無資料'}</span>`; }).join('')}</div>
   ${wbTop(ss)}
   ${topMis.length ? `<div class="xs b" style="margin-top:10px">全班最常見的迷思</div><div style="margin-top:4px">${topMis.map(([k, n]) => { const [c, m] = k.split('|'); return `<div class="sm">🔎 ${esc(rcName(c))}：${esc(m)}　<b>${n}</b> 人次</div>`; }).join('')}</div>` : ''}

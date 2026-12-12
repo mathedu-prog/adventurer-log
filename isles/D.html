@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>數列幾何島</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
+</head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">八下　數列幾何島</span><span class="chip">集章 <b id="tSt">0</b>/12</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>window.ISLE_CFG={"K":"D","tag":"八下","name":"數列幾何島","intro":"從等差、等比數列出發，認識一次函數，再走進三角形、平行線與四邊形的幾何世界。每個單元答對 5 題中的 4 題就能蓋章。","chapters":[["數列與級數","第 1 章"],["一次函數","第 2 章"],["三角形的基本性質","第 3 章"],["平行與四邊形","第 4 章"]],"floors":[[1],[1,2],[2],[2],[2,3]],"lab":{"type":"angle","name":"三角形內角和","desc":"看著兩個角的大小，找出第三個角。連做三個三角形，親眼確認三個內角加起來剛好是 180 度。"},"units":[{"k":"下1-1 等差數列","ch":0,"cons":["AP_SEQ"],"who":["階梯工","石階匠人"],"say":"等差數列每一項和前一項的差都一樣，這個固定的差叫公差。第 n 項 = 首項 + (n − 1) × 公差。"},{"k":"下1-2 等差級數","ch":0,"cons":["AP_SUM","AP_SEQ"],"who":["高斯學徒","算盤小弟"],"say":"等差級數的和 = (首項 + 末項) × 項數 ÷ 2。把數列正著寫、倒著寫，兩列相加，每一對的和都一樣。"},{"k":"下1-3 等比數列","ch":0,"cons":[],"who":["繁殖研究員","實驗室助理"],"say":"等比數列每一項都是前一項乘以同一個數，這個數叫公比。第 n 項 = 首項 × 公比^(n − 1)。"},{"k":"下2-1 一次函數及函數圖形與應用","ch":1,"cons":["COORD_PT","COORD_TRI","SHIFT"],"who":["計程車司機","港口司機"],"say":"一次函數 y = ax + b，a 是斜率，b 是 y 截距，圖形是一條直線，斜率越大越陡。計程車的車資就是起跳價加上每公里單價乘以里程。"},{"k":"下3-1 內角與外角","ch":2,"cons":["ANGLE","TRI_EXT","POLY_ANGLE","EXT_POLY"],"who":["量角師","測量員"],"say":"三角形內角和是 180°。外角等於不相鄰兩個內角的和。n 邊形的內角和是 (n − 2) × 180°，外角和永遠是 360°。"},{"k":"下3-2 基本尺規作圖","ch":2,"cons":[],"who":["圓規匠","工匠學徒"],"say":"尺規作圖只用沒有刻度的直尺和圓規。圓規畫出等長的弧，直尺連出直線，作垂直平分線和角平分線都靠這兩樣。"},{"k":"下3-3 三角形全等","ch":2,"cons":[],"who":["影印師","抄寫員"],"say":"兩個三角形全等，就是大小形狀完全一樣，能完全疊合。判定方法有 SSS、SAS、ASA、AAS，直角三角形還有 RHS。"},{"k":"下3-4 全等三角形的應用","ch":2,"cons":[],"who":["偵探","港口警探"],"say":"要證明兩線段相等或兩角相等，常用的方法是找出包含它們的兩個全等三角形。全等三角形的對應邊、對應角都相等。"},{"k":"下3-5 三角形的邊角關係","ch":2,"cons":[],"who":["天平師","集市商人"],"say":"三角形中，大邊對大角，大角對大邊。任意兩邊的和大於第三邊，兩邊的差小於第三邊。"},{"k":"下4-1 平行線","ch":3,"cons":["PARALLEL"],"who":["鐵道工","鐵軌檢查員"],"say":"兩平行線被一條截線截過，同位角相等、內錯角相等、同側內角互補。反過來，這些條件成立，兩條線就平行。"},{"k":"下4-2 平行四邊形","ch":3,"cons":["MIDLINE"],"who":["窗框師","木工"],"say":"平行四邊形的對邊平行且相等、對角相等、對角線互相平分。反過來，符合其中一個條件就能判定是平行四邊形。"},{"k":"下4-3 特殊的四邊形","ch":3,"cons":["AREA","SPEC_RIGHT"],"who":["磁磚工","廣場鋪石工"],"say":"矩形四個角都是直角，對角線等長；菱形四邊等長，對角線互相垂直；正方形兼具兩者。梯形面積 = (上底 + 下底) × 高 ÷ 2。"}],"s3":true};</script>
+<script src="island.js"></script>
+</body></html>

@@ -3,12 +3,15 @@
  * - 導覽請求：網路優先，離線退回快取
  * - 靜態資源：先回快取、背景更新（stale-while-revalidate）
  * - 新版安裝後進入 waiting，等頁面 postMessage("SKIP_WAITING") 才切換 */
-const VERSION = 'v3.60.2';
+const VERSION = 'v3.61.0';
 const CACHE = 'advlog-' + VERSION;
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+/* 科學之母島（isles/）：安裝時一併預快取，離線也能使用；導覽請求不可覆蓋 index.html 的快取 */
+const ISLES = ["isles/A.html", "isles/B.html", "isles/C.html", "isles/D.html", "isles/E.html", "isles/F.html", "isles/bank.js", "isles/core.js", "isles/engine.js", "isles/exam.html", "isles/index.html", "isles/island.css", "isles/island.js", "isles/mumu.webp", "isles/scene3d.css", "isles/scene3d.js", "isles/site.css", "isles/store.js", "isles/temple.html", "isles/three.min.js", "isles/voxel.js"];
+const isIsles = u => u.pathname.indexOf('/isles/') >= 0;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => null)))));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.concat(ISLES).map(u => c.add(u).catch(() => null)))));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('advlog-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -21,11 +24,11 @@ self.addEventListener('fetch', e => {
     if (url.hostname === 'cdnjs.cloudflare.com') e.respondWith(caches.match(req).then(h => h || fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); return r; })));
     return;   // Apps Script、Gemini 等一律直接走網路
   }
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && !isIsles(url)) {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html').then(r => r || caches.match('./'))));
     return;
   }
-  e.respondWith(caches.match(req).then(hit => {
+  e.respondWith(caches.match(req, isIsles(url) ? { ignoreSearch: true } : undefined).then(hit => {
     const net = fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; }).catch(() => hit);
     return hit || net;
   }));

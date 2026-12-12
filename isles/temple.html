@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>母源神殿</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* 版面：頂端列 → 神殿入口（鎖住或開始）→ Boss 條（姆姆戰鬥形態與血量）→ 答題面板 → 通關與傳送門 */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.top-in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top a.back{text-decoration:none;font-weight:800;font-size:14px;padding:8px 12px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);min-height:40px;display:inline-flex;align-items:center}
+.top .ttl{flex:1;font-family:var(--f-display);font-size:20px;letter-spacing:.05em}
+.temple{border-radius:24px;padding:22px 20px 0;background:linear-gradient(160deg,#141f52,#3b2f7a 70%,#5a3f9a);color:#eef0ff;display:grid;grid-template-columns:1fr 150px;gap:10px;align-items:end;overflow:hidden;position:relative}
+.temple::before{content:"Σ";position:absolute;left:-10px;top:-34px;font-family:var(--f-display);font-size:190px;line-height:1;opacity:.08}
+.temple .tx{display:flex;flex-direction:column;gap:10px;padding-bottom:22px;min-width:0;position:relative}
+.temple h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:32px;letter-spacing:.05em}
+.temple p{margin:0;font-size:14.5px;opacity:.92}
+.temple img{width:150px;height:auto;display:block;filter:drop-shadow(0 0 18px rgba(176,150,255,.6))}
+@media (max-width:520px){.temple{grid-template-columns:1fr 112px}.temple img{width:112px}}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.zl{display:grid;gap:6px;font-size:14px}
+.zl div{display:flex;gap:8px;align-items:center}.zl i{flex:none;width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.28)}.zl .y i{background:#7ce0a8}
+.boss{display:grid;grid-template-columns:78px 1fr;gap:12px;align-items:center;margin-bottom:12px;background:linear-gradient(135deg,#1c2a63,#3b2f7a);color:#eef0ff;border-radius:20px;padding:12px 16px}
+.boss img{width:78px;height:auto;display:block;transform-origin:50% 90%;filter:drop-shadow(0 0 14px rgba(176,150,255,.7))}
+.boss.hit img{animation:bhit .4s}.boss.cast img{animation:bcast .5s}
+@keyframes bhit{25%{transform:translateX(-6px) rotate(-3deg);filter:brightness(1.6) drop-shadow(0 0 14px #fff)}60%{transform:translateX(5px)}}
+@keyframes bcast{40%{transform:scale(1.08);filter:drop-shadow(0 0 22px #b49cff)}}
+.boss .nm{display:flex;justify-content:space-between;gap:8px;font-weight:900;font-size:15px}.boss .nm span{font-family:var(--f-mono);font-size:13px;font-weight:700}
+.hp{height:12px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden;margin:6px 0}.hp i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#b49cff,#7ce0ff);transition:width .4s}
+.boss .say{font-size:13.5px;opacity:.95;min-height:1.7em}
+.portal{background:var(--card2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.portal b{font-size:16px}.portal p{margin:0;font-size:14px;color:var(--ink2)}
+</style></head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">母源神殿</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),main=$('main'),TOTAL=15,NEED=11;
+const PORTAL='https://claude.ai/artifact/Ed9P9CtSvjzm6tNa5JuPtm';
+function intro(){
+  const z=MI.zoneStats(),t=MI.S.get('temple'),act=z.list.filter(x=>!x.pending);
+  const zl=act.map(x=>`<div class="${x.have?'y':''}"><i></i>${x.name}　${x.have?'徽章到手':'答對 '+x.score+'/'+MI.BADGE_NEED}</div>`).join('');
+  main.innerHTML=`<div class="temple"><div class="tx"><h1>母源神殿</h1>
+   ${z.open?`<p>${MI.MUMU.meet}神殿的 Boss 會把各區的題目混在一起考，共 ${TOTAL} 題，答對 ${NEED} 題就能通關。每題答對，我的力量就減少一分。</p>${t.cleared?`<p>你已經通關過了（最佳 ${t.best||'?'} 題）。想再試一次也可以。</p>`:''}<div class="row"><button class="btn hot" id="go" type="button">進入神殿</button></div>`
+   :`<p>神殿的大門還關著。先在各區證明你的實力，拿到 ${z.need} 枚徽章再來。</p><div class="zl">${zl}</div><div class="row"><a class="btn alt" href="index.html" style="background:rgba(255,255,255,.14);color:#eef0ff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)">回大廳</a></div>`}
+   </div><img src="mumu.webp" alt="母源守衛 姆姆" width="150" height="233"></div>`;
+  const g=$('go');if(g)g.onclick=start;
+}
+/* 每個領域 3 題，打散順序 */
+function makeSet(){
+  const out=[];MI.ZONES.filter(z=>!z.pending).forEach(z=>{MI.freshSet(MI.zoneCons(z.k),3).forEach(q=>out.push({...q,zone:z.k}))});
+  return MI.shuffle(out);
+}
+function start(){
+  const items=makeSet();let hp=TOTAL;window.scrollTo(0,0);
+  main.innerHTML=`<div class="boss" id="boss"><img src="mumu.webp" alt="" width="78" height="121"><div><div class="nm">母源守衛<span id="hpT">${hp}/${TOTAL}</span></div><div class="hp"><i id="hpB" style="width:100%"></i></div><div class="say" id="bsay">準備好了嗎？來吧。</div></div></div><div id="stg"></div>`;
+  const boss=$('boss'),fx=c=>{boss.classList.remove('hit','cast');void boss.offsetWidth;boss.classList.add(c)};
+  MI.runQuiz({mount:$('stg'),items,title:'母源神殿 Boss 戰',need:NEED,mode:'learn',winLine:MI.MUMU.win,exitLabel:'離開神殿',
+    onAnswer:(q,ok)=>{MI.capNote(q.con,ok);MI.report(q,ok,true);if(ok){MI.dailyAdd('c');hp=Math.max(0,hp-1)}
+      $('hpT').textContent=hp+'/'+TOTAL;$('hpB').style.width=hp/TOTAL*100+'%';$('bsay').textContent=ok?MI.MUMU.good:MI.MUMU.bad;fx(ok?'hit':'cast')},
+    onDone:res=>{const t=MI.S.get('temple');if(res.pass){MI.S.set('temple',{cleared:true,date:MI.today(),best:Math.max(res.ok,t.best||0)})}
+      $('bsay').textContent=res.pass?MI.MUMU.win:MI.MUMU.bad;
+      if(res.pass){const sum=$('stg').querySelector('.qz-sum');if(sum)sum.insertAdjacentHTML('afterbegin',`<div class="portal"><b>傳送門開啟了</b><p>科技島和自然科學島，都是從這裡出發的。現在可以去其他島冒險了。</p><a class="btn hot" href="${PORTAL}" target="_blank" rel="noopener">前往辛巴王的遊戲大廳</a></div>`)}},
+    onExit:intro,again:start});
+}
+intro();
+})();
+</script>
+</body></html>

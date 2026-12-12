@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>方程組統計島</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
+</head>
+<body>
+<div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">七下　方程組統計島</span><span class="chip">集章 <b id="tSt">0</b>/11</span></div></div>
+<main class="wrap" id="main"></main>
+<script src="engine.js"></script>
+<script src="bank.js"></script>
+<script src="store.js"></script>
+<script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>window.ISLE_CFG={"K":"B","tag":"七下","name":"方程組統計島","intro":"從兩個未知數的聯立方程式出發，用坐標平面畫出直線，再學比例、不等式、統計與線對稱。每個單元答對 5 題中的 4 題就能蓋章。","chapters":[["二元一次聯立方程式","第 1 章"],["平面直角坐標系","第 2 章"],["比例","第 3 章"],["一元一次不等式","第 4 章"],["統計圖表與資料分析","第 5 章"],["生活中的幾何圖形","第 6 章"]],"floors":[[1],[1,2],[2],[2,3],[3]],"lab":{"type":"coord","name":"坐標尋寶","desc":"寶藏藏在坐標平面上，看著坐標 (x, y) 在方格上點出位置，一次找三個。先看橫軸 x，再看縱軸 y。"},"units":[{"k":"下1-1 二元一次方程式","ch":0,"cons":["SYS_EQ"],"who":["雙胞胎","雙生姐妹"],"say":"二元一次方程式有兩個未知數，像 x + y = 5 有很多組解，例如 (1, 4)、(2, 3)。要有兩個條件，才能確定唯一的一組解。"},{"k":"下1-2 解二元一次聯立方程式","ch":0,"cons":["SYS_EQ"],"who":["消消師傅","消去法老師"],"say":"解聯立有兩招：代入消去法把一個式子代進另一個，加減消去法把某個未知數的係數湊成一樣再相加或相減。解出後記得代回檢查。"},{"k":"下1-3 二元一次聯立方程式的應用","ch":0,"cons":["WORD_SYS","SYS_EQ"],"who":["雞兔老闆","農場主人"],"say":"應用題設兩個未知數，找兩個等量關係列成兩式。雞兔同籠就是頭數一式、腳數一式。"},{"k":"下2-1 直角坐標平面","ch":1,"cons":["QUADRANT","COORD_PT","SHIFT"],"who":["領航員","燈塔管理員"],"say":"坐標 (x, y) 先橫後縱。第一象限是 (+, +)，第二是 (−, +)，第三是 (−, −)，第四是 (+, −)。在坐標軸上的點不屬於任何象限。"},{"k":"下2-2 二元一次方程式的圖形","ch":1,"cons":["COORD_PT","SYS_EQ"],"who":["畫線師","地圖繪製員"],"say":"二元一次方程式的圖形是一條直線，找兩個點連起來就能畫。兩條直線的交點，就是聯立方程式的解。"},{"k":"下3-1 比例式","ch":2,"cons":["RATIO","GEAR_RATIO"],"who":["調色師","染坊師傅"],"say":"a : b = c : d 時，a × d = b × c，也就是內項乘積等於外項乘積。調色、配方都用得到。"},{"k":"下3-2 正比與反比","ch":2,"cons":["GEAR_RATIO","RATIO"],"who":["水池管理員","水利工程師"],"say":"正比是 y = kx，一個變大，另一個跟著等比例變大。反比是 xy = k，一個變大，另一個變小，乘積不變。"},{"k":"下4-1 一元一次不等式及其解","ch":3,"cons":["INEQ"],"who":["守門人","城門守衛"],"say":"不等式的解是一個範圍。x > 3 在數線上用空心圈表示不含 3，x ≥ 3 用實心圈表示含 3。"},{"k":"下4-2 解一元一次不等式及其應用","ch":3,"cons":["INEQ","INEQ_NEG","WORD_INEQ"],"who":["天平官","市集稽查員"],"say":"解不等式和解方程式很像，但兩邊同乘或同除一個負數時，不等號要反向。例如 −2x > 6 得 x \u003c −3。"},{"k":"下5-1 統計圖表與平均數、中位數、眾數","ch":4,"cons":["MEAN","MEDIAN","MEDIAN6","MODE","FREQ_MEAN","BAR_CHART","MEAN_ADD"],"who":["統計師","港口記帳員"],"say":"平均數是總和除以個數；中位數是排序後中間的數，偶數個時取中間兩數的平均；眾數是出現最多次的數。"},{"k":"下6-1 幾何圖形、線對稱與三視圖","ch":5,"cons":["SYM_SHAPE","SYM_PROP","REFLECT"],"who":["摺紙匠","剪紙藝人"],"say":"線對稱圖形沿對稱軸對摺會完全重合。對稱點到對稱軸等距，連線和對稱軸垂直。"}],"s3":true};</script>
+<script src="island.js"></script>
+</body></html>
