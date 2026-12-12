@@ -200,11 +200,28 @@
   let _dot; const dotTexture = () => { if (_dot) return _dot; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.6, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); return _dot = new T.CanvasTexture(c); };
 
   /* ---------- 船 ---------- */
+  /* 探險帆船：原創設計。船身深木色、金色船緣，兩根桅杆掛奶白帆（帆面一條島色橫帶加金色徽記），船首海豚像，船尾小艙，甲板上三位小船員 */
   function makeBoat(hex) {
-    const G = new Grid(), st = woolOf(hex);
-    for (let x = -2; x <= 2; x++) for (let z = -1; z <= 1; z++) G.set(x, 0, z, BID.planks); G.set(3, 0, 0, BID.planks); G.set(-3, 0, 0, BID.planks);
-    for (let y = 1; y <= 4; y++) G.set(0, y, 0, BID.fence); for (let y = 1; y <= 3; y++) { G.set(1, y, 0, BID.woolw); if (y < 3) G.set(2, y, 0, BID.woolw); } G.set(-1, 2, 0, st); G.set(-1, 3, 0, st); G.set(1, 4, 0, st);
-    const g = new T.Group(), m = meshOf(G, true); m.position.set(-.5, -.5, -.5); g.add(m); return g;
+    const G = new Grid(), st = woolOf(hex), cap = woolOf('#2f8fb5'), red = woolOf('#d9653b'), grn = woolOf('#3e9b6c');
+    const B = (x, y, z, id) => G.set(x, y, z, id);
+    for (let x = -3; x <= 3; x++) for (let z = -1; z <= 1; z++) B(x, 0, z, BID.log);
+    for (let x = -4; x <= 4; x++) for (let z = -2; z <= 2; z++) { if (Math.abs(x) === 4 && Math.abs(z) === 2) continue; B(x, 1, z, BID.planks); }
+    B(5, 1, 0, BID.log);
+    for (let x = -4; x <= 4; x++) for (const z of [-2, 2]) { if (Math.abs(x) === 4) continue; B(x, 2, z, BID.log); if (x % 2 === 0) B(x, 3, z, BID.gold); }
+    B(4, 2, -1, BID.log); B(4, 2, 1, BID.log); B(-4, 2, -1, BID.log); B(-4, 2, 1, BID.log);
+    for (let y = 2; y <= 10; y++) B(-1, y, 0, BID.fence);
+    for (let y = 2; y <= 7; y++) B(2, y, 0, BID.fence);
+    for (let y = 4; y <= 8; y++) for (let z = -2; z <= 2; z++) B(0, y, z, BID.woolw);
+    for (let z = -2; z <= 2; z++) B(0, 6, z, st); B(0, 6, 0, BID.gold);
+    for (let z = -2; z <= 2; z++) B(0, 9, z, BID.planks);
+    for (let y = 3; y <= 6; y++) for (let z = -1; z <= 1; z++) B(3, y, z, BID.woolw);
+    for (let z = -1; z <= 1; z++) B(3, 5, z, st); for (let z = -1; z <= 1; z++) B(3, 7, z, BID.planks);
+    B(-2, 10, 0, st); B(-3, 10, 0, st); B(-4, 10, 0, st); B(-3, 11, 0, st); B(-1, 11, 0, BID.gold);
+    for (let z = -1; z <= 1; z++) for (let y = 2; y <= 3; y++) { B(-3, y, z, BID.plaster); }
+    B(-3, 3, 0, BID.glass); B(-3, 2, 0, BID.door_lo); for (let z = -1; z <= 1; z++) B(-3, 4, z, BID.roof0); B(-4, 4, 0, BID.roof0);
+    B(5, 2, 0, BID.quartz); B(5, 3, 0, BID.quartz); B(6, 4, 0, BID.quartz); B(7, 4, 0, BID.quartz); B(6, 3, 0, BID.quartz); B(6, 5, 0, BID.stone);
+    [[1, 1, cap], [-2, -1, red], [2, -1, grn]].forEach(([x, z, c]) => { B(x, 2, z, c); B(x, 3, z, BID.sand); });
+    const g = new T.Group(), m = meshOf(G, true); m.position.set(-.5, -.5, -.5); g.add(m); g.scale.setScalar(.85); return g;
   }
   /* ---------- 聲音：程式合成的背景音樂與雨聲（不需要音檔） ---------- */
   const AU = { ctx: null, want: false, last: 0, w: 'sunny', step: 0, next: 0 };
