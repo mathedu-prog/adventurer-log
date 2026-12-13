@@ -93,6 +93,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 .pet .pimg{width:auto;display:block;max-width:100%}
 .pet.shiny{filter:drop-shadow(0 0 12px #fbbf24) saturate(1.5) hue-rotate(-10deg) brightness(1.15)}
 @keyframes bob{50%{transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+button.busy{opacity:.55;pointer-events:none}
 .stars{color:var(--amber);letter-spacing:2px}.stars .off{color:var(--s3)}
 .compc{border:1px solid var(--s3);border-radius:16px;padding:12px;background:#0b1220;text-align:center}
 .compc.act{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset,0 0 24px rgba(251,191,36,.15)}
@@ -1623,7 +1625,8 @@ const ACT = {};      // data-act 事件表
 const VIEWS = { teacher: {}, student: {} };
 
 function toast(msg, type = '') { const w = $('#toast'); const d = document.createElement('div'); d.className = type; d.textContent = msg; w.appendChild(d); setTimeout(() => d.remove(), type === 'err' ? 4200 : 2400); }
-const errMsg = e => (e instanceof LedgerError || e.userMsg) ? e.message : ('發生錯誤：' + (e && e.message || e));
+const friendlyNet = m => /Failed to fetch|NetworkError|Load failed|network|timeout|逾時|abort/i.test(String(m)) ? '網路不穩或連不上雲端，資料已存在這台裝置，稍後會自動重試' : '';
+const errMsg = e => (e instanceof LedgerError || e.userMsg) ? e.message : (friendlyNet(e && e.message) || ('操作沒有完成，請再試一次（細節：' + (e && e.message || e) + '）'));
 
 /* 自訂視窗（取代 alert/confirm/prompt） */
 function modal({ title = '', body = '', acts = [], wide = false, onMount, dismiss = true } = {}) {
@@ -1661,8 +1664,14 @@ function run(fn, okMsg) { try { const r = fn(); save(); render(); if (okMsg) toa
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;
-  Promise.resolve().then(() => fn(el, e)).catch(err => { console.error(err); toast(errMsg(err), 'err'); });
+  // 交易類操作（購買、用卡、核銷、孵化、進化…）：處理中或剛按過就忽略重複點擊，避免重複扣款／重複執行
+  const gk = GUARD_ACTS.has(el.dataset.act) ? el.dataset.act + '|' + JSON.stringify(el.dataset) : '';
+  if (gk) { if (GUARD_BUSY.has(gk)) return; GUARD_BUSY.add(gk); if (el.classList) el.classList.add('busy'); }
+  const done = () => { if (gk) setTimeout(() => GUARD_BUSY.delete(gk), 600); if (el.classList) el.classList.remove('busy'); };
+  Promise.resolve().then(() => fn(el, e)).catch(err => { console.error(err); toast(errMsg(err), 'err'); }).finally(done);
 });
+const GUARD_ACTS = new Set(['doEvolve', 'doHatch', 'buyItem', 'buyPrize', 'equipCard', 'unequipCard', 'activateCard', 'cancelCard', 'rcApprove', 'rcApproveAll', 'equipAll', 'groupSettle', 'refundOrder', 'refundCard', 'deliver', 'deliverClass', 'arPay']);
+const GUARD_BUSY = new Set();
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && ACT[el.dataset.chg]) Promise.resolve().then(() => ACT[el.dataset.chg](el, e)).catch(err => toast(errMsg(err), 'err')); });
 
 /* ---------- 導覽與外框 ---------- */
@@ -1685,7 +1694,7 @@ function render() {
     SES = null; saveSes(); return render();
   }
   let page = '';
-  try { page = VIEWS[role][UI.route](st); } catch (e) { console.error(e); page = `<div class="card">畫面發生錯誤：${esc(e.message)}</div>`; }
+  try { page = VIEWS[role][UI.route](st); } catch (e) { console.error(e); page = `<div class="card"><h3>這一頁暫時無法顯示</h3><div class="mut sm" style="margin:6px 0">請重新整理頁面；若一直發生，請告訴老師。</div><button class="btn" data-act="reloadApp">重新整理</button><details class="xs mut" style="margin-top:8px"><summary>技術細節</summary>${esc(e.message)}</details></div>`; }
   const title = nav.find(n => n[0] === UI.route)?.[1] || '';
   const sw = role === 'teacher' ? `<button class="sw ${shopOpen() ? 'on' : 'off'}" data-act="toggleShop" title="商店營業總開關">${shopOpen() ? cx('dotg') + ' 營業中' : cx('dotr') + ' 休館維護中'}</button>` : '';
   const who = role === 'teacher' ? '教師' : esc(st.name);
@@ -3081,6 +3090,7 @@ function rmTeacherCard() {
 }
 ACT.rmSwitch = () => { const c = classById(curCls()); if (!c) return; run(() => { c.rm = { ...(c.rm || {}), on: !(c.rm && c.rm.on) }; touch(c); audit('RM_SWITCH', `${c.name} 對戰大廳${c.rm.on ? '開放' : '關閉'}`); }, '已更新'); };
 ACT.rmWindow = async () => { const c = classById(curCls()); if (!c) return; const r = c.rm || {}; const f = await formBox('對戰大廳開放時段', [{ k: 'a', label: '開始（HH:MM，留空＝不限時段）', value: r.from || '' }, { k: 'b', label: '結束（HH:MM）', value: r.to || '' }]); if (!f) return; const ok = x => /^([01]?\d|2[0-3]):[0-5]\d$/.test(x.trim()), pad = x => x.trim().replace(/^(\d):/, '0$1:'); if (!f.a.trim() && !f.b.trim()) { run(() => { c.rm = { ...r, from: '', to: '' }; touch(c); }, '已改為不限時段'); return; } if (!ok(f.a) || !ok(f.b)) return toast('時間格式請填 HH:MM，例如 10:10', 'err'); run(() => { c.rm = { ...r, from: pad(f.a), to: pad(f.b) }; touch(c); audit('RM_WINDOW', `${c.name} ${pad(f.a)}–${pad(f.b)}`); }, '已設定時段'); };
+ACT.reloadApp = () => location.reload();
 ACT.rmKill = async () => { const cid = curCls(), rooms = rmRooms(cid).filter(m => m.status === 'wait' || m.status === 'live'); if (!rooms.length || !await confirmBox(`強制結束 ${rooms.length} 場對戰？進行中的學生不計 EXP。`, { ok: '結束', cls: 'bad' })) return; run(() => { rooms.forEach(m => { m.status = 'ended'; touch(m); }); audit('RM_KILL', `${rooms.length} 間`); }, '已結束對戰'); };
 const _arenaT3 = VIEWS.teacher.arena;
 VIEWS.teacher.arena = () => (UI.bigAr && arLive(curCls())) ? arTeacherCard() : arTeacherCard() + rmTeacherCard() + _arenaT3();
@@ -4509,7 +4519,7 @@ async function call(method, action, data) {
 }
 function syncFail(e, silent) {
   if (e.code === 'RELOGIN' || e.code === 'PIN') { SES = null; SYNC.token = ''; saveSes(); render(); toast('登入資訊已失效，請重新登入', 'err'); return; }
-  SYNC.err = e.message; if (!silent) toast('同步失敗：' + e.message, 'err');
+  SYNC.err = e.message; if (!silent) toast(friendlyNet(e.message) ? '同步失敗：' + friendlyNet(e.message) : '同步失敗，請稍後再試（細節：' + e.message + '）', 'err');
 }
 
 /* ---------- 找出尚未上傳的資料列 ---------- */
