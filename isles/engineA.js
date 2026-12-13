@@ -191,6 +191,67 @@ Object.assign(RA_GEN, {
       `∠B + ∠C = 180° − ${al}° = ${180 - al}°，所以 ∠IBC + ∠ICB = ${(180 - al) / 2}°。∠BIC = 180° − ${(180 - al) / 2}° = ${v}°。`];
   }]
 });
+/* ---- 第三批：等比數列與三角形全等（7 個考點） ---- */
+Object.assign(RA_NAME, {
+  A_GP_TERM: '等比數列：由兩項求另一項', A_GP_SUM: '等比數列的前 n 項和', A_GP_MID: '等比數列中夾的兩項', A_GP_GROW: '等比數列應用（成長倍數）',
+  A_CONG_ANGLE: '全等三角形的對應角', A_CONG_SIDE: '全等三角形與一元一次方程式', A_CONG_SQUARE: '正方形中的全等三角形'
+});
+const raPerm = (r) => { const L = ['D', 'E', 'F']; for (let i = 0; i < 12; i++) { const a = L.slice(); for (let j = 2; j > 0; j--) { const k = Math.floor(r() * (j + 1)); [a[j], a[k]] = [a[k], a[j]]; } if (a.join('') !== 'DEF') return a; } return ['E', 'F', 'D']; };
+Object.assign(RA_GEN, {
+  A_GP_TERM: ['algebra', 4, (r) => {
+    const a = rcPick(r, 1, 5), q0 = rcPick(r, 2, 3), R = rcPick(r, 2, 3), p = q0, q = p + 2, s = q + rcPick(r, 1, 2), X = a * Math.pow(R, p - 1), Y = a * Math.pow(R, q - 1), v = a * Math.pow(R, s - 1);
+    return [`某等比數列的第 ${p} 項為 ${X}，第 ${q} 項為 ${Y}，公比為正數，則第 ${s} 項為何？`, v,
+      [[Y * Math.pow(Y / X, s - q), '把 Y ÷ X 當成公比，但它其實是公比的平方（相隔兩項）'], [Y + (s - q) * (Y - X) / 2, '當成等差數列來算'], [Y * Math.pow(R, s - q - 1), '公比乘的次數少了一次'], [Y * Math.pow(R, s - q + 1), '公比乘的次數多了一次']],
+      '【第 q 項 ÷ 第 p 項 = 公比的 (q−p) 次方】先求出公比，再從第 q 項往後乘。',
+      `第 ${q} 項 ÷ 第 ${p} 項 = ${Y} ÷ ${X} = ${Y / X}，相隔 ${q - p} 項，所以公比的 ${q - p} 次方是 ${Y / X}，公比 = ${R}（正數）。第 ${s} 項 = ${Y} × ${R}${s - q > 1 ? '^' + (s - q) : ''} = ${v}。`];
+  }],
+  A_GP_SUM: ['algebra', 4, (r) => {
+    const a = rcPick(r, 1, 6), R = rcPick(r, 2, 3), n = rcPick(r, 4, 6), u = a * R, w = a * R * R, S = a * (Math.pow(R, n) - 1) / (R - 1);
+    return [`某等比數列的第 2 項為 ${u}，第 3 項為 ${w}，則此數列前 ${n} 項的和為何？`, S,
+      [[a * Math.pow(R, n), '算成了第 ' + (n + 1) + ' 項'], [a * (Math.pow(R, n) - 1), '等比級數公式忘了除以 (公比 − 1)'], [a * (Math.pow(R, n - 1) - 1) / (R - 1), '少加了最後一項（只加到第 ' + (n - 1) + ' 項）'], [u * (Math.pow(R, n) - 1) / (R - 1), '把第 2 項當成首項']],
+      '【先由第 2、3 項求公比與首項】公比 = 第 3 項 ÷ 第 2 項，首項 = 第 2 項 ÷ 公比；再用 S = a(rⁿ − 1) ÷ (r − 1)。',
+      `公比 = ${w} ÷ ${u} = ${R}，首項 = ${u} ÷ ${R} = ${a}。前 ${n} 項和 = ${a} × (${R}^${n} − 1) ÷ (${R} − 1) = ${a} × ${Math.pow(R, n) - 1} ÷ ${R - 1} = ${S}。`];
+  }],
+  A_GP_MID: ['algebra', 4, (r) => {
+    const a = rcPick(r, 1, 5), R = rcPick(r, 2, 4), x = a * R, y = a * R * R, d = a * R * R * R;
+    return [`四個正數 ${a}、x、y、${d} 依序成等比數列，則 x + y 的值為何？`, x + y,
+      [[x, '只求出 x，沒有加上 y'], [y, '只求出 y，沒有加上 x'], [a + d, '把首項與末項相加'], [x * y, '把 x、y 相乘'], [(a + d) / 2 * 2 - x, '']],
+      '【設公比為 r，則末項 = 首項 × r³】先求出公比，再算 x = 首項 × r、y = 首項 × r²。',
+      `${d} = ${a} × r³，r³ = ${d / a}，r = ${R}。x = ${a} × ${R} = ${x}，y = ${x} × ${R} = ${y}。x + y = ${x + y}。`];
+  }],
+  A_GP_GROW: ['algebra', 4, (r) => {
+    const a = rcPick(r, 2, 9), R = rcPick(r, 2, 3), m = rcOne(r, [10, 15, 20, 30]), k = rcPick(r, 3, 5), t = m * k, v = a * Math.pow(R, k), nm = R === 2 ? '2 倍' : '3 倍';
+    return [`某種細菌每 ${m} 分鐘數量就變成原來的 ${nm}。現在有 ${a} 隻，經過 ${t} 分鐘後共有幾隻？`, v,
+      [[a * R * k, '把倍數成長當成每次增加固定數量'], [a * Math.pow(R, k - 1), '倍數只乘了 ' + (k - 1) + ' 次，少乘了一次'], [a * Math.pow(R, k + 1), '倍數多乘了一次'], [a * Math.pow(R, t), '把分鐘數當成次數']],
+      '【先算經過幾個週期】週期數 = 總分鐘 ÷ 每次的分鐘數；每過一個週期就再乘一次倍數。',
+      `${t} ÷ ${m} = ${k} 個週期，數量 = ${a} × ${R}^${k} = ${a} × ${Math.pow(R, k)} = ${v}（隻）。`];
+  }],
+  A_CONG_ANGLE: ['geometry', 4, (r) => {
+    const a = rcPick(r, 35, 85), b = rcPick(r, 35, 85), c = 180 - a - b; if (a === b || c === a || c === b || c < 25 || c > 110) return null;
+    const L = raPerm(r);
+    return [`已知 △ABC ≅ △${L.join('')}，∠A = ${a}°，∠B = ${b}°，則 ∠${L[2]} 的度數為何？`, c + '°',
+      [[a + '°', '對應頂點弄錯，這是 ∠' + L[0] + ' 對應的 ∠A'], [b + '°', '對應頂點弄錯，這是 ∠' + L[1] + ' 對應的 ∠B'], [(a + b) + '°', '算成了 ∠A 與 ∠B 的和'], [(180 - c) + '°', '']],
+      '【全等符號的頂點順序就是對應順序】第 1、2、3 個字母依序對應。先找出 ∠' + L[2] + ' 對應 △ABC 的哪個角。',
+      `△ABC ≅ △${L.join('')}，所以 A↔${L[0]}、B↔${L[1]}、C↔${L[2]}，∠${L[2]} = ∠C = 180° − ${a}° − ${b}° = ${c}°。`];
+  }],
+  A_CONG_SIDE: ['geometry', 4, (r) => {
+    const x = rcPick(r, 2, 9), m = rcPick(r, 2, 4), n = rcPick(r, 1, 5), k = rcPick(r, 2, 5), j = rcPick(r, 1, 4), AB = m * x + n, v = k * x - j; if (v <= 0 || v === AB) return null;
+    const L = raPerm(r);
+    return [`已知 △ABC ≅ △${L.join('')}，AB = ${m}x + ${n}，BC = ${k}x − ${j}，且 ${L[0]}${L[1]} = ${AB}，則 BC 的長為何？`, v,
+      [[x, '只解出 x，還要代回 BC 的式子'], [AB, '把 AB 的長當成 BC'], [k * x, '代入時漏掉減去 ' + j], [k * AB - j, '把 ' + AB + ' 當成 x 代進 BC']],
+      '【全等三角形的對應邊相等】由頂點順序找出 AB 對應的邊，列出一元一次方程式求 x，再代入 BC。',
+      `A↔${L[0]}、B↔${L[1]}，所以 AB = ${L[0]}${L[1]}，${m}x + ${n} = ${AB}，x = ${x}。BC = ${k} × ${x} − ${j} = ${v}。`];
+  }],
+  A_CONG_SQUARE: ['geometry', 4, (r) => {
+    const th = rcOne(r, [20, 25, 30, 35, 40]), S = 118, A = [30, 30], B = [30, 30 + S], C = [30 + S, 30 + S], D = [30 + S, 30], s = S * Math.tan(th * Math.PI / 180), E = [30 + s, 30 + S], F = [30 + S, 30 + S - s];
+    let g = `<polygon points="${[A, B, C, D].map(raPt).join(' ')}" fill="rgba(96,165,250,.10)" stroke="#2563eb" stroke-width="2"/><line x1="${A[0]}" y1="${A[1]}" x2="${E[0]}" y2="${E[1]}" stroke="#111" stroke-width="1.5"/><line x1="${B[0]}" y1="${B[1]}" x2="${F[0]}" y2="${F[1]}" stroke="#111" stroke-width="1.5"/>`;
+    g += raLab(A, 'A', -14, -2) + raLab(B, 'B', -14, 12) + raLab(C, 'C', 4, 12) + raLab(D, 'D', 4, -2) + raLab(E, 'E', -3, 15) + raLab(F, 'F', 6, 4);
+    return [`正方形 ABCD 中，E 在 BC 上，F 在 CD 上，且 BE = CF。若 ∠BAE = ${th}°，則 ∠BFC 的度數為何？`, (90 - th) + '°',
+      [[th + '°', '以為 ∠BFC 就等於 ∠BAE'], [45 + '°', '看成了正方形的對角線夾角'], [(90 - 2 * th) + '°', ''], [(90 + th) + '°', '']],
+      '【△ABE ≌ △BCF】AB = BC、∠ABE = ∠BCF = 90°、BE = CF（SAS）。對應角相等，可以把 ∠BAE 搬到 ∠CBF。',
+      `△ABE ≌ △BCF（SAS），所以 ∠CBF = ∠BAE = ${th}°。△BCF 中 ∠C = 90°，∠BFC = 90° − ${th}° = ${90 - th}°。`, rcSvg(200, 190, g)];
+  }]
+});
 Object.assign(RC_NAME, RA_NAME);
 function raFreshQ(con) {
   const g = RA_GEN[con]; if (!g) return null;
