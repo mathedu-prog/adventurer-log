@@ -106,6 +106,91 @@ const RA_GEN = {
       `設全票 x 張、學生票 y 張：x + y = ${n}，${p1}x + ${p2}y = ${T}。把第一式乘 ${p2} 再相減：${p1 - p2}x = ${T - p2 * n}，x = ${x}，y = ${y}。全票比學生票多 ${x} − ${y} = ${x - y} 張。`];
   }]
 };
+/* ---- 第二批：相似形與圓的進階題（8 個考點） ---- */
+Object.assign(RA_NAME, {
+  A_SIM_AREA: '相似形的面積比', A_SIM_PARA: '平行線截三角形的面積', A_SIM_RIGHT: '直角三角形斜邊上的高',
+  A_CIR_TANGENT: '圓外一點的兩條切線', A_CIR_CHORD: '弦心距與弦長', A_CIR_CROSS: '圓內兩弦的交點（相交弦）',
+  A_INCIRCLE: '直角三角形的內切圓半徑', A_INCENTER_ANGLE: '三角形的內心與角度'
+});
+const raLab = (p, t, dx, dy) => rcTx((p[0] + dx).toFixed(1), (p[1] + dy).toFixed(1), t, 'font-weight="700" fill="#dc2626"');
+const raPt = (p) => p.map(v => v.toFixed(1)).join(',');
+Object.assign(RA_GEN, {
+  A_SIM_AREA: ['geometry', 4, (r) => {
+    const a = rcPick(r, 2, 5), b = a + rcPick(r, 1, 3), k = rcPick(r, 2, 6), S = a * a * k, v = b * b * k;
+    return [`△ABC ∽ △DEF，對應邊 AB = ${a} 公分，DE = ${b} 公分。若 △ABC 的面積為 ${S} 平方公分，則 △DEF 的面積為多少平方公分？`, v,
+      [[S * b / a, '面積比誤用成邊長比，忘了平方'], [S * b * b, '乘了邊長比的平方，卻忘了除以 AB 的平方'], [S + (b - a) * (b - a), ''], [S * (b - a), '']],
+      '【相似形：面積比 = 對應邊長比的平方】先寫出 AB : DE，再平方得到面積比。',
+      `AB : DE = ${a} : ${b}，所以面積比 = ${a * a} : ${b * b}。△DEF = ${S} × ${b * b} ÷ ${a * a} = ${v}（平方公分）。`];
+  }],
+  A_SIM_PARA: ['geometry', 4, (r) => {
+    const m = rcPick(r, 1, 4), n = rcPick(r, 1, 4), k = rcPick(r, 2, 5), S = m * m * k, v = k * ((m + n) * (m + n) - m * m);
+    const A = [110, 18], B = [28, 160], C = [200, 160], D = [A[0] + (B[0] - A[0]) * m / (m + n), A[1] + (B[1] - A[1]) * m / (m + n)], E = [A[0] + (C[0] - A[0]) * m / (m + n), A[1] + (C[1] - A[1]) * m / (m + n)];
+    let g = `<polygon points="${[A, B, C].map(raPt).join(' ')}" fill="rgba(96,165,250,.12)" stroke="#2563eb" stroke-width="2"/><line x1="${D[0]}" y1="${D[1]}" x2="${E[0]}" y2="${E[1]}" stroke="#111" stroke-width="1.6"/>`;
+    g += raLab(A, 'A', -4, -6) + raLab(B, 'B', -14, 12) + raLab(C, 'C', 6, 12) + raLab(D, 'D', -16, 4) + raLab(E, 'E', 6, 4);
+    return [`△ABC 中，D 在 AB 上，E 在 AC 上，且 DE ∥ BC。已知 AD : DB = ${m} : ${n}，△ADE 的面積為 ${S}，則梯形 DBCE 的面積為何？`, v,
+      [[k * (m + n) * (m + n), '求成整個 △ABC，沒有扣掉 △ADE'], [S * (m + n) / m - S, '面積比誤用成邊長比，忘了平方'], [k * n * n, '以為梯形面積等於 DB 為邊的小三角形'], [S * n / m, '']],
+      '【DE ∥ BC，所以 △ADE ∽ △ABC】相似比是 AD : AB，注意 AB = AD + DB。梯形 = 大三角形 − 小三角形。',
+      `AD : AB = ${m} : ${m + n}，面積比 = ${m * m} : ${(m + n) * (m + n)}。△ADE = ${S}，所以 △ABC = ${k * (m + n) * (m + n)}。梯形 DBCE = ${k * (m + n) * (m + n)} − ${S} = ${v}。`, rcSvg(230, 180, g)];
+  }],
+  A_SIM_RIGHT: ['geometry', 4, (r) => {
+    const s = rcPick(r, 1, 3), u = rcPick(r, 1, 3), w = rcPick(r, 2, 4); if (u >= w) return null;
+    const p = s * u * u, q = s * w * w, v = s * u * w, tot = p + q, un = Math.min(200 / tot, 110 / v);
+    const B = [20, 150], C = [20 + tot * un, 150], D = [20 + p * un, 150], A = [D[0], 150 - v * un], z = 8;
+    let g = `<polygon points="${[A, B, C].map(raPt).join(' ')}" fill="rgba(96,165,250,.12)" stroke="#2563eb" stroke-width="2"/><line x1="${A[0]}" y1="${A[1]}" x2="${D[0]}" y2="${D[1]}" stroke="#111" stroke-width="1.6"/><polyline points="${D[0] - z},${D[1]} ${D[0] - z},${D[1] - z} ${D[0]},${D[1] - z}" fill="none" stroke="#111" stroke-width="1.2"/>`;
+    g += raLab(A, 'A', -4, -6) + raLab(B, 'B', -14, 12) + raLab(C, 'C', 6, 12) + raLab(D, 'D', -3, 16);
+    return [`直角三角形 ABC 中，∠BAC = 90°，AD ⊥ BC 於 D。已知 BD = ${p}，DC = ${q}，則 AD 的長為何？`, v,
+      [[p * q, '射影定理 AD² = BD × DC，最後忘了開根號'], [p + q, '把整條斜邊 BC 當成答案'], [q - p, ''], [rcFr(p + q, 2), '把高當成斜邊的一半（那是斜邊中線）']],
+      '【射影定理：直角三角形斜邊上的高，AD² = BD × DC】因為 △ABD ∽ △CAD。',
+      `△ABD ∽ △CAD，所以 AD : DC = BD : AD，AD² = BD × DC = ${p} × ${q} = ${p * q}，AD = ${v}。`, rcSvg(262, 175, g)];
+  }],
+  A_CIR_TANGENT: ['geometry', 4, (r) => {
+    const th = rcOne(r, [60, 64, 70, 76, 80, 84, 90, 100, 110, 120]), R = 55, cx = 110, cy = 148, d = R / Math.sin(th / 2 * Math.PI / 180), ph = (180 - th) / 2 * Math.PI / 180;
+    const P = [cx, cy - d], A = [cx - R * Math.sin(ph), cy - R * Math.cos(ph)], B = [cx + R * Math.sin(ph), cy - R * Math.cos(ph)], C = [cx, cy + R], O = [cx, cy], v = (180 - th) / 2;
+    let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#111" stroke-width="1.5"/><line x1="${P[0]}" y1="${P[1]}" x2="${A[0]}" y2="${A[1]}" stroke="#2563eb" stroke-width="2"/><line x1="${P[0]}" y1="${P[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#2563eb" stroke-width="2"/>`;
+    g += `<line x1="${C[0]}" y1="${C[1]}" x2="${A[0]}" y2="${A[1]}" stroke="#111" stroke-width="1.4"/><line x1="${C[0]}" y1="${C[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#111" stroke-width="1.4"/><line x1="${O[0]}" y1="${O[1]}" x2="${A[0]}" y2="${A[1]}" stroke="#777" stroke-width="1" stroke-dasharray="4 3"/><line x1="${O[0]}" y1="${O[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#777" stroke-width="1" stroke-dasharray="4 3"/><circle cx="${cx}" cy="${cy}" r="2.5" fill="#111"/>`;
+    g += raLab(P, 'P', 8, 4) + raLab(A, 'A', -16, -2) + raLab(B, 'B', 6, -2) + raLab(C, 'C', 6, 14) + rcTx(cx + 5, cy + 4, 'O', 'font-size="12"');
+    return [`圓 O 外一點 P 作圓的兩條切線，切點為 A、B，且 ∠APB = ${th}°。若 C 為優弧 AB 上的一點（如圖），則 ∠ACB 的度數為何？`, v + '°',
+      [[(180 - th) + '°', '求到圓心角 ∠AOB 就停了，圓周角要再除以 2'], [(th / 2) + '°', '求成了 ∠OAB（切線與半徑的夾角關係）'], [(90 - th) + '°', ''], [(90 + th / 2) + '°', '']],
+      '【切線垂直過切點的半徑】∠OAP = ∠OBP = 90°，四邊形 OAPB 的內角和是 360°，可求 ∠AOB；∠ACB 是 ∠AOB 所對弧的圓周角。',
+      `四邊形 OAPB 中，∠AOB = 360° − 90° − 90° − ${th}° = ${180 - th}°。∠ACB 與 ∠AOB 對同一段弧 AB，所以 ∠ACB = ${180 - th}° ÷ 2 = ${v}°。`, rcSvg(220, 228, g)];
+  }],
+  A_CIR_CHORD: ['geometry', 4, (r) => {
+    const T = rcOne(r, [[5, 3, 4], [10, 6, 8], [13, 5, 12], [13, 12, 5], [17, 8, 15], [25, 7, 24], [25, 15, 20], [15, 9, 12], [20, 12, 16], [26, 10, 24]]), [R, d, h] = T, typ = rcPick(r, 0, 1);
+    const cx = 110, cy = 95, u = 70 / R, y = cy + d * u, hx = h * u;
+    let g = `<circle cx="${cx}" cy="${cy}" r="70" fill="none" stroke="#111" stroke-width="1.5"/><line x1="${cx - hx}" y1="${y}" x2="${cx + hx}" y2="${y}" stroke="#2563eb" stroke-width="2"/><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${y}" stroke="#777" stroke-width="1.2" stroke-dasharray="4 3"/><line x1="${cx}" y1="${cy}" x2="${cx + hx}" y2="${y}" stroke="#777" stroke-width="1" stroke-dasharray="4 3"/><circle cx="${cx}" cy="${cy}" r="2.5" fill="#111"/>`;
+    g += rcTx(cx - 14, cy - 2, 'O', 'font-size="12"') + raLab([cx - hx, y], 'A', -14, 4) + raLab([cx + hx, y], 'B', 6, 4) + raLab([cx, y], 'M', 4, 14);
+    const w = (typ === 0) ? [[h, '只求出半弦長，弦長要乘 2'], [2 * d, ''], [2 * (R - d), '把弦心距與半徑的差（弓形高）當成半弦'], [R + h, '']] : [[h, '把半弦長當成弦心距'], [R - d, '求成弓形的高'], [R - h, ''], [h + d, '']];
+    return typ === 0 ?
+      [`圓 O 的半徑為 ${R}，弦 AB 到圓心 O 的距離為 ${d}（OM ⊥ AB，M 為垂足），則弦 AB 的長為何？`, 2 * h, w, '【垂直於弦的半徑平分弦】連接 OA，△OMA 是直角三角形，用畢氏定理求 AM。', `OA = ${R}、OM = ${d}，AM² = ${R}² − ${d}² = ${h * h}，AM = ${h}。M 是 AB 的中點，所以 AB = 2 × ${h} = ${2 * h}。`, rcSvg(220, 185, g)] :
+      [`圓 O 的半徑為 ${R}，弦 AB 的長為 ${2 * h}，OM ⊥ AB 於 M，則圓心 O 到弦 AB 的距離 OM 為何？`, d, w, '【垂直於弦的半徑平分弦】AM 是弦長的一半，再用畢氏定理在 △OMA 中求 OM。', `AM = ${2 * h} ÷ 2 = ${h}，OA = ${R}，OM² = ${R}² − ${h}² = ${d * d}，OM = ${d}。`, rcSvg(220, 185, g)];
+  }],
+  A_CIR_CROSS: ['geometry', 4, (r) => {
+    const a = rcPick(r, 2, 8), b = rcPick(r, 2, 8); if (a === b) return null;
+    const cs = []; for (let c = 2; c <= 9; c++) if (a * b % c === 0 && c !== a && c !== b) { const d = a * b / c; if (d >= 2 && d <= 12 && d !== c && d !== a && d !== b) cs.push(c); }
+    if (!cs.length) return null; const c = rcOne(r, cs), d = a * b / c, cx = 110, cy = 100, R = 80, pt = t => [cx + R * Math.sin(t * Math.PI / 180), cy - R * Math.cos(t * Math.PI / 180)];
+    const A = pt(250), B = pt(100), C = pt(330), Dp = pt(160), den = (A[0] - B[0]) * (C[1] - Dp[1]) - (A[1] - B[1]) * (C[0] - Dp[0]), tt = ((A[0] - C[0]) * (C[1] - Dp[1]) - (A[1] - C[1]) * (C[0] - Dp[0])) / den, P = [A[0] + (B[0] - A[0]) * tt, A[1] + (B[1] - A[1]) * tt];
+    let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#111" stroke-width="1.5"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#2563eb" stroke-width="2"/><line x1="${C[0]}" y1="${C[1]}" x2="${Dp[0]}" y2="${Dp[1]}" stroke="#2563eb" stroke-width="2"/>`;
+    g += raLab(A, 'A', -14, 2) + raLab(B, 'B', 6, 4) + raLab(C, 'C', 4, -4) + raLab(Dp, 'D', 4, 14) + raLab(P, 'P', 5, -5);
+    return [`圓內兩弦 AB、CD 相交於圓內一點 P。已知 PA = ${a}，PB = ${b}，PC = ${c}，則 PD 的長為何？`, d,
+      [[a * b, '相交弦定理 PA × PB = PC × PD，最後忘了除以 PC'], [a + b - c, '把乘法關係誤用成加減'], [rcFr(a * c, b) === String(d) ? d + 1 : rcFr(a * c, b), '比例式寫成 PA : PC = PB : PD，對應錯了'], [d + 1, '']],
+      '【相交弦定理：PA × PB = PC × PD】兩條弦被交點分成的兩段，乘積相等。',
+      `PA × PB = PC × PD，${a} × ${b} = ${c} × PD，PD = ${a * b} ÷ ${c} = ${d}。`, rcSvg(220, 200, g)];
+  }],
+  A_INCIRCLE: ['geometry', 4, (r) => {
+    const T = rcOne(r, [[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10]]), k = rcPick(r, 1, 3), a = T[0] * k, b = T[1] * k, c = T[2] * k, v = (a + b - c) / 2;
+    return [`直角三角形的兩股長分別為 ${a}、${b}，斜邊長為 ${c}，則這個三角形的內切圓半徑為何？`, v,
+      [[a + b - c, '用「兩股和 − 斜邊」，最後忘了除以 2'], [c / 2, '求成外接圓半徑（斜邊的一半）'], [(a + b + c) / 2, '求成半周長'], [a * b / 2, '求成三角形面積']],
+      '【面積 = 內切圓半徑 × 半周長】也可以用直角三角形的結論：r = (兩股和 − 斜邊) ÷ 2。',
+      `面積 = ${a} × ${b} ÷ 2 = ${a * b / 2}，半周長 = (${a} + ${b} + ${c}) ÷ 2 = ${(a + b + c) / 2}。r = ${a * b / 2} ÷ ${(a + b + c) / 2} = ${v}。（驗算：(${a} + ${b} − ${c}) ÷ 2 = ${v}）`];
+  }],
+  A_INCENTER_ANGLE: ['geometry', 4, (r) => {
+    const al = rcOne(r, [40, 44, 50, 56, 60, 64, 70, 76, 80, 90, 100]), v = 90 + al / 2;
+    return [`△ABC 的內心為 I，若 ∠A = ${al}°，則 ∠BIC 的度數為何？`, v + '°',
+      [[(90 - al / 2) + '°', '把加號寫成減號'], [(180 - al) + '°', '以為 ∠BIC 是 ∠B 與 ∠C 的和'], [(90 + al) + '°', '忘了把 ∠A 除以 2'], [(al / 2) + '°', '']],
+      '【內心是三個角平分線的交點】∠IBC = ½∠B，∠ICB = ½∠C，再用 △IBC 的內角和。',
+      `∠B + ∠C = 180° − ${al}° = ${180 - al}°，所以 ∠IBC + ∠ICB = ${(180 - al) / 2}°。∠BIC = 180° − ${(180 - al) / 2}° = ${v}°。`];
+  }]
+});
 Object.assign(RC_NAME, RA_NAME);
 function raFreshQ(con) {
   const g = RA_GEN[con]; if (!g) return null;
@@ -113,7 +198,7 @@ function raFreshQ(con) {
     const seed = (Math.random() * 4294967296) >>> 0, r = rcRng(seed); let res = null;
     try { res = g[2](r, 0); } catch (e) { res = null; }
     if (!res || res[1] === null || res[1] === undefined) continue;
-    const [q, c, w, life, ex, img] = res, it = rcMake(r, `RA_${con}_x${seed.toString(36)}`, g[0], con, g[1], q, c, w.filter(x => x !== null), life, ex);
+    const [q, c, w0, life, ex, img] = res, w = w0.filter(x => x !== null && String((Array.isArray(x) ? x[0] : x)) !== String(c)).filter((x, i, a) => a.findIndex(y => String(Array.isArray(y) ? y[0] : y) === String(Array.isArray(x) ? x[0] : x)) === i).filter(x => !(typeof (Array.isArray(x) ? x[0] : x) === 'number' && (Array.isArray(x) ? x[0] : x) <= 0)); if (w.length < 3) continue; const it = rcMake(r, `RA_${con}_x${seed.toString(36)}`, g[0], con, g[1], q, c, w, life, ex);
     if (it) { it.img = img || ''; return it; }
   }
   return null;
