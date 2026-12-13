@@ -139,9 +139,9 @@ Object.assign(RA_GEN, {
     let g = `<polygon points="${[A, B, C].map(raPt).join(' ')}" fill="rgba(96,165,250,.12)" stroke="#2563eb" stroke-width="2"/><line x1="${A[0]}" y1="${A[1]}" x2="${D[0]}" y2="${D[1]}" stroke="#111" stroke-width="1.6"/><polyline points="${D[0] - z},${D[1]} ${D[0] - z},${D[1] - z} ${D[0]},${D[1] - z}" fill="none" stroke="#111" stroke-width="1.2"/>`;
     g += raLab(A, 'A', -4, -6) + raLab(B, 'B', -14, 12) + raLab(C, 'C', 6, 12) + raLab(D, 'D', -3, 16);
     return [`直角三角形 ABC 中，∠BAC = 90°，AD ⊥ BC 於 D。已知 BD = ${p}，DC = ${q}，則 AD 的長為何？`, v,
-      [[p * q, '射影定理 AD² = BD × DC，最後忘了開根號'], [p + q, '把整條斜邊 BC 當成答案'], [q - p, ''], [rcFr(p + q, 2), '把高當成斜邊的一半（那是斜邊中線）']],
-      '【射影定理：直角三角形斜邊上的高，AD² = BD × DC】因為 △ABD ∽ △CAD。',
-      `△ABD ∽ △CAD，所以 AD : DC = BD : AD，AD² = BD × DC = ${p} × ${q} = ${p * q}，AD = ${v}。`, rcSvg(262, 175, g)];
+      [[p * q, '由相似得 AD² = BD × DC，最後忘了開根號'], [p + q, '把整條斜邊 BC 當成答案'], [q - p, ''], [rcFr(p + q, 2), '把高當成斜邊的一半（那是斜邊中線）']],
+      '【斜邊上的高把直角三角形分成兩個相似三角形】找出 △ABD ∽ △CAD，列出對應邊的比例式。',
+      `∠BAD + ∠B = 90°，∠C + ∠B = 90°，所以 ∠BAD = ∠C，又 ∠ADB = ∠CDA = 90°，所以 △ABD ∽ △CAD（AA）。對應邊成比例：AD : DC = BD : AD，AD² = BD × DC = ${p} × ${q} = ${p * q}，AD = ${v}。`, rcSvg(262, 175, g)];
   }],
   A_CIR_TANGENT: ['geometry', 4, (r) => {
     const th = rcOne(r, [60, 64, 70, 76, 80, 84, 90, 100, 110, 120]), R = 55, cx = 110, cy = 148, d = R / Math.sin(th / 2 * Math.PI / 180), ph = (180 - th) / 2 * Math.PI / 180;
