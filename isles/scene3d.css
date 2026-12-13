@@ -88,3 +88,4 @@ html.s3-lock,html.s3-lock body{overflow:hidden}
 .s3-hub.narrow .s3-lb .tg{font-size:10.5px}
 .s3-hub.narrow .s3-pr{display:none}
 @media(max-width:560px){.s3-lb.unit{font-size:10px;padding:2px 7px 2px 3px}.s3-lb.unit b{min-width:16px;height:16px;font-size:9px}}
+.s3.walk .s3-more,.s3.walk .s3-wx{display:none!important}

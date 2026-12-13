@@ -293,7 +293,7 @@
     const wind = () => WX.weather === 'wind' ? 2.6 : WX.weather === 'storm' ? 2 : 1;
     /* 介面 */
     const lab = () => SNAME[WX.season] + '・' + WXN[WX.weather];
-    const btn = B.tbtn(lab(), () => { panel.hidden = !panel.hidden; if (!panel.hidden) draw(); }, 's3-wxb');
+    const btn = B.tbtn(lab(), () => { panel.hidden = !panel.hidden; if (!panel.hidden) draw(); }, 's3-wxb s3-more');
     const panel = document.createElement('div'); panel.className = 's3-wx'; panel.hidden = true; B.el.appendChild(panel);
     panel.addEventListener('pointerdown', e => e.stopPropagation());
     function draw() {
@@ -306,7 +306,7 @@
       });
     }
     function sync() { B._wxv = WX.ver; btn.textContent = lab(); B.applyTod(); if (B.wxHooks) B.wxHooks.forEach(f => f(WX.weather)); }
-    const sbtn = B.tbtn(AU.want ? '音效 開' : '音效 關', () => { AU.want = !AU.want; try { MS.setItem('mathIsles.sound', AU.want ? '1' : '0'); } catch (e) { } if (AU.want) AU.init(); document.querySelectorAll('.s3-sndb').forEach(b => { b.textContent = AU.want ? '音效 開' : '音效 關'; }); }, 's3-sndb');
+    const sbtn = B.tbtn(AU.want ? '音效 開' : '音效 關', () => { AU.want = !AU.want; try { MS.setItem('mathIsles.sound', AU.want ? '1' : '0'); } catch (e) { } if (AU.want) AU.init(); document.querySelectorAll('.s3-sndb').forEach(b => { b.textContent = AU.want ? '音效 開' : '音效 關'; }); }, 's3-sndb s3-more');
     B._wxv = WX.ver;
     document.addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) panel.hidden = true; });
     /* 每影格 */
@@ -605,7 +605,7 @@
         else { const t = f.age; if (t > 1.8) { B.scene.remove(f.pts); f.g.dispose(); f.m.dispose(); fws.splice(q, 1); continue; } f.m.size = 1.5 * f.kk; f.m.opacity = Math.max(0, 1 - t / 1.8); for (let i = 0; i < f.V.length; i++) { const v = f.V[i], d = Math.min(t, 1.8); f.P[i * 3] = f.cx + v[0] * d * .8 * f.kk; f.P[i * 3 + 1] = f.cy + v[1] * d * .8 * f.kk - 4.5 * d * d; f.P[i * 3 + 2] = f.cz + v[2] * d * .8 * f.kk; } }
         f.g.attributes.position.needsUpdate = true; }
     }
-    B.tbtn('煙火', () => B.fireworks(5));
+    B.tbtn('煙火', () => B.fireworks(5), 's3-more');
     B.update = function () {
       const st = opt.state(); B.st = st;
       { const nd = U.map((u, i) => !!(st.units[i] && st.units[i].done)); if (B._pd && nd.some((d, i) => d && !B._pd[i])) B.fireworks(6); B._pd = nd; }
@@ -724,7 +724,9 @@
       if (pl.y < -6) { pl.y = 0; pl.vy = 0; }
       const sw = Math.sin(pl.ph) * (pl.moving ? .8 : 0); pl.parts.ll.rotation.x = sw; pl.parts.lr.rotation.x = -sw; pl.parts.al.rotation.x = -sw * .8; pl.parts.ar.rotation.x = sw * .8;
       player.position.set(pl.x, pl.y, pl.z); player.rotation.y = pl.ry;
-      const cd = 10, ch = pl.y + 5 + (pl.pitch || 0) * 6, tx = pl.x - Math.sin(pl.yaw) * cd, tz = pl.z - Math.cos(pl.yaw) * cd, cp = B.camera.position;
+      let cd = 13, ch = pl.y + 6.5 + (pl.pitch || 0) * 6; const hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
+      for (let s2 = 1.5; s2 <= cd; s2 += .5) { const f = s2 / cd, yy = hy + (ch - hy) * f; if (G.solid(Math.floor(hx + ddx * s2), Math.floor(yy), Math.floor(hz + ddz * s2))) { cd = Math.max(6, s2 - 1.2); ch = hy + (ch - hy) * Math.min(1, cd / 13) + 3; break; } }
+      const tx = pl.x + ddx * cd, tz = pl.z + ddz * cd, cp = B.camera.position;
       if (pl.snap) { cp.set(tx, ch, tz); pl.snap = false; } cp.x += (tx - cp.x) * Math.min(1, dt * 6); cp.y += (ch - cp.y) * Math.min(1, dt * 6); cp.z += (tz - cp.z) * Math.min(1, dt * 6); B.camera.lookAt(pl.x, pl.y + 1.3, pl.z);
       let bn = -1, bd = 3.6, bu = -1, bud = 5.2;
       npcs.forEach(n => { if (!n) return; const d = Math.hypot(n.x - pl.x, n.z - pl.z); if (d < bd) { bd = d; bn = n.i; } });
