@@ -52,7 +52,7 @@ function intro(){
   const c=MI.S.get('cap');
   main.innerHTML=`<div class="intro"><h1>模擬會考</h1><p>題目依 78 個會考考點現場出題，數字每次都不一樣。依「數與量、代數、幾何、統計」的比例抽題，計時作答，交卷後看詳解與各領域答對率。</p>
    <div class="row"><button class="btn hot" data-n="10">隨機 10 題（約 ${Math.round(10*75/60)} 分鐘）</button><button class="btn alt" data-n="20">隨機 20 題（約 ${Math.round(20*75/60)} 分鐘）</button><button class="btn alt" data-n="30">隨機 30 題</button></div>
-   <h2 style="margin:22px 0 6px">加A 挑戰</h2><p>第 16 題之後的進階題型：要先想幾個步驟才算得出來，例如方程式的根、拋物線與三角形、圓內接三角形、梯形對角線、不放回抽球。一題的時間比較長，詳解會列出每一步。目前開放 25 個考點，包含相似形、圓、等比數列與三角形全等，之後會陸續增加。</p>
+   <h2 style="margin:22px 0 6px">加A 挑戰</h2><p>第 16 題之後的進階題型：要先想幾個步驟才算得出來，例如方程式的根、拋物線與三角形、圓內接三角形、梯形對角線、不放回抽球。一題的時間比較長，詳解會列出每一步。目前開放 23 個考點，包含相似形、圓、等比數列與三角形全等，之後會陸續增加。</p>
    <div class="row"><button class="btn hot" data-na="5">加A 5 題（約 ${Math.round(5*150/60)} 分鐘）</button><button class="btn alt" data-na="10">加A 10 題（約 ${Math.round(10*150/60)} 分鐘）</button></div>
    ${c.tot?`<p>累計作答 <b>${c.tot}</b> 次，答對率 <b>${Math.round(c.ok/c.tot*100)}%</b>。</p>`:''}</div>`;
   main.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;MODE='C';start()});

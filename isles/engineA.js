@@ -86,7 +86,7 @@ const RA_GEN = {
     return [`袋中有 ${R} 個紅球、${Wt} 個白球，這些球除了顏色外都相同。從袋中一次取出 2 個球，則「至少有 1 個紅球」的機率為何？`, T(fav, tot),
       [[T(R, n), '只算第一個球是紅球的機率'], [T(none, tot), '算成「兩個都是白球」的機率，沒有用 1 去減'], [T(n * n - Wt * Wt, n * n), '誤用放回的算法（兩次獨立）']],
       '【「至少一個」用 1 減去「一個也沒有」】一個紅球也沒有，就是兩個都是白球。',
-      `取 2 球共有 C(${n},2) = ${tot} 種。兩個都是白球有 C(${Wt},2) = ${none} 種。至少 1 個紅球的機率 = 1 − ${none}/${tot} = ${rcFr(fav, tot)}。`];
+      `取 2 球共有 ${n}×${n - 1}÷2 = ${tot} 種（每一對球只算一次）。兩個都是白球有 ${Wt}×${Wt - 1}÷2 = ${none} 種。至少 1 個紅球的機率 = 1 − ${none}/${tot} = ${rcFr(fav, tot)}。`];
   }],
   A_MEAN_MERGE: ['stats', 4, (r) => {
     const a = rcPick(r, 20, 32), b = rcPick(r, 20, 32); if (a === b) return null;
@@ -109,7 +109,7 @@ const RA_GEN = {
 /* ---- 第二批：相似形與圓的進階題（8 個考點） ---- */
 Object.assign(RA_NAME, {
   A_SIM_AREA: '相似形的面積比', A_SIM_PARA: '平行線截三角形的面積', A_SIM_RIGHT: '直角三角形斜邊上的高',
-  A_CIR_TANGENT: '圓外一點的兩條切線', A_CIR_CHORD: '弦心距與弦長', A_CIR_CROSS: '圓內兩弦的交點（相交弦）',
+  A_CIR_TANGENT: '圓外一點的兩條切線', A_CIR_CHORD: '弦心距與弦長', 
   A_INCIRCLE: '直角三角形的內切圓半徑', A_INCENTER_ANGLE: '三角形的內心與角度'
 });
 const raLab = (p, t, dx, dy) => rcTx((p[0] + dx).toFixed(1), (p[1] + dy).toFixed(1), t, 'font-weight="700" fill="#dc2626"');
@@ -164,18 +164,6 @@ Object.assign(RA_GEN, {
       [`圓 O 的半徑為 ${R}，弦 AB 到圓心 O 的距離為 ${d}（OM ⊥ AB，M 為垂足），則弦 AB 的長為何？`, 2 * h, w, '【垂直於弦的半徑平分弦】連接 OA，△OMA 是直角三角形，用畢氏定理求 AM。', `OA = ${R}、OM = ${d}，AM² = ${R}² − ${d}² = ${h * h}，AM = ${h}。M 是 AB 的中點，所以 AB = 2 × ${h} = ${2 * h}。`, rcSvg(220, 185, g)] :
       [`圓 O 的半徑為 ${R}，弦 AB 的長為 ${2 * h}，OM ⊥ AB 於 M，則圓心 O 到弦 AB 的距離 OM 為何？`, d, w, '【垂直於弦的半徑平分弦】AM 是弦長的一半，再用畢氏定理在 △OMA 中求 OM。', `AM = ${2 * h} ÷ 2 = ${h}，OA = ${R}，OM² = ${R}² − ${h}² = ${d * d}，OM = ${d}。`, rcSvg(220, 185, g)];
   }],
-  A_CIR_CROSS: ['geometry', 4, (r) => {
-    const a = rcPick(r, 2, 8), b = rcPick(r, 2, 8); if (a === b) return null;
-    const cs = []; for (let c = 2; c <= 9; c++) if (a * b % c === 0 && c !== a && c !== b) { const d = a * b / c; if (d >= 2 && d <= 12 && d !== c && d !== a && d !== b) cs.push(c); }
-    if (!cs.length) return null; const c = rcOne(r, cs), d = a * b / c, cx = 110, cy = 100, R = 80, pt = t => [cx + R * Math.sin(t * Math.PI / 180), cy - R * Math.cos(t * Math.PI / 180)];
-    const A = pt(250), B = pt(100), C = pt(330), Dp = pt(160), den = (A[0] - B[0]) * (C[1] - Dp[1]) - (A[1] - B[1]) * (C[0] - Dp[0]), tt = ((A[0] - C[0]) * (C[1] - Dp[1]) - (A[1] - C[1]) * (C[0] - Dp[0])) / den, P = [A[0] + (B[0] - A[0]) * tt, A[1] + (B[1] - A[1]) * tt];
-    let g = `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#111" stroke-width="1.5"/><line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="#2563eb" stroke-width="2"/><line x1="${C[0]}" y1="${C[1]}" x2="${Dp[0]}" y2="${Dp[1]}" stroke="#2563eb" stroke-width="2"/>`;
-    g += raLab(A, 'A', -14, 2) + raLab(B, 'B', 6, 4) + raLab(C, 'C', 4, -4) + raLab(Dp, 'D', 4, 14) + raLab(P, 'P', 5, -5);
-    return [`圓內兩弦 AB、CD 相交於圓內一點 P。已知 PA = ${a}，PB = ${b}，PC = ${c}，則 PD 的長為何？`, d,
-      [[a * b, '相交弦定理 PA × PB = PC × PD，最後忘了除以 PC'], [a + b - c, '把乘法關係誤用成加減'], [rcFr(a * c, b) === String(d) ? d + 1 : rcFr(a * c, b), '比例式寫成 PA : PC = PB : PD，對應錯了'], [d + 1, '']],
-      '【相交弦定理：PA × PB = PC × PD】兩條弦被交點分成的兩段，乘積相等。',
-      `PA × PB = PC × PD，${a} × ${b} = ${c} × PD，PD = ${a * b} ÷ ${c} = ${d}。`, rcSvg(220, 200, g)];
-  }],
   A_INCIRCLE: ['geometry', 4, (r) => {
     const T = rcOne(r, [[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10]]), k = rcPick(r, 1, 3), a = T[0] * k, b = T[1] * k, c = T[2] * k, v = (a + b - c) / 2;
     return [`直角三角形的兩股長分別為 ${a}、${b}，斜邊長為 ${c}，則這個三角形的內切圓半徑為何？`, v,
@@ -193,7 +181,7 @@ Object.assign(RA_GEN, {
 });
 /* ---- 第三批：等比數列與三角形全等（7 個考點） ---- */
 Object.assign(RA_NAME, {
-  A_GP_TERM: '等比數列：由兩項求另一項', A_GP_SUM: '等比數列的前 n 項和', A_GP_MID: '等比數列中夾的兩項', A_GP_GROW: '等比數列應用（成長倍數）',
+  A_GP_TERM: '等比數列：由兩項求另一項', A_GP_MID: '等比數列中夾的兩項', A_GP_GROW: '等比數列應用（成長倍數）',
   A_CONG_ANGLE: '全等三角形的對應角', A_CONG_SIDE: '全等三角形與一元一次方程式', A_CONG_SQUARE: '正方形中的全等三角形'
 });
 const raPerm = (r) => { const L = ['D', 'E', 'F']; for (let i = 0; i < 12; i++) { const a = L.slice(); for (let j = 2; j > 0; j--) { const k = Math.floor(r() * (j + 1)); [a[j], a[k]] = [a[k], a[j]]; } if (a.join('') !== 'DEF') return a; } return ['E', 'F', 'D']; };
@@ -204,13 +192,6 @@ Object.assign(RA_GEN, {
       [[Y * Math.pow(Y / X, s - q), '把 Y ÷ X 當成公比，但它其實是公比的平方（相隔兩項）'], [Y + (s - q) * (Y - X) / 2, '當成等差數列來算'], [Y * Math.pow(R, s - q - 1), '公比乘的次數少了一次'], [Y * Math.pow(R, s - q + 1), '公比乘的次數多了一次']],
       '【第 q 項 ÷ 第 p 項 = 公比的 (q−p) 次方】先求出公比，再從第 q 項往後乘。',
       `第 ${q} 項 ÷ 第 ${p} 項 = ${Y} ÷ ${X} = ${Y / X}，相隔 ${q - p} 項，所以公比的 ${q - p} 次方是 ${Y / X}，公比 = ${R}（正數）。第 ${s} 項 = ${Y} × ${R}${s - q > 1 ? '^' + (s - q) : ''} = ${v}。`];
-  }],
-  A_GP_SUM: ['algebra', 4, (r) => {
-    const a = rcPick(r, 1, 6), R = rcPick(r, 2, 3), n = rcPick(r, 4, 6), u = a * R, w = a * R * R, S = a * (Math.pow(R, n) - 1) / (R - 1);
-    return [`某等比數列的第 2 項為 ${u}，第 3 項為 ${w}，則此數列前 ${n} 項的和為何？`, S,
-      [[a * Math.pow(R, n), '算成了第 ' + (n + 1) + ' 項'], [a * (Math.pow(R, n) - 1), '等比級數公式忘了除以 (公比 − 1)'], [a * (Math.pow(R, n - 1) - 1) / (R - 1), '少加了最後一項（只加到第 ' + (n - 1) + ' 項）'], [u * (Math.pow(R, n) - 1) / (R - 1), '把第 2 項當成首項']],
-      '【先由第 2、3 項求公比與首項】公比 = 第 3 項 ÷ 第 2 項，首項 = 第 2 項 ÷ 公比；再用 S = a(rⁿ − 1) ÷ (r − 1)。',
-      `公比 = ${w} ÷ ${u} = ${R}，首項 = ${u} ÷ ${R} = ${a}。前 ${n} 項和 = ${a} × (${R}^${n} − 1) ÷ (${R} − 1) = ${a} × ${Math.pow(R, n) - 1} ÷ ${R - 1} = ${S}。`];
   }],
   A_GP_MID: ['algebra', 4, (r) => {
     const a = rcPick(r, 1, 5), R = rcPick(r, 2, 4), x = a * R, y = a * R * R, d = a * R * R * R;
