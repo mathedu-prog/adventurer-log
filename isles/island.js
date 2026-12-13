@@ -33,7 +33,7 @@
       U.forEach((u, i) => {
         if (u.ch !== ci) return; const nb = unitBank(i).length, done = !!P.stamps[i];
         html += `<div class="unit ${done ? 'done' : ''}" id="u${i}"><div class="uh"><div class="stamp">${done ? '章' : String(i + 1).padStart(2, '0')}</div><div style="min-width:0"><div class="nm">${escH(short(u.k))}</div><div class="sm">例題答對 ${unitRight(i)}/${nb}</div></div></div>
-        <div class="ub"><button class="btn" data-q="${i}">例題 5 題</button><button class="btn alt" data-p="${i}" ${u.cons.length ? '' : 'disabled'}>${u.cons.length ? '練習' : '練習（題型建置中）'}</button><button class="btn alt" data-n="${i}">和${escH(u.who[0])}聊聊</button></div><div id="s${i}"></div></div>`;
+        <div class="ub"><button class="btn" data-q="${i}">例題 5 題</button><button class="btn alt" data-p="${i}" ${u.cons.length ? '' : 'disabled'}>${u.cons.length ? '練習' : '練習（題型建置中）'}</button><button class="btn alt" data-n="${i}">和${escH(u.who[0])}聊聊</button>${UI(i) ? `<button class="btn alt" data-i="${i}">重點與迷思</button><button class="btn alt" data-l="${i}">小實驗${(P.ul || {})[i] ? ' ✓' : ''}</button>` : ''}</div><div id="s${i}"></div></div>`;
       });
     });
     html += `</section><section class="blk"><h2>會考塔</h2><p class="lead" style="margin:0;color:var(--ink2);font-size:14px">每層 5 題，題目由減C引擎現場產生，答對 4 題就能往上爬。樓層越高，考點越難。</p><div class="tower">`;
@@ -46,6 +46,8 @@
     main.querySelectorAll('[data-q]').forEach(b => b.onclick = () => unitQuiz(+b.dataset.q));
     main.querySelectorAll('[data-p]').forEach(b => b.onclick = () => unitPractice(+b.dataset.p));
     main.querySelectorAll('[data-n]').forEach(b => b.onclick = () => talk(+b.dataset.n));
+    main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => unitInfo(+b.dataset.i));
+    main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => unitLab(+b.dataset.l));
     main.querySelectorAll('[data-f]').forEach(b => b.onclick = () => tower(+b.dataset.f));
     $('labGo').onclick = () => { window.scrollTo(0, 0); LABS[C.lab.type](); };
     mount3d();
@@ -68,7 +70,7 @@
           onAction: (id, a) => {
             window.scrollTo(0, 0);
             if (a === 'quiz') unitQuiz(id); else if (a === 'practice') unitPractice(id);
-            else if (a === 'tower') tower(Math.min(P.tower, FLOORS.length - 1)); else if (a === 'lab') LABS[C.lab.type]();
+            else if (a === 'info') unitInfo(id); else if (a === 'ulab') unitLab(id); else if (a === 'tower') tower(Math.min(P.tower, FLOORS.length - 1)); else if (a === 'lab') LABS[C.lab.type]();
           }
         });
       } catch (e) { console.error(e); S3 = null; host.parentNode.remove(); return; }
@@ -79,6 +81,29 @@
     const u = U[i], box = $('s' + i); P.npc = P.npc || {};
     if (P.npc[i] !== MI.today()) { P.npc[i] = MI.today(); MI.saveIsle(K, P); MI.dailyAdd('npc'); }
     box.innerHTML = `<div class="say"><div class="av">${escH(u.who[0][0])}</div><div><b>${escH(u.who[0])}（${escH(u.who[1])}）</b>${mh(u.say)}</div></div>`;
+  }
+  /* 單元重點與迷思、小實驗（資料在 unitinfo.js，實驗在 ulab.js） */
+  const UI = i => (window.UNIT_INFO && UNIT_INFO[K] && UNIT_INFO[K][U[i].k]) || null;
+  function unitInfo(i) {
+    const d = UI(i), u = U[i]; if (!d) return home();
+    const el = stage(); let judged = 0;
+    el.innerHTML = `<div class="info"><div class="hero" style="padding:18px"><h1 style="font-size:24px">${escH(short(u.k))}</h1><p>重點與常見迷思</p></div>
+      <div class="blk"><h3>重點整理</h3><ul>${d.pts.map(t => `<li>${mh(t)}</li>`).join('')}</ul></div>
+      <div class="blk"><h3>常見迷思：這個說法對不對？</h3>${d.myth.map((m, k) => `<div class="myth" id="my${k}"><div>有人說：「${mh(m[0])}」</div><div class="tf"><button class="btn alt" data-k="${k}" data-v="1">是真的</button><button class="btn alt" data-k="${k}" data-v="0">不太對喔</button></div><div class="why" id="why${k}"></div></div>`).join('')}</div>
+      <div class="qz-act"><button class="btn alt" id="inx">回到島上</button>${d.lab ? '<button class="btn hot" id="inl">去做小實驗</button>' : '<span></span>'}</div></div>`;
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = +b.dataset.k, m = d.myth[k], box = $('my' + k); if (box.dataset.done) return; box.dataset.done = 1;
+      const good = (b.dataset.v === '1') === m[1]; judged++; box.classList.add(good ? 'ok' : 'no');
+      box.querySelectorAll('button').forEach(x => x.disabled = true);
+      $('why' + k).innerHTML = `<b>${good ? '判斷正確。' : '再想想。'}</b>這個說法${m[1] ? '是對的' : '不對'}。${mh(m[2])}`;
+      P.info = P.info || {}; if (judged === d.myth.length && !P.info[i]) { P.info[i] = 1; MI.saveIsle(K, P); }
+    });
+    $('inx').onclick = home; const il = $('inl'); if (il) il.onclick = () => unitLab(i);
+  }
+  function unitLab(i) {
+    const d = UI(i); if (!d || !d.lab || !window.ULAB || !ULAB.has(d.lab[0])) return home();
+    const el = stage(), run = () => { window.scrollTo(0, 0); ULAB.run(d.lab[0], el, { exit: home, again: run, done: () => { P.ul = P.ul || {}; if (!P.ul[i]) { P.ul[i] = 1; MI.saveIsle(K, P); } MI.dailyAdd('lab'); } }); };
+    run();
   }
   function stage() { window.scrollTo(0, 0); main.innerHTML = '<div id="stg"></div>'; return $('stg'); }
   function runStage(items, title, need, again, done) { MI.runQuiz({ mount: stage(), items, title, need, mode: 'learn', onAnswer: onAns, onDone: done, onExit: home, again }); }
