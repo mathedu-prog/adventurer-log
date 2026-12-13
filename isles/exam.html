@@ -23,6 +23,7 @@
 <div class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">會考減C塔島</span></div></div>
 <main class="wrap" id="main"></main>
 <script src="engine.js"></script>
+<script src="engineA.js"></script>
 <script src="bank.js"></script>
 <script src="store.js"></script>
 <script src="core.js"></script>
@@ -31,7 +32,7 @@
 const $=id=>document.getElementById(id),main=$('main');
 const DOMS={number:'數與量',algebra:'代數基礎',geometry:'幾何與坐標',stats:'統計與機率'};
 const W={number:.3,algebra:.3,geometry:.25,stats:.15};
-const params=new URLSearchParams(location.search);let N=Math.min(30,Math.max(5,+params.get('n')||10));
+const params=new URLSearchParams(location.search);let N=Math.min(30,Math.max(5,+params.get('n')||10)),MODE=params.get('m')==='A'?'A':'C';
 /* 依領域比例抽考點，每題現場出題 */
 function makeSet(n){
   const by={};Object.keys(RC_GEN).forEach(c=>{(by[RC_GEN[c][0]]=by[RC_GEN[c][0]]||[]).push(c)});
@@ -41,17 +42,26 @@ function makeSet(n){
   MI.shuffle(picks).forEach(con=>{for(let t=0;t<30;t++){const q=rcFreshQ(con);if(q&&!seen.has(q.question)){seen.add(q.question);out.push({...q,src:'rc',con,unit:RC_NAME[con]||con});return}}});
   return out;
 }
+/* 加A 挑戰：會考第 16 題之後的多步驟題，從 10 個試點考點輪流抽，同一考點盡量不連續出現 */
+function makeSetA(n){
+  const cons=MI.shuffle(Object.keys(RA_GEN)),out=[],seen=new Set();let i=0,guard=0;
+  while(out.length<n&&guard++<n*20){const con=cons[i++%cons.length];const q=raFreshQ(con);if(q&&!seen.has(q.question)){seen.add(q.question);out.push({...q,src:'rc',con,unit:RC_NAME[con]||con})}if(i%cons.length===0)MI.shuffle(cons)}
+  return out;
+}
 function intro(){
   const c=MI.S.get('cap');
   main.innerHTML=`<div class="intro"><h1>模擬會考</h1><p>題目依 78 個會考考點現場出題，數字每次都不一樣。依「數與量、代數、幾何、統計」的比例抽題，計時作答，交卷後看詳解與各領域答對率。</p>
    <div class="row"><button class="btn hot" data-n="10">隨機 10 題（約 ${Math.round(10*75/60)} 分鐘）</button><button class="btn alt" data-n="20">隨機 20 題（約 ${Math.round(20*75/60)} 分鐘）</button><button class="btn alt" data-n="30">隨機 30 題</button></div>
+   <h2 style="margin:22px 0 6px">加A 挑戰</h2><p>第 16 題之後的進階題型：要先想幾個步驟才算得出來，例如方程式的根、拋物線與三角形、圓內接三角形、梯形對角線、不放回抽球。一題的時間比較長，詳解會列出每一步。目前先開放 10 個考點，之後會陸續增加。</p>
+   <div class="row"><button class="btn hot" data-na="5">加A 5 題（約 ${Math.round(5*150/60)} 分鐘）</button><button class="btn alt" data-na="10">加A 10 題（約 ${Math.round(10*150/60)} 分鐘）</button></div>
    ${c.tot?`<p>累計作答 <b>${c.tot}</b> 次，答對率 <b>${Math.round(c.ok/c.tot*100)}%</b>。</p>`:''}</div>`;
-  main.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;start()});
+  main.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;MODE='C';start()});
+  main.querySelectorAll('[data-na]').forEach(b=>b.onclick=()=>{N=+b.dataset.na;MODE='A';start()});
 }
 function start(){
-  const items=makeSet(N),res={};
+  const items=MODE==='A'?makeSetA(N):makeSet(N),res={};
   window.scrollTo(0,0);main.innerHTML='<div id="stg"></div>';
-  MI.runQuiz({mount:$('stg'),items,title:'模擬會考 '+N+' 題',mode:'exam',seconds:N*75,
+  MI.runQuiz({mount:$('stg'),items,title:(MODE==='A'?'加A 挑戰 ':'模擬會考 ')+N+' 題',mode:'exam',seconds:N*(MODE==='A'?150:75),
     onAnswer:(q,ok)=>{MI.capNote(q.con,ok);MI.report(q,ok,true);if(ok)MI.dailyAdd('c');const d=q.domain;res[d]=res[d]||[0,0];res[d][1]++;if(ok)res[d][0]++},
     onDone:()=>{const rows=Object.keys(DOMS).filter(d=>res[d]).map(d=>`<div class="dr"><span>${DOMS[d]}</span><i><b style="width:${res[d][0]/res[d][1]*100}%"></b></i><em>${res[d][0]}/${res[d][1]}</em></div>`).join('');
       const m=$('stg').querySelector('.qz-sum');if(m)m.insertAdjacentHTML('afterbegin',`<div class="dom">${rows}</div>`)},
