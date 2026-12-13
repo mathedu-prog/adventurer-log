@@ -259,7 +259,7 @@
     const tmp = new T.Color(), tmp2 = new T.Color(); let P0 = null, flash = 0, nextBolt = 3, lastT = 0, flKind = '';
     const prev = B.onTod;
     B.onTod = P => {
-      if (prev) prev(P); P0 = P; const v = WXV[WX.weather], dark = B.tod === 'night' ? .22 : B.tod === 'dusk' ? .85 : 1;
+      if (prev) prev(P); P0 = P; const v = WXV[WX.weather], dark = B.tod === 'night' ? .5 : B.tod === 'dusk' ? .85 : 1;
       tmp.set(P.haze); tmp2.set(v.c).multiplyScalar(dark); tmp.lerp(tmp2, v.a); B.scene.background.copy(tmp); B.scene.fog.color.copy(tmp); B.scene.fog.near = v.f[0]; B.scene.fog.far = v.f[1];
       B.hemi.intensity = P.hi * v.h; B.sun.intensity = P.si * v.s; if (B.starsM) { B.starsM.material.opacity = B.tod === 'night' && (WX.weather === 'sunny' || WX.weather === 'wind' || WX.weather === 'cloudy') ? (WX.weather === 'cloudy' ? .5 : .95) : 0; B.starsM.visible = B.starsM.material.opacity > .01; }
       if (B.glows) B.glows.forEach(g => { g.material.opacity = P.lamp ? .85 : 0; g.visible = !!P.lamp; });
@@ -332,8 +332,18 @@
     const water = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-PI / 2), wm); water.position.y = -.12; B.scene.add(water);
     const sunM = new T.Mesh(new T.PlaneGeometry(26, 26), new T.MeshBasicMaterial({ color: '#fff7c2', fog: false })); B.scene.add(sunM);
     const tint = { dawn: '#d8e8f0', day: '#ffffff', dusk: '#e0c4c0', night: '#5a6a9a' }, sunC = { dawn: '#ffd9a0', day: '#fff7c2', dusk: '#ff9f66', night: '#e6ecff' };
+    const moonTex = ph => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = 54, cx = 64, cy = 64, a = Math.cos(ph * 2 * PI), wax = ph < .5;
+      g.fillStyle = '#3a4570'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+      g.fillStyle = '#f7f3d6'; g.beginPath(); g.arc(cx, cy, r, -PI / 2, PI / 2, !wax); g.ellipse(cx, cy, Math.abs(a) * r, r, 0, PI / 2, -PI / 2, wax ? a > 0 : a <= 0); g.fill();
+      g.fillStyle = 'rgba(160,150,120,.35)'; [[-14, -10, 9], [10, 14, 7], [16, -16, 5]].forEach(q => { g.beginPath(); g.arc(cx + q[0], cy + q[1], q[2], 0, 7); g.fill(); });
+      const t = new T.CanvasTexture(c); return t;
+    };
+    let moonKey = '', moonT = null;
     const prev = B.onTod;
-    B.onTod = P => { if (prev) prev(P); const k = B.tod; B.scene.fog.near = 170; B.scene.fog.far = 460; if (B.camera.far < 800) { B.camera.far = 800; B.camera.updateProjectionMatrix(); } wm.color.set(tint[k]); sunM.material.color.set(sunC[k]); B.lampMat && B.lampMat.color.set('#fff'); };
+    B.onTod = P => { if (prev) prev(P); const k = B.tod;
+      if (k === 'night' && B.moonI) { const q = Math.round(B.moonI.ph * 60); if (moonKey !== 'm' + q) { moonKey = 'm' + q; if (moonT) moonT.dispose(); moonT = moonTex(B.moonI.ph); } sunM.material.map = moonT; sunM.material.transparent = true; sunM.material.color.set('#ffffff'); sunM.scale.setScalar(.8); sunM.material.needsUpdate = true; }
+      else { sunM.material.map = null; sunM.material.transparent = false; sunM.scale.setScalar(1); sunM.material.needsUpdate = true; } B.scene.fog.near = 170; B.scene.fog.far = 460; if (B.camera.far < 800) { B.camera.far = 800; B.camera.updateProjectionMatrix(); } wm.color.set(tint[k]); if (k !== 'night') sunM.material.color.set(sunC[k]); B.lampMat && B.lampMat.color.set('#fff'); };
     B.worldTick = t => { wt.offset.x = (t * .02) % 1; wt.offset.y = (t * .013) % 1; const d = new T.Vector3(B.sun.position.x - B.rig.tg.x, B.sun.position.y, B.sun.position.z - B.rig.tg.z).normalize(); sunM.position.copy(B.camera.position).addScaledVector(d, 170); sunM.lookAt(B.camera.position); B.wxTick && B.wxTick(t); };
     attachWeather(B);
   }
