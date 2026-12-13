@@ -16,7 +16,7 @@
     dawn: { haze: '#f0cdb8', water: '#6aa3b6', sun: '#ffc58f', si: .95, sp: [-30, 16, 20], hs: '#ffe4d2', hg: '#6b6f78', hi: .72, lamp: 0 },
     day: { haze: '#bfe3ee', water: '#4f9db8', sun: '#fff4d6', si: 1.05, sp: [22, 32, 14], hs: '#e6f4fa', hg: '#7a8a70', hi: .85, lamp: 0 },
     dusk: { haze: '#e8a98c', water: '#5a7fa0', sun: '#ff9f66', si: .9, sp: [28, 12, -18], hs: '#ecc7b4', hg: '#4a5368', hi: .66, lamp: 1 },
-    night: { haze: '#22356a', water: '#27497a', sun: '#a9bcff', si: .7, sp: [-18, 26, 10], hs: '#8ea0d8', hg: '#26304d', hi: .92, lamp: 1 }
+    night: { haze: '#2a4080', water: '#2f5588', sun: '#a9bcff', si: .9, sp: [-18, 26, 10], hs: '#9db0e6', hg: '#2f3a5c', hi: 1.15, lamp: 1 }
   };
   /* 月相與月亮位置：依真實日期與時間（新月基準 2000-01-06 18:14 UTC，朔望月 29.53 天；夜間 18:48 ~ 05:00 由東向西） */
   function moon() {
@@ -221,7 +221,7 @@
   }
   const BP = Base.prototype;
   BP.applyTod = function () {
-    let k = this.tod = todKey(), P = TODS[k]; if (k === 'night') { const m = this.moonI = moon(); P = Object.assign({}, P, { si: .55 + .4 * m.il, sp: [(-1 + 2 * m.t) * 34, 9 + 26 * Math.sin(PI * m.t), 12] }); }
+    let k = this.tod = todKey(), P = TODS[k]; if (k === 'night') { const m = this.moonI = moon(); P = Object.assign({}, P, { si: .8 + .45 * m.il, sp: [(-1 + 2 * m.t) * 34, 9 + 26 * Math.sin(PI * m.t), 12] }); }
     this.scene.background = new T.Color(P.haze); this.scene.fog = new T.Fog(P.haze, 70, 170);
     this.sea.material.color.set(P.water); this.sea.material.emissive.set(P.water); this.sea.material.emissiveIntensity = .3;
     this.hemi.color.set(P.hs); this.hemi.groundColor.set(P.hg); this.hemi.intensity = P.hi;
