@@ -95,6 +95,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 @keyframes bob{50%{transform:translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 button.busy{opacity:.55;pointer-events:none}
+details.rules{margin-top:8px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;background:var(--s1)}details.rules summary{cursor:pointer;color:var(--amber);font-size:13px;min-height:28px;display:flex;align-items:center}
 .stars{color:var(--amber);letter-spacing:2px}.stars .off{color:var(--s3)}
 .compc{border:1px solid var(--s3);border-radius:16px;padding:12px;background:#0b1220;text-align:center}
 .compc.act{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset,0 0 24px rgba(251,191,36,.15)}
@@ -2112,7 +2113,8 @@ function pickBattleQs(st) {
 const BT_SEC = { 1: 45, 2: 70, 3: 100 };   // 依題目難度（★1／★2／★3）給不同作答時間
 const btSec = q => settings()['battleSec' + (q.difficulty || 2)] ?? BT_SEC[q.difficulty || 2] ?? 70;
 VIEWS.student.arena = st => {
-  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」（單局對決）：同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負；越後面傷害越高，落後時蓄力更快。對戰只獲得夥伴 EXP 與稱號，不會得到礦石或金幣。每天最多 ${BT_MAXDAY} 場。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div>`;
+  const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」，單局決勝負：搶答、攻守、必殺。只得夥伴 EXP 與稱號，不會得到礦石或金幣；每天最多 ${BT_MAXDAY} 場。</div>
+  <details class="rules"><summary>對戰規則（點開看完整說明）</summary><div class="mut sm" style="margin-top:6px">同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負；越後面傷害越高，落後時蓄力更快。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div></details>`;
   if (!c) return head + '<div class="mut sm" style="margin-top:10px">你還沒有主戰夥伴，請先到「商店」孵化一隻夥伴。</div></div>';
   const s = battleStats(st.id), left = Math.max(0, BT_MAXDAY - s.today), titles = studentTitles(st.id);
   return head + `<div class="row" style="margin:10px 0"><div>${petBox(c)}</div><div class="sp"><div class="b">${compDef(c).name} ${elemChip(c)}</div><div class="xs mut">戰力 ${statLine(c)}</div><div class="xs" style="margin-top:4px">戰技：${c.kind === 'zoo' ? BATTLE[c.line].skill : esc(compDef(c).pas)}</div></div></div>
