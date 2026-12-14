@@ -480,7 +480,7 @@
   }
 
   /* ---------- 聖誕樹（每座島主題不同） ---------- */
-  const XM = { A: { o: ['#d9302c', '#e8b04a', '#ffffff'], top: 'star' }, B: { o: ['#5aa8e0', '#bfe3ff', '#ffffff'], top: 'snow', snow: 1 }, C: { o: ['#8a5ad0', '#d8d8e8', '#e8b04a'], top: 'gem' }, D: { o: ['#f0c93a', '#e8553a', '#ffffff'], top: 'star' }, E: { o: ['#ff7fa8', '#ffd0e0', '#ffffff'], top: 'heart' }, F: { o: ['#f2c14a', '#ffffff', '#3a86c8'], top: 'star' } };
+  const XM = { T: { o: ['#e8b04a', '#3a7ad0', '#ffffff'], top: 'star' }, A: { o: ['#d9302c', '#e8b04a', '#ffffff'], top: 'star' }, B: { o: ['#5aa8e0', '#bfe3ff', '#ffffff'], top: 'snow', snow: 1 }, C: { o: ['#8a5ad0', '#d8d8e8', '#e8b04a'], top: 'gem' }, D: { o: ['#f0c93a', '#e8553a', '#ffffff'], top: 'star' }, E: { o: ['#ff7fa8', '#ffd0e0', '#ffffff'], top: 'heart' }, F: { o: ['#f2c14a', '#ffffff', '#3a86c8'], top: 'star' } };
   function xmasTree(G, x, z, K) {
     const th = XM[K] || XM.A, oc = th.o.map(woolOf), rad = [3, 3, 2, 2, 1, 1, 0];
     for (let y = 0; y < 2; y++) G.set(x, y, z, BID.log);
@@ -532,6 +532,7 @@
     const tb = towerBig(Math.max(3, (cfg.floors || [1, 2, 3, 4, 5]).length), [0, 1, 2, 3, 4, 5]), lh = labHut();
     const tF = cardinal(-LAY.tower.x, -LAY.tower.z), lF = cardinal(-LAY.lab.x, -LAY.lab.z);
     place(G, tb.s, LAY.tower.x, LAY.tower.z, tF); markOcc(occ, LAY.tower.x, LAY.tower.z, 3, 3, 1); place(G, lh.s, LAY.lab.x, LAY.lab.z, lF); markOcc(occ, LAY.lab.x, LAY.lab.z, 3, 3, 1);
+    const EN = opt.entry || {};
     const info = [], flagMeshes = [], bs = new St();
     const bPlace = (bd, x, z, F) => { place(G, bd.s, x, z, F); markOcc(occ, x, z, bd.hw, bd.hd, 1); };
     U.forEach((u, i) => {
@@ -548,7 +549,7 @@
       const lx = info[i].door.x + R2[0] * 2.5, lz = info[i].door.z + R2[1] * 2.5; if (!occ.has(lx + ',' + lz) || true) { G.set(lx, 0, lz, BID.fence); G.set(lx, 1, lz, BID.fence); G.set(lx, 2, lz, BID.lamp); }
     });
     /* 主題地標 */
-    { const lm = landmark(cfg.K, false), hw = lm.res[2] + 1, hd = lm.res[3] + 1; let done = false;
+    if (cfg.K !== 'T') { const lm = landmark(cfg.K, false), hw = lm.res[2] + 1, hd = lm.res[3] + 1; let done = false;
       for (let rr = 15; rr >= 12 && !done; rr--) for (let a = 0; a < 36 && !done; a++) { const an = a * PI / 18 + .3, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (hasOcc(occ, x, z, hw, hd) || Math.hypot(x, z) + Math.max(hw, hd) > RAD - 4) continue; place(G, lm.S, x, z, cardinal(-x, -z)); markOcc(occ, x, z, hw, hd, 0); done = true; } }
     let xmasSlots = [];
     /* 海岸路燈與聖誕樹 */
@@ -565,7 +566,7 @@
     /* 單元建築的點選框與標籤 */
     const unitLb = [];
     U.forEach((u, i) => { const f = info[i]; if (!f) return; const pk = new T.Mesh(new T.BoxGeometry(f.hw * 2 + 1, f.top + 2, f.hw * 2 + 1), new T.MeshBasicMaterial({ visible: false })); pk.position.set(f.x + .5, (f.top + 2) / 2, f.z + .5); pk.userData.id = i; B.pick.push(pk); B.scene.add(pk); unitLb[i] = B.addLabel(i, '<b></b><span></span>', 'unit', new T.Vector3(f.x + .5, f.top + 3.6, f.z + .5), id => B.onPick(id)); });
-    [['tower', LAY.tower, tb], ['lab', LAY.lab, lh]].forEach(([id, p, bd]) => { const pk = new T.Mesh(new T.BoxGeometry(7, bd.top + 2, 7), new T.MeshBasicMaterial({ visible: false })); pk.position.set(p.x + .5, (bd.top + 2) / 2, p.z + .5); pk.userData.id = id; B.pick.push(pk); B.scene.add(pk); B.addLabel(id, '<b>' + (id === 'tower' ? '塔' : '驗') + '</b><span>' + (id === 'tower' ? '會考塔' : '實驗屋') + '</span>', 'unit sp', new T.Vector3(p.x + .5, bd.top + 3, p.z + .5), id2 => B.onPick(id2)); });
+    [['tower', LAY.tower, tb], ['lab', LAY.lab, lh]].forEach(([id, p, bd]) => { const pk = new T.Mesh(new T.BoxGeometry(7, bd.top + 2, 7), new T.MeshBasicMaterial({ visible: false })); pk.position.set(p.x + .5, (bd.top + 2) / 2, p.z + .5); pk.userData.id = id; B.pick.push(pk); B.scene.add(pk); B.addLabel(id, '<b>' + esc(EN[id] ? EN[id].tag : id === 'tower' ? '塔' : '驗') + '</b><span>' + esc(EN[id] ? EN[id].name : id === 'tower' ? '會考塔' : '實驗屋') + '</span>', 'unit sp', new T.Vector3(p.x + .5, bd.top + 3, p.z + .5), id2 => B.onPick(id2)); });
     const shortTitle = i => (opt.names && opt.names[i]) || U[i].k;
     /* NPC */
     const npcs = [];
@@ -628,7 +629,8 @@
     function openSheet(id) {
       if (id === 'xmas') return xmasSheet();
       bub.hidden = true; sheet.hidden = false;
-      if (id === 'tower') { const s = B.st.tower; sheet.innerHTML = '<div class="s3-sh-h"><b>會考塔</b><button type="button" class="x" aria-label="關閉">×</button></div><p>已爬 ' + s.cleared + '/' + s.total + ' 層。每層 5 題，答對 4 題往上爬。</p><div class="acts"><button class="btn hot" data-a="tower">去爬塔</button></div>'; }
+      if (EN[id]) { const e = EN[id]; sheet.innerHTML = '<div class="s3-sh-h"><b>' + esc(e.title) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(e.text) + '</p><div class="acts">' + e.btns.map((b, k) => '<button class="btn ' + (k ? 'alt' : 'hot') + '" data-a="' + b[0] + '">' + esc(b[1]) + '</button>').join('') + '</div>'; }
+      else if (id === 'tower') { const s = B.st.tower; sheet.innerHTML = '<div class="s3-sh-h"><b>會考塔</b><button type="button" class="x" aria-label="關閉">×</button></div><p>已爬 ' + s.cleared + '/' + s.total + ' 層。每層 5 題，答對 4 題往上爬。</p><div class="acts"><button class="btn hot" data-a="tower">去爬塔</button></div>'; }
       else if (id === 'lab') { sheet.innerHTML = '<div class="s3-sh-h"><b>' + esc(cfg.lab.name) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(cfg.lab.desc) + '</p><div class="acts"><button class="btn hot" data-a="lab">開始實驗</button></div>'; }
       else { const u = U[id], s = B.st.units[id] || {}; sheet.innerHTML = '<div class="s3-sh-h"><b>' + String(id + 1).padStart(2, '0') + '　' + esc(shortTitle(id)) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(cfg.chapters[u.ch][0]) + '　例題答對 ' + (s.right || 0) + '/' + (s.total || 0) + (s.done ? '　已蓋章' : '') + '</p><div class="acts"><button class="btn" data-a="quiz">例題 5 題</button><button class="btn alt" data-a="practice" ' + (u.cons.length ? '' : 'disabled') + '>' + (u.cons.length ? '練習' : '練習建置中') + '</button><button class="btn alt" data-a="talk">和' + esc(u.who[0]) + '聊聊</button>' + ((window.UNIT_INFO && UNIT_INFO[cfg.K] && UNIT_INFO[cfg.K][u.k]) ? '<button class="btn alt" data-a="info">重點與迷思</button><button class="btn alt" data-a="ulab">小實驗</button>' : '') + '</div>'; }
       sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(id, b.dataset.a));
@@ -641,6 +643,20 @@
       GOALN = Math.max(3, Math.min(30, xmasSlots.length + GIFT.length));
       const pk = new T.Mesh(new T.BoxGeometry(7, 13, 7), new T.MeshBasicMaterial({ visible: false })); pk.position.set(tx + .5, 6, tz + .5); pk.userData.id = 'xmas'; B.pick.push(pk); B.scene.add(pk);
       B.addLabel('xmas', '<b>樹</b><span>聖誕樹</span>', 'unit sp', new T.Vector3(tx + .5, 12.5, tz + .5), id2 => B.onPick(id2));
+    }
+
+    /* 聖誕老公公（會考塔島） */
+    if (opt.santa && XS) {
+      const tx = B.xmasAt ? B.xmasAt[0] : 5, tz = B.xmasAt ? B.xmasAt[1] : 5, tl = Math.hypot(tx, tz) || 1, ux = -tx / tl, uz = -tz / tl; let sp = null;
+      for (let rr = 4.5; rr <= 7 && !sp; rr += .5) for (let a = -6; a <= 6 && !sp; a++) { const an = Math.atan2(uz, ux) + a * .35, x = Math.floor(tx + Math.cos(an) * rr), z = Math.floor(tz + Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || G.solid(x, 0, z) || G.solid(x, 1, z) || hasOcc(occ, x, z, 1, 1) || GIFT.some(q => Math.hypot(q[0] - x, q[2] - z) < 1.6)) continue; sp = [x + .5, z + .5]; }
+      if (sp) {
+        const R = '#d92b2b', W = '#ffffff', lk = { skin: '#f2cba7', hair: W, shirt: R, pants: R, hat: false };
+        const specs = personSpecs(lk).concat([['b', 0, 1.3, .2, .54, .26, .2, W], ['b', 0, 1.56, .27, .3, .06, .04, W], ['b', 0, .95, 0, .66, .1, .34, '#222222'], ['b', 0, .95, .17, .16, .1, .04, '#e8b04a'], ['b', 0, .66, 0, .66, .08, .34, W],
+          ['b', 0, 1.88, 0, .64, .12, .64, W], ['b', 0, 2.0, -.02, .5, .2, .5, R], ['b', 0, 2.2, -.05, .34, .18, .34, R], ['b', 0, 2.38, -.1, .16, .16, .16, W], ['b', -.42, .66, 0, .22, .1, .26, W], ['b', .42, .66, 0, .22, .1, .26, W], ['b', 0, .5, -.34, .5, .6, .3, '#8a5a30'], ['b', 0, 1.0, -.34, .3, .14, .2, '#8a5a30']]);
+        const nb = new Buf(900); nb.specs(specs, [0, 0, 0], 0); const m = nb.mesh(MAT); m.castShadow = true; const gr = new T.Group(); gr.add(m); gr.position.set(sp[0], 0, sp[1]); const ry = Math.atan2(ux, uz); gr.rotation.y = ry; gr.userData.base = ry; B.scene.add(gr);
+        const pk = new T.Mesh(new T.BoxGeometry(1.4, 2.6, 1.4), new T.MeshBasicMaterial({ visible: false })); pk.position.set(sp[0], 1.3, sp[1]); pk.userData.id = 'npc900'; B.pick.push(pk); B.scene.add(pk); npcs[900] = { g: gr, x: sp[0], z: sp[1], i: 900, ph: 0 };
+        B.addLabel('santa', '<b>公</b><span>' + esc(opt.santa.name) + '</span>', 'unit sp', new T.Vector3(sp[0], 3.7, sp[1]), () => B.onPick('npc900'));
+      }
     }
     function renderXmas() {
       if (!XS || !B.xmasAt) return; while (xg.children.length) xg.remove(xg.children[0]); xTw.length = 0;
@@ -683,7 +699,7 @@
     function act(id, a) { if (a === 'talk') { const t = opt.talk(id); showBubble(t.who, t.role, t.say); return; } if (B.full) B.exitFull(); closeSheet(); opt.onAction(id, a); }
     function showBubble(who, role, say) { bub.hidden = false; bub.innerHTML = '<div class="s3-bb-h"><b>' + esc(who) + '</b><span>' + esc(role) + '</span><button type="button" class="x" aria-label="關閉">×</button></div><div class="s3-bb-t">' + mathHtml(say) + '</div>'; bub.querySelector('.x').onclick = () => { bub.hidden = true; }; }
     B.onPick = id => {
-      if (typeof id === 'string' && id.indexOf('npc') === 0) { const i = +id.slice(3); openSheet(i); const t = opt.talk(i); showBubble(t.who, t.role, t.say); return; }
+      if (typeof id === 'string' && id.indexOf('npc') === 0) { const i = +id.slice(3); if (i < 900) openSheet(i); else { sheet.hidden = true; } const t = opt.talk(i); showBubble(t.who, t.role, t.say); return; }
       openSheet(id); if (typeof id === 'number' && !B.full && B.mode === 'orbit') { const f = info[id]; B.focus = { x: f.x * .5, z: f.z * .5 }; }
     };
     /* 走進島 */
@@ -770,12 +786,12 @@
       if (bn !== nearNpc || bu !== nearUnit || nt !== nearTree) {
         nearNpc = bn; nearUnit = bu; nearTree = nt; let h = '';
         if (nt) h += '<button type="button" class="btn hot" data-c="tree">佈置聖誕樹</button>';
-        if (bn >= 0) h += '<button type="button" class="btn hot" data-c="npc">和<b>' + esc(U[bn].who[0]) + '</b>聊天</button>';
+        if (bn >= 0) h += '<button type="button" class="btn hot" data-c="npc">和<b>' + esc(bn >= 900 ? opt.santa.name : U[bn].who[0]) + '</b>聊天</button>';
         if (bu >= 0) h += '<button type="button" class="btn alt" data-c="unit">' + String(bu + 1).padStart(2, '0') + ' ' + esc(shortTitle(bu)) + '</button>';
         ctx.innerHTML = h; ctx.hidden = !h; if (!h) bub.hidden = true;
         ctx.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { if (b.dataset.c === 'npc') { const t = opt.talk(bn); showBubble(t.who, t.role, t.say); } else if (b.dataset.c === 'tree') openSheet('xmas'); else openSheet(bu); });
       }
-      B.labels.forEach(L => { const id = L.id; let p = null; if (typeof id === 'number') p = info[id]; else if (id === 'xmas') p = B.xmasAt ? { x: B.xmasAt[0], z: B.xmasAt[1] } : null; else p = id === 'tower' ? LAY.tower : LAY.lab; L.on = !!p && Math.hypot(p.x - pl.x, p.z - pl.z) < 13; });
+      B.labels.forEach(L => { const id = L.id; let p = null; if (typeof id === 'number') p = info[id]; else if (id === 'santa') p = npcs[900] ? { x: npcs[900].x, z: npcs[900].z } : null; else if (id === 'xmas') p = B.xmasAt ? { x: B.xmasAt[0], z: B.xmasAt[1] } : null; else p = id === 'tower' ? LAY.tower : LAY.lab; L.on = !!p && Math.hypot(p.x - pl.x, p.z - pl.z) < 13; });
     }
     B.frame = function (dt, t) {
       stepWander(dt); stepFw(dt); stepIB(t); stepXm(t);

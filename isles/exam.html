@@ -3,6 +3,8 @@
 <title>會考減C塔島</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
 <style>
 /* 版面：頂端列 → 說明卡與題數選擇 → 計時作答 → 成績與各領域答對率 */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
@@ -27,6 +29,9 @@
 <script src="bank.js"></script>
 <script src="store.js"></script>
 <script src="core.js"></script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id),main=$('main');
@@ -48,13 +53,41 @@ function makeSetA(n){
   while(out.length<n&&guard++<n*20){const con=cons[i++%cons.length];const q=raFreshQ(con);if(q&&!seen.has(q.question)){seen.add(q.question);out.push({...q,src:'rc',con,unit:RC_NAME[con]||con})}if(i%cons.length===0)MI.shuffle(cons)}
   return out;
 }
+/* 3D 塔島入口：沿用方塊島引擎，兩個入口都接到下面的 2D 流程；3D 失敗時只剩 2D 頁面 */
+const SANTA=[['聖誕老公公','禮物配送員','哈囉，我是聖誕老公公。今年的禮物是「會考的信心」：多練幾回模擬會考，每答對一題，就能拿到一件聖誕樹的裝飾。'],
+  ['聖誕老公公','禮物配送員','加A 挑戰是第 16 題之後的多步驟題，一題要想比較久。不用急，先把每一步寫出來，答案就會跑出來。'],
+  ['聖誕老公公','禮物配送員','我的袋子裡有彩球、小燈和禮物。答對題目就會多一件，記得回來把聖誕樹掛滿。']];
+let S3=null,sIx=0;
+const TCFG={K:'T',tag:'考',name:'會考減C塔島',chapters:[['模擬會考',''],['加A 挑戰',''],['弱點診斷',''],['成績紀錄','']],units:[],floors:[[1],[1,2],[2],[2,3],[3],[3,4]],lab:{type:'x',name:'加A 挑戰',desc:''}};
+function s3fail(host,why){host.innerHTML='<div class="msg no" style="margin:6px 0;padding:10px">這台裝置目前無法顯示 3D 島景（'+why+'）。下方的模擬會考與加A 挑戰都可以正常使用。<br><button class="btn alt" id="s3re" style="margin-top:8px">重新嘗試 3D</button></div>';host.querySelector('#s3re').onclick=()=>{host.innerHTML='';S3=null;if(window.Scene3D)Scene3D.lite=false;mount3d()}}
+function mount3d(){
+  const host=$('s3host');if(!host)return;
+  if(!window.Scene3D||typeof Scene3D.island!=='function')return s3fail(host,'3D 元件沒有載入，請確認網路後重新整理');
+  if(!Scene3D.supported())return s3fail(host,'瀏覽器沒有開啟 WebGL');
+  if(!S3){
+    const c=MI.S.get('cap'),xm=MI.xmasOn();
+    const mk=()=>Scene3D.island({cfg:TCFG,col:'#1f4b73',pink:false,roofShift:0,names:[],
+      state:()=>({units:[],tower:{cleared:0,total:6}}),
+      talk:()=>{const t=SANTA[sIx++%SANTA.length];return{who:t[0],role:t[1],say:t[2]}},
+      xmas:xm?{get:()=>MI.xmasGet('T'),save:d=>MI.xmasSave('T',d),names:MI.XM_NAME}:null,
+      santa:xm?{name:'聖誕老公公'}:null,
+      entry:{tower:{tag:'考',name:'模擬會考',title:'模擬會考',text:'依 78 個會考考點現場出題，數字每次都不一樣。依數與量、代數、幾何、統計的比例抽題，計時作答，交卷後看詳解與各領域答對率。'+(c.tot?'累計作答 '+c.tot+' 次，答對率 '+Math.round(c.ok/c.tot*100)+'%。':''),btns:[['n10','隨機 10 題'],['n20','隨機 20 題'],['n30','隨機 30 題']]},
+        lab:{tag:'A',name:'加A 挑戰',title:'加A 挑戰',text:'第 16 題之後的進階題型，要先想幾個步驟才算得出來，詳解會列出每一步。目前開放 23 個考點。',btns:[['a5','加A 5 題'],['a10','加A 10 題']]}},
+      onAction:(id,a)=>{window.scrollTo(0,0);if(a[0]==='n'){N=+a.slice(1);MODE='C'}else{N=+a.slice(1);MODE='A'}start()}});
+    let err=null;
+    try{S3=mk()}catch(e){console.error(e);err=e;Scene3D.lite=true;try{S3=mk();err=null}catch(e2){console.error(e2);err=e2}}
+    if(!S3)return s3fail(host,'建立 3D 時發生錯誤：'+((err&&err.message)||err));
+  }
+  S3.mount(host);
+}
 function intro(){
   const c=MI.S.get('cap');
-  main.innerHTML=`<div class="intro"><h1>模擬會考</h1><p>題目依 78 個會考考點現場出題，數字每次都不一樣。依「數與量、代數、幾何、統計」的比例抽題，計時作答，交卷後看詳解與各領域答對率。</p>
+  main.innerHTML=`<section class="s3wrap"><h2>島嶼全景</h2><div id="s3host"></div></section><div class="intro"><h1>模擬會考</h1><p>題目依 78 個會考考點現場出題，數字每次都不一樣。依「數與量、代數、幾何、統計」的比例抽題，計時作答，交卷後看詳解與各領域答對率。</p>
    <div class="row"><button class="btn hot" data-n="10">隨機 10 題（約 ${Math.round(10*75/60)} 分鐘）</button><button class="btn alt" data-n="20">隨機 20 題（約 ${Math.round(20*75/60)} 分鐘）</button><button class="btn alt" data-n="30">隨機 30 題</button></div>
    <h2 style="margin:22px 0 6px">加A 挑戰</h2><p>第 16 題之後的進階題型：要先想幾個步驟才算得出來，例如方程式的根、拋物線與三角形、圓內接三角形、梯形對角線、不放回抽球。一題的時間比較長，詳解會列出每一步。目前開放 23 個考點，包含相似形、圓、等比數列與三角形全等，之後會陸續增加。</p>
    <div class="row"><button class="btn hot" data-na="5">加A 5 題（約 ${Math.round(5*150/60)} 分鐘）</button><button class="btn alt" data-na="10">加A 10 題（約 ${Math.round(10*150/60)} 分鐘）</button></div>
    ${c.tot?`<p>累計作答 <b>${c.tot}</b> 次，答對率 <b>${Math.round(c.ok/c.tot*100)}%</b>。</p>`:''}</div>`;
+  mount3d();
   main.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{N=+b.dataset.n;MODE='C';start()});
   main.querySelectorAll('[data-na]').forEach(b=>b.onclick=()=>{N=+b.dataset.na;MODE='A';start()});
 }
@@ -62,7 +95,7 @@ function start(){
   const items=MODE==='A'?makeSetA(N):makeSet(N),res={};
   window.scrollTo(0,0);main.innerHTML='<div id="stg"></div>';
   MI.runQuiz({mount:$('stg'),items,title:(MODE==='A'?'加A 挑戰 ':'模擬會考 ')+N+' 題',mode:'exam',seconds:N*(MODE==='A'?150:75),
-    onAnswer:(q,ok)=>{MI.capNote(q.con,ok);MI.report(q,ok,true);if(ok)MI.dailyAdd('c');const d=q.domain;res[d]=res[d]||[0,0];res[d][1]++;if(ok)res[d][0]++},
+    onAnswer:(q,ok)=>{MI.capNote(q.con,ok);MI.report(q,ok,true);if(ok){MI.dailyAdd('c');const xt=MI.xmasEarn('T');if(xt)MI.toast('獲得聖誕樹裝飾：'+MI.XM_NAME[xt])}const d=q.domain;res[d]=res[d]||[0,0];res[d][1]++;if(ok)res[d][0]++},
     onDone:()=>{const rows=Object.keys(DOMS).filter(d=>res[d]).map(d=>`<div class="dr"><span>${DOMS[d]}</span><i><b style="width:${res[d][0]/res[d][1]*100}%"></b></i><em>${res[d][0]}/${res[d][1]}</em></div>`).join('');
       const m=$('stg').querySelector('.qz-sum');if(m)m.insertAdjacentHTML('afterbegin',`<div class="dom">${rows}</div>`)},
     onExit:intro,again:start});
