@@ -26,7 +26,7 @@
     const total = MI.bankOf(K).length, right = Object.keys(P.answered).filter(i => P.answered[i]).length;
     $('tSt').textContent = stamps();
     let html = `<div class="hero" data-g="${escH(isle.glyph)}"><h1>${escH(isle.name)}</h1><p>${escH(C.intro)}</p><div class="row"><span class="chip">集章 <b>${stamps()}</b>/${NU}</span><span class="chip">例題答對 <b>${right}</b>/${total}</span><span class="chip">會考塔 <b>${P.tower}</b>/${FLOORS.length} 層</span></div></div>`;
-    if (C.s3 && window.Scene3D && Scene3D.supported()) html += `<section class="s3wrap"><h2>島嶼全景</h2><div id="s3host"></div></section>`;
+    if (C.s3) html += `<section class="s3wrap"><h2>島嶼全景</h2><div id="s3host"></div></section>`;
     html += `<section class="blk"><h2>單元路標</h2>`;
     CH.forEach((c, ci) => {
       html += `<div class="chh"><h3>${escH(c[0])}</h3><span>${escH(c[1])}</span></div>`;
@@ -58,22 +58,29 @@
     if (P.npc[i] !== MI.today()) { P.npc[i] = MI.today(); MI.saveIsle(K, P); MI.dailyAdd('npc'); }
     return { who: u.who[0], role: u.who[1], say: u.say };
   }
+  function s3fail(host, why) {
+    host.innerHTML = `<div class="msg no" style="margin:6px 0;padding:10px">這台裝置目前無法顯示 3D 島景（${escH(why)}）。2D 的單元路標與答題都可以正常使用。<br><button class="btn alt" id="s3re" style="margin-top:8px">重新嘗試 3D</button></div>`;
+    host.querySelector('#s3re').onclick = () => { host.innerHTML = ''; S3 = null; if (window.Scene3D) Scene3D.lite = false; mount3d(); };
+  }
   function mount3d() {
     const host = $('s3host'); if (!host) return;
+    if (!window.Scene3D || typeof Scene3D.island !== 'function') return s3fail(host, '3D 元件沒有載入，請確認網路後重新整理');
+    if (!Scene3D.supported()) return s3fail(host, '瀏覽器沒有開啟 WebGL');
     if (!S3) {
-      try {
-        S3 = Scene3D.island({
-          cfg: C, col: isle.col, pink: K === 'E', roofShift: 'ABCDEF'.indexOf(K), names: U.map(u => short(u.k)),
-          state: () => ({ units: U.map((u, i) => ({ done: !!P.stamps[i], right: unitRight(i), total: unitBank(i).length })), tower: { cleared: P.tower, total: FLOORS.length } }),
-          talk: npcTalk,
-          xmas: MI.xmasOn() ? { get: () => MI.xmasGet(K), save: d => MI.xmasSave(K, d), names: MI.XM_NAME } : null,
-          onAction: (id, a) => {
-            window.scrollTo(0, 0);
-            if (a === 'quiz') unitQuiz(id); else if (a === 'practice') unitPractice(id);
-            else if (a === 'info') unitInfo(id); else if (a === 'ulab') unitLab(id); else if (a === 'tower') tower(Math.min(P.tower, FLOORS.length - 1)); else if (a === 'lab') LABS[C.lab.type]();
-          }
-        });
-      } catch (e) { console.error(e); S3 = null; host.parentNode.remove(); return; }
+      const mk = () => Scene3D.island({
+        cfg: C, col: isle.col, pink: K === 'E', roofShift: 'ABCDEF'.indexOf(K), names: U.map(u => short(u.k)),
+        state: () => ({ units: U.map((u, i) => ({ done: !!P.stamps[i], right: unitRight(i), total: unitBank(i).length })), tower: { cleared: P.tower, total: FLOORS.length } }),
+        talk: npcTalk,
+        xmas: MI.xmasOn() ? { get: () => MI.xmasGet(K), save: d => MI.xmasSave(K, d), names: MI.XM_NAME } : null,
+        onAction: (id, a) => {
+          window.scrollTo(0, 0);
+          if (a === 'quiz') unitQuiz(id); else if (a === 'practice') unitPractice(id);
+          else if (a === 'info') unitInfo(id); else if (a === 'ulab') unitLab(id); else if (a === 'tower') tower(Math.min(P.tower, FLOORS.length - 1)); else if (a === 'lab') LABS[C.lab.type]();
+        }
+      });
+      let err = null;
+      try { S3 = mk(); } catch (e) { console.error(e); err = e; Scene3D.lite = true; try { S3 = mk(); err = null; } catch (e2) { console.error(e2); err = e2; } }
+      if (!S3) return s3fail(host, '建立 3D 時發生錯誤：' + ((err && err.message) || err));
     }
     S3.mount(host);
   }

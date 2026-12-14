@@ -173,14 +173,15 @@
     el.className = 's3 ' + (o.cls || ''); el.tabIndex = 0; el.setAttribute('role', 'application'); el.setAttribute('aria-label', o.aria || '3D 場景');
     el.innerHTML = '<canvas class="s3-cv"></canvas><div class="s3-lbs"></div><div class="s3-tb"></div><div class="s3-hint"></div><div class="s3-ui"></div>';
     this.cv = el.querySelector('.s3-cv'); this.lbs = el.querySelector('.s3-lbs'); this.tb = el.querySelector('.s3-tb'); this.hint = el.querySelector('.s3-hint'); this.ui = el.querySelector('.s3-ui');
-    const R = this.renderer = new T.WebGLRenderer({ canvas: this.cv, antialias: true, powerPreference: 'high-performance' });
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    if (o.shadows) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; }
+    const lite = !!(window.Scene3D && window.Scene3D.lite);   // 第一次建立失敗時，改用省資源設定再試一次
+    const R = this.renderer = new T.WebGLRenderer(lite ? { canvas: this.cv, antialias: false } : { canvas: this.cv, antialias: true, powerPreference: 'high-performance' });
+    R.setPixelRatio(lite ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    if (o.shadows && !lite) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; }
     const sc = this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(o.fov || 38, 1, .5, 400);
     this.hemi = new T.HemisphereLight('#ffffff', '#778877', .8); sc.add(this.hemi);
     this.sun = new T.DirectionalLight('#ffffff', 1); sc.add(this.sun); sc.add(this.sun.target);
-    if (o.shadows) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); const c = this.sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 120; this.sun.shadow.bias = -.0008; }
+    if (o.shadows && !lite) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); const c = this.sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 120; this.sun.shadow.bias = -.0008; }
     this.sea = makeSea(sc);
     this.rig = { th: o.th, ph: o.ph, d: o.d, tg: new T.Vector3(o.tg[0], o.tg[1], o.tg[2]), vth: 0, dMin: o.dMin, dMax: o.dMax, phMin: o.phMin, phMax: o.phMax, home: { th: o.th, ph: o.ph, d: o.d } };
     this.labels = []; this.pick = []; this.mode = 'orbit';
