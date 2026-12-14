@@ -385,5 +385,165 @@
       { q: '第二步：P 和 P′ 的距離 PP′ 是多少單位？', ch: nums(len, [dist, len + 1, len + 2, len - 1].filter(v => v > 0 && v !== len)), ans: sg(len), ok: `P 到對稱軸的距離是 ${dist}，所以 PP′ = 2 × ${dist} = ${len}。`, bad: '對稱點到對稱軸的距離相等，兩點的距離是它的 2 倍。' }] };
   } });
 
+  /* ===== 八上 C 島：13 個單元小實驗 ===== */
+  {
+    const nz = (lo, hi) => { let v; do v = rnd(lo, hi); while (!v); return v; };
+    const PS = co => { let s = ''; co.forEach(([c, v]) => { if (!c) return; const ab = Math.abs(c), t = (ab === 1 && v) ? v : ab + v; s += s ? (c < 0 ? ' − ' : ' + ') + t : (c < 0 ? '−' : '') + t; }); return s || '0'; };
+    const bn = v => `x ${v < 0 ? '−' : '+'} ${Math.abs(v)}`;
+    const rts = (a, b) => { const r = [a, b].sort((p, q) => p - q); return `x = ${sg(r[0])} 或 x = ${sg(r[1])}`; };
+    const prs = (a, b) => { const r = [a, b].sort((p, q) => p - q); return `${sg(r[0])} 和 ${sg(r[1])}`; };
+    const fct = (a, b) => { const r = [a, b].sort((p, q) => p - q); return `(${bn(r[0])})(${bn(r[1])})`; };
+
+    L.sqexp = () => { const T = shuf(['sum', 'diff', 'mul']); return steps({ title: '乘法公式拆拆樂', rounds: 3, end: '三題都完成了。(a + b)² 和 (a − b)² 的中間都有 2ab；(a + b)(a − b) 中間兩項互相抵消，只剩 a² − b²。', gen(i) {
+      const a = rnd(3, 7), ty = T[i], b = pick([10, 20, 30, 50, 100]), k = rnd(1, 3), a2 = a * a;
+      let expr, ans, wr, q2, ans2, wr2, ok1;
+      if (ty === 'sum') { expr = `(x + ${a})²`; ans = `x² + ${2 * a}x + ${a2}`; wr = [`x² + ${a2}`, `x² + ${a}x + ${a2}`, `x² + ${2 * a}x + ${2 * a}`]; const n = b + k, v = n * n; q2 = `第二步：用公式心算 ${n}²（想成 (${b} + ${k})²）`; ans2 = v; wr2 = [b * b + k * k, b * b + b * k, v + b, v - b]; ok1 = '(a + b)² = a² + 2ab + b²，中間那一項 2ab 不能漏。'; }
+      else if (ty === 'diff') { expr = `(x − ${a})²`; ans = `x² − ${2 * a}x + ${a2}`; wr = [`x² − ${a2}`, `x² + ${2 * a}x + ${a2}`, `x² − ${2 * a}x − ${a2}`]; const n = b - k, v = n * n; q2 = `第二步：用公式心算 ${n}²（想成 (${b} − ${k})²）`; ans2 = v; wr2 = [b * b - k * k, b * b - b * k, v + b, v - b]; ok1 = '(a − b)² = a² − 2ab + b²，最後一項 b² 一定是正的。'; }
+      else { expr = `(x + ${a})(x − ${a})`; ans = `x² − ${a2}`; wr = [`x² + ${a2}`, `x² − ${2 * a}x + ${a2}`, `x² + ${2 * a}x − ${a2}`]; const n1 = b + k, n2 = b - k, v = n1 * n2; q2 = `第二步：用公式心算 ${n1} × ${n2}（想成 (${b} + ${k})(${b} − ${k})）`; ans2 = v; wr2 = [b * b + k * k, b * b, v + b, v - k]; ok1 = '(a + b)(a − b) 中間的 ax 與 −ax 互相抵消，剩下 a² − b²。'; }
+      return { vis: `<div class="mono" style="font-size:17px">${expr}</div>`, steps: [
+        { q: `第一步：展開 ${expr}，結果是哪一個？`, ch: opts(ans, wr), ans, ok: ok1, bad: '想一想：兩個括號相乘，每一項都要乘到。中間項是什麼？' },
+        { q: q2, ch: opts(String(ans2), wr2.map(String)), ans: String(ans2), ok: '用公式把難算的平方變成好算的整十、整百。', bad: '回頭看第一步的公式：中間項有沒有算進去？' }] };
+    } }); };
+
+    L.polyadd = () => steps({ title: '合併同類項', rounds: 3, end: '三題都完成了。減去括號時，括號裡每一項都要變號；合併時只動係數，x² 與 x 不是同類項，不能合在一起。', gen(i) {
+      const co = () => [nz(-6, 6), nz(-6, 6), nz(-6, 6)], P1 = co(), P2 = co(), V = ['x²', 'x', ''], minus = i > 0, P = c => PS(c.map((v, k) => [v, V[k]]));
+      const line = m => PS(P1.map((v, k) => [v, V[k]]).concat(P2.map((v, k) => [(minus ? (m[k] ? -1 : 1) : (m[k] ? -1 : 1)) * v, V[k]])));
+      const res = m => PS(P1.map((v, k) => [v + (m[k] ? -1 : 1) * P2[k], V[k]]));
+      const good = minus ? [1, 1, 1] : [0, 0, 0], masks = minus ? [[0, 0, 0], [1, 0, 0], [1, 1, 0]] : [[1, 1, 1], [1, 0, 0], [1, 1, 0]];
+      const ans1 = line(good), ans2 = res(good);
+      return { vis: `<div class="mono" style="font-size:16px">(${P(P1)}) ${minus ? '−' : '+'} (${P(P2)})</div>`, steps: [
+        { q: '第一步：去掉括號後，哪一行正確？', ch: opts(ans1, masks.map(line)), ans: ans1, ok: minus ? '括號前是減號，括號裡每一項都要變號。' : '括號前是加號，括號裡每一項照抄。', bad: minus ? '括號前面是減號：括號裡的每一項，不是只有第一項，都要變號。' : '括號前面是加號，括號裡的符號不用改。' },
+        { q: '第二步：合併同類項，化簡的結果是？', ch: opts(ans2, masks.map(res).concat([PS(P1.map((v, k) => [v + P2[k], V[k]]))])), ans: ans2, ok: '同類項只把係數相加減，字母與次方不變。', bad: '逐項檢查：x² 的係數、x 的係數、常數項，各自相加減。' }] };
+    } });
+
+    L.polymul = () => steps({ title: '分配律對對碰', rounds: 3, end: '三題都完成了。(x + a)(x + b) = x² + (a + b)x + ab：一次項係數是「和」，常數項是「積」。', gen(i) {
+      let a, b, tries = 0; do { a = nz(-6, 6); b = nz(-6, 6); } while ((a === b || a + b === a * b || a + b === 0 || a === -b) && tries++ < 50);
+      if (i < 2) { const mid = a + b, c = a * b;
+        return { vis: `<div class="mono" style="font-size:17px">(${bn(a)})(${bn(b)})</div>`, steps: [
+          { q: '第一步：展開後，x 的係數是多少？', ch: nums(mid, [a * b, a - b, b - a]), ans: sg(mid), ok: `x·${sg(b)} 與 ${sg(a)}·x 合併，係數是 ${sg(a)} + ${par(b)} = ${sg(mid)}。`, bad: 'x 項來自兩個地方：第一個括號的 x 乘第二個括號的常數，加上第一個括號的常數乘第二個括號的 x。' },
+          { q: '第二步：常數項是多少？', ch: nums(c, [a + b, -c, a - b]), ans: sg(c), ok: `常數項是兩個常數相乘：${sg(a)} × ${par(b)} = ${sg(c)}。`, bad: '常數項只來自兩個括號裡的常數相乘。' },
+          (() => { const ans = PS([[1, 'x²'], [mid, 'x'], [c, '']]); return { q: '第三步：整理成降冪排列，哪一個正確？', ch: opts(ans, [PS([[1, 'x²'], [c, 'x'], [mid, '']]), PS([[1, 'x²'], [c, '']]), PS([[1, 'x²'], [-mid, 'x'], [c, '']])]), ans, ok: '三項都對了，次方由高排到低。', bad: '把前兩步的 x 係數與常數項放回正確的位置。' }; })()] }; }
+      const mid = 2 * b + a, c = a * b, ex = `(2x ${a < 0 ? '−' : '+'} ${Math.abs(a)})(${bn(b)})`;
+      return { vis: `<div class="mono" style="font-size:17px">${ex}</div>`, steps: [
+        { q: '第一步：展開後，x 的係數是多少？', ch: nums(mid, [a + b, 2 * a + b, 2 * (a + b)]), ans: sg(mid), ok: `2x·${sg(b)} 與 ${sg(a)}·x 合併：${sg(2 * b)} + ${par(a)} = ${sg(mid)}。`, bad: '注意第一個括號的 2x，乘到第二個括號的常數時要帶著 2。' },
+        { q: '第二步：x² 的係數與常數項分別是？', ch: opts(`2 和 ${sg(c)}`, [`1 和 ${sg(c)}`, `2 和 ${sg(a + b)}`, `2 和 ${sg(-c)}`]), ans: `2 和 ${sg(c)}`, ok: `2x × x = 2x²；${sg(a)} × ${par(b)} = ${sg(c)}。`, bad: 'x² 項來自 2x × x；常數項來自兩個常數相乘。' },
+        (() => { const ans = PS([[2, 'x²'], [mid, 'x'], [c, '']]); return { q: '第三步：整理後的結果是？', ch: opts(ans, [PS([[2, 'x²'], [a + b, 'x'], [c, '']]), PS([[2, 'x²'], [c, 'x'], [mid, '']]), PS([[1, 'x²'], [mid, 'x'], [c, '']])]), ans, ok: '完成。係數不是 1 的時候，要特別小心 x 項。', bad: '用前兩步的答案組合起來。' }; })()] };
+    } });
+
+    L.sqrtbox = () => steps({ title: '夾擠估值', rounds: 3, end: '三題都完成了。想估 √n，先找哪兩個相鄰整數的平方把 n 夾在中間，再看 n 離哪一個比較近。', gen(i) {
+      let n, k; do { n = rnd(5, 99); k = Math.floor(Math.sqrt(n)); } while (k * k === n);
+      const lo = k * k, hi = (k + 1) * (k + 1), near = (n - lo < hi - n) ? k : k + 1;
+      return { vis: `<div class="mono" style="font-size:18px">√${n}</div>`, steps: [
+        { q: `第一步：√${n} 在哪兩個相鄰整數之間？`, ch: opts(`${k} 和 ${k + 1}`, [`${k - 1} 和 ${k}`, `${k + 1} 和 ${k + 2}`, `${k - 2} 和 ${k - 1}`]), ans: `${k} 和 ${k + 1}`, ok: `${k}² = ${lo}，${k + 1}² = ${hi}，${n} 夾在中間，所以 √${n} 在 ${k} 和 ${k + 1} 之間。`, bad: '找兩個相鄰整數，它們的平方一個比 ' + n + ' 小、一個比 ' + n + ' 大。' },
+        { q: `第二步：${n} 離 ${lo} 與 ${hi} 哪一個比較近？所以 √${n} 最接近哪個整數？`, ch: [String(k), String(k + 1), '一樣近'], ans: String(near), ok: `${n} − ${lo} = ${n - lo}，${hi} − ${n} = ${hi - n}，${near === k ? lo : hi} 比較近，所以 √${n} 最接近 ${near}。`, bad: '分別算 ' + n + ' 與兩個平方數的差，誰的差比較小就比較近。' }] };
+    } });
+
+    L.rootop = () => steps({ title: '根式變身站', rounds: 3, end: '三題都完成了。把根號裡的平方數提出來化成最簡，變成同類方根之後，才可以像同類項一樣加減。', gen(i) {
+      const a = rnd(2, 6), b = pick([2, 3, 5, 6, 7]), N = a * a * b; let q; do q = nz(-5, 5); while (a + q === 0);
+      const c = a + q, cs = x => x === 1 ? '' : String(x), ans1 = `${a}√${b}`, ans2 = `${cs(c)}√${b}`;
+      return { vis: `<div class="mono" style="font-size:17px">√${N} ${q < 0 ? '−' : '+'} ${Math.abs(q) === 1 ? '' : Math.abs(q)}√${b}</div>`, steps: [
+        { q: `第一步：先把 √${N} 化成最簡根式。`, ch: opts(ans1, [`${b}√${a}`, `${a * a}√${b}`, `${a}√${a * b}`]), ans: ans1, ok: `${N} = ${a * a} × ${b} = ${a}² × ${b}，所以 √${N} = ${a}√${b}。`, bad: '把 ' + N + ' 拆成「一個平方數」乘上「一個數」，平方數可以開出來。' },
+        { q: '第二步：根號已經相同，把係數加減，答案是？', ch: opts(ans2, [`${Math.abs(q) * a}√${b}`, `${cs(c)}√${2 * b}`, `√${N + q * q * b}`, `${a + Math.abs(q)}√${b}`]), ans: ans2, ok: `${a}√${b} ${q < 0 ? '−' : '+'} ${Math.abs(q)}√${b} = ${ans2}。`, bad: '同類方根相加減：根號不動，只把前面的係數加減。' }] };
+    } });
+
+    L.pyth = () => { const TR = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25], [12, 16, 20], [20, 21, 29]], T = shuf(['hyp', 'leg', 'chk']);
+      const svg = (a, b, c, ua, ub, uc) => { const s = Math.min(130 / a, 80 / b), w = a * s, h = b * s, x0 = 30, y0 = 100, t = (v, u) => u ? '?' : v;
+        return `<svg viewBox="0 0 200 120" style="width:100%;max-width:230px" role="img" aria-label="直角三角形"><polygon points="${x0},${y0} ${x0 + w},${y0} ${x0},${y0 - h}" fill="var(--accent)" fill-opacity=".15" stroke="var(--accent)" stroke-width="2"/><polyline points="${x0},${y0 - 9} ${x0 + 9},${y0 - 9} ${x0 + 9},${y0}" fill="none" stroke="currentColor"/><text x="${x0 + w / 2}" y="${y0 + 14}" text-anchor="middle" font-size="11" fill="currentColor">${t(a, ua)}</text><text x="${x0 - 6}" y="${y0 - h / 2}" text-anchor="end" font-size="11" fill="currentColor">${t(b, ub)}</text><text x="${x0 + w / 2 + 6}" y="${y0 - h / 2 - 4}" font-size="11" fill="currentColor">${t(c, uc)}</text></svg>`; };
+      return steps({ title: '直角三角形偵探', rounds: 3, end: '三題都完成了。兩股的平方和等於斜邊的平方；反過來，三邊長滿足這個關係，就是直角三角形。斜邊是最長的邊。', gen(i) {
+        const t = pick(TR), [a, b, c] = t, ty = T[i];
+        if (ty === 'hyp') return { vis: svg(a, b, c, 0, 0, 1), steps: [
+          { q: '第一步：已知兩股，斜邊 c 要用哪一個式子求？', ch: opts(`${a}² + ${b}² = c²`, [`${a}² + c² = ${b}²`, `${a} + ${b} = c`, `${a}² − ${b}² = c²`]), ans: `${a}² + ${b}² = c²`, ok: '兩股的平方和等於斜邊的平方。', bad: '斜邊 c 是平方「和」的那一邊。' },
+          { q: '第二步：斜邊 c 是多少？', ch: opts(String(c), [a + b, c + 1, c - 1].map(String)), ans: String(c), ok: `${a * a} + ${b * b} = ${c * c}，所以 c = ${c}。`, bad: `先算 ${a}² + ${b}²，再開平方根。` }] };
+        if (ty === 'leg') return { vis: svg(a, b, c, 0, 1, 0), steps: [
+          { q: '第一步：已知斜邊與一股，另一股 b 要用哪一個式子求？', ch: opts(`${a}² + b² = ${c}²`, [`${a}² + ${c}² = b²`, `${a} + b = ${c}`, `b² − ${a}² = ${c}²`]), ans: `${a}² + b² = ${c}²`, ok: '斜邊的平方放在等號另一邊，兩股的平方加起來等於它。', bad: '斜邊 ' + c + ' 是最長邊，它的平方是等號單獨的那一邊。' },
+          { q: '第二步：另一股 b 是多少？', ch: opts(String(b), [c - a, b + 1, b - 1, c + a].map(String)), ans: String(b), ok: `b² = ${c * c} − ${a * a} = ${b * b}，所以 b = ${b}。`, bad: `b² = ${c}² − ${a}²，算出來再開平方根。` }] };
+        const ok = Math.random() < .5, s3 = ok ? c : c + 1, L3 = `${a}、${b}、${s3}`;
+        return { vis: `<div class="mono" style="font-size:17px">三邊長 ${L3}</div>`, steps: [
+          { q: '第一步：要檢查它是不是直角三角形，該比較哪兩個數？', ch: opts(`${a}² + ${b}² 和 ${s3}²`, [`${a}² + ${s3}² 和 ${b}²`, `${b}² + ${s3}² 和 ${a}²`, `${a} + ${b} 和 ${s3}`]), ans: `${a}² + ${b}² 和 ${s3}²`, ok: '最長邊是斜邊，要拿「兩短邊的平方和」和「最長邊的平方」比較。', bad: '最長的邊才可能是斜邊。' },
+          { q: `第二步：${a * a} + ${b * b} = ${a * a + b * b}，而 ${s3}² = ${s3 * s3}。結論是？`, ch: ['是直角三角形', '不是直角三角形'], ans: ok ? '是直角三角形' : '不是直角三角形', ok: ok ? '兩邊相等，滿足畢氏定理，所以是直角三角形。' : '兩邊不相等，所以不是直角三角形。', bad: '看兩個數字是不是剛好相等。' }] };
+      } }); };
+
+    L.factor1 = () => steps({ title: '提公因式訓練', rounds: 3, end: '三題都完成了。因式分解先看有沒有公因式；兩項都是平方數相減，就用平方差公式。', gen(i) {
+      if (i < 2) { let g, p, q; do { g = rnd(2, 6); p = rnd(1, 5); q = rnd(1, 5); } while (gcd(p, q) !== 1 || (p === 1 && q === 1)); const ng = i === 1, qq = ng ? -q : q, s = ng ? '−' : '+', ps = p === 1 ? 'x' : p + 'x';
+        const expr = PS([[g * p, 'x²'], [g * qq, 'x']]), ans1 = `${g}x`, ans2 = `${g}x(${ps} ${s} ${q})`;
+        return { vis: `<div class="mono" style="font-size:17px">${expr}</div>`, steps: [
+          { q: '第一步：兩項的最大公因式是什麼？', ch: opts(ans1, [`${g}`, 'x', `${g * p}x`, `${g}x²`]), ans: ans1, ok: `係數的最大公因數是 ${g}，字母 x 兩項都有，所以公因式是 ${g}x。`, bad: '係數和字母都要看：最大公因數乘上共同的字母。' },
+          { q: '第二步：提出公因式後，結果是？', ch: opts(ans2, [`${g}(${p === 1 ? '' : p}x² ${s} ${q}x)`, `x(${g * p}x ${s} ${g * q})`, `${g}x(${g * p}x ${s} ${g * q})`]), ans: ans2, ok: '括號裡每一項都除以公因式，展開檢查可以還原。', bad: '提出公因式後，括號裡每一項都要除以它，而且要提乾淨。' }] }; }
+      const a = rnd(2, 9), a2 = a * a;
+      return { vis: `<div class="mono" style="font-size:17px">x² − ${a2}</div>`, steps: [
+        { q: '第一步：這一題適合用哪一種方法？', ch: ['平方差公式 a² − b² = (a + b)(a − b)', '完全平方公式 (a + b)² = a² + 2ab + b²', '提公因式', '無法分解'], ans: '平方差公式 a² − b² = (a + b)(a − b)', ok: `x² 和 ${a2} 都是平方數（${a2} = ${a}²），中間是減號。`, bad: '兩個平方數相減，看起來像哪一個公式？' },
+        { q: '第二步：因式分解的結果是？', ch: opts(`(x + ${a})(x − ${a})`, [`(x − ${a})²`, `(x + ${a})²`, `(x + ${a2})(x − 1)`]), ans: `(x + ${a})(x − ${a})`, ok: '平方差：一個括號用加、一個括號用減。', bad: '展開看看，中間項要互相抵消才對。' }] };
+    } });
+
+    L.cross = () => steps({ title: '十字交乘配對', rounds: 3, end: '三題都完成了。x² + (p + q)x + pq = (x + p)(x + q)：找兩個數「乘起來是常數項、加起來是一次項係數」。', gen(i) {
+      let m, n; do { m = nz(-8, 8); n = nz(-8, 8); } while (m === n || m === -n);
+      const S = m + n, Pd = m * n, expr = PS([[1, 'x²'], [S, 'x'], [Pd, '']]), fs = []; for (let d = 1; d <= Math.abs(Pd); d++) if (Pd % d === 0) { const e = Pd / d; if (d + e !== S && Pd > 0 || Pd < 0) { [[d, e], [-d, -e], [d, -e], [-d, e]].forEach(([u, v]) => { if (u * v === Pd && u + v !== S) fs.push([u, v]); }); } }
+      const f2 = fs.length ? pick(fs) : [m + 1, n - 1], ans1 = prs(m, n), ans2 = fct(m, n);
+      return { vis: `<div class="mono" style="font-size:17px">${expr}</div>`, steps: [
+        { q: `第一步：哪兩個數，乘起來是 ${sg(Pd)}，加起來是 ${sg(S)}？`, ch: opts(ans1, [prs(-m, -n), prs(f2[0], f2[1]), prs(m + 1, n - 1)]), ans: ans1, ok: `${sg(m)} × ${par(n)} = ${sg(Pd)}，${sg(m)} + ${par(n)} = ${sg(S)}，兩個條件都符合。`, bad: '兩個條件要同時成立：乘積等於常數項，和等於一次項係數。' },
+        { q: '第二步：因式分解的結果是？', ch: opts(ans2, [fct(-m, -n), fct(m, -n), fct(-m, n)]), ans: ans2, ok: '括號裡的數字，就是剛剛找到的兩個數。', bad: '括號裡 x 後面的符號，要跟找到的數同號。' }] };
+    } });
+
+    L.solvefac = () => steps({ title: '零乘積解題', rounds: 3, end: '三題都完成了。A × B = 0 時，A = 0 或 B = 0。遇到 x² = kx，不要兩邊同除以 x，否則會漏掉 x = 0 這個解。', gen(i) {
+      if (i < 2) { let p, q; do { p = nz(-7, 7); q = nz(-7, 7); } while (p === q || p === -q); const eq = PS([[1, 'x²'], [-(p + q), 'x'], [p * q, '']]) + ' = 0', f = (a, b) => { const r = [a, b].sort((u, v) => u - v); return `(x ${r[0] < 0 ? '+' : '−'} ${Math.abs(r[0])})(x ${r[1] < 0 ? '+' : '−'} ${Math.abs(r[1])}) = 0`; };
+        return { vis: `<div class="mono" style="font-size:17px">${eq}</div>`, steps: [
+          { q: '第一步：左邊因式分解，結果是？', ch: opts(f(p, q), [f(-p, -q), f(p, -q), f(-p, q)]), ans: f(p, q), ok: '展開檢查：中間項與常數項都要對。', bad: '兩個括號裡的常數，相乘是常數項、相加是一次項係數。' },
+          { q: '第二步：解是？', ch: opts(rts(p, q), [rts(-p, -q), rts(p, -q), rts(-p, q)]), ans: rts(p, q), ok: '每個括號等於 0，各解出一個 x。', bad: '(x − 3) = 0 時 x = 3：括號裡的符號和解的符號相反。' }] }; }
+      const k = rnd(2, 9);
+      return { vis: `<div class="mono" style="font-size:17px">x² = ${k}x</div>`, steps: [
+        { q: '第一步：先移項成一邊為 0，再提公因式，結果是？', ch: opts(`x(x − ${k}) = 0`, [`x(x + ${k}) = 0`, `(x − ${k})² = 0`, `x − ${k} = 0`]), ans: `x(x − ${k}) = 0`, ok: `x² − ${k}x = 0，提出 x，得到 x(x − ${k}) = 0。`, bad: '先把 ' + k + 'x 移到左邊，兩項都有 x，可以提出來。' },
+        { q: '第二步：解是？', ch: opts(`x = 0 或 x = ${k}`, [`x = ${k}`, `x = 0 或 x = −${k}`, `x = −${k}`]), ans: `x = 0 或 x = ${k}`, ok: 'x = 0 也是解。兩邊同除以 x 會把它漏掉，所以要用提公因式。', bad: '兩個因式，各自等於 0。' }] };
+    } });
+
+    L.quadf = () => steps({ title: '配方與公式解', rounds: 3, end: '三題都完成了。配方法：兩邊同加「一次項係數一半的平方」；公式解先算判別式 D = b² − 4ac。', gen(i) {
+      if (i < 2) { const h = rnd(1, 5), r = rnd(1, 6), k = h * h - r * r, eq = PS([[1, 'x²'], [2 * h, 'x'], [k, '']]) + ' = 0', h2 = h * h;
+        return { vis: `<div class="mono" style="font-size:17px">${eq}</div>`, steps: [
+          { q: `第一步：移項成 x² + ${2 * h}x = ${sg(r * r - h2)} 後，兩邊要同時加上多少，左邊才會是完全平方式？`, ch: opts(String(h2), [h, 2 * h, 2 * h2].map(String)), ans: String(h2), ok: `一次項係數 ${2 * h} 的一半是 ${h}，平方是 ${h2}。`, bad: '看一次項的係數，取它的一半，再平方。' },
+          { q: '第二步：配方後，等號兩邊變成？', ch: opts(`(x + ${h})² = ${r * r}`, [`(x − ${h})² = ${r * r}`, `(x + ${h})² = ${r * r - h2}`, `(x + ${2 * h})² = ${r * r}`]), ans: `(x + ${h})² = ${r * r}`, ok: `左邊是 (x + ${h})²，右邊 ${r * r - h2} + ${h2} = ${r * r}。`, bad: '左邊括號裡是「一半」，右邊要把兩邊加上的數也加進去。' },
+          { q: '第三步：解是？', ch: opts(rts(-h + r, -h - r), [rts(h + r, h - r), rts(r, -r), rts(-h + r, h - r)]), ans: rts(-h + r, -h - r), ok: `x + ${h} = ±${r}，所以 x = −${h} ± ${r}。`, bad: '開平方要有正負兩個；最後別忘了把 ' + h + ' 移到右邊。' }] }; }
+      let p, q; do { p = nz(-7, 7); q = nz(-7, 7); } while (p === q || p === -q);
+      const b = -(p + q), c = p * q, D = b * b - 4 * c, eq = PS([[1, 'x²'], [b, 'x'], [c, '']]) + ' = 0';
+      return { vis: `<div class="mono" style="font-size:17px">${eq}</div>`, steps: [
+        { q: `第一步：判別式 D = b² − 4ac 等於多少？（a = 1，b = ${sg(b)}，c = ${sg(c)}）`, ch: opts(String(D), [b * b + 4 * c, b * b - 2 * c, 4 * c - b * b, D + 4].map(String)), ans: String(D), ok: `D = (${sg(b)})² − 4 × 1 × (${sg(c)}) = ${D}。`, bad: 'b 要先平方；4ac 中的 c 如果是負的，減掉負數會變加。' },
+        { q: `第二步：D = ${D} 是 ${Math.round(Math.sqrt(D))} 的平方，解是？`, ch: opts(rts(p, q), [rts(-p, -q), rts(p, -q), rts(-p, q)]), ans: rts(p, q), ok: `x = (${sg(-b)} ± ${Math.round(Math.sqrt(D))}) 除以 2。`, bad: '公式中的 −b 要看 b 的正負：b 是負的，−b 就是正的。' }] };
+    } });
+
+    L.quadapp = () => steps({ title: '面積方程式', rounds: 3, end: '三題都完成了。解二次方程式常有兩個答案，但長度不能是負的，要記得回到題目檢查，把不合理的捨去。', gen(i) {
+      const d = i === 1 ? 1 : rnd(2, 6), w = i === 1 ? rnd(4, 12) : rnd(3, 9), A = w * (w + d), unit = i === 1 ? '' : ' 公尺', story = i === 1 ? `兩個連續正整數的乘積是 ${A}，求較小的那個數。` : `長方形花圃的長比寬多 ${d} 公尺，面積是 ${A} 平方公尺，求花圃的寬。`, X = i === 1 ? '設較小的數為 x' : '設寬為 x 公尺';
+      const e1 = d === 1 ? 'x(x + 1)' : `x(x + ${d})`;
+      return { vis: `<div>${story}</div>`, steps: [
+        { q: `第一步：${X}，列出方程式。`, ch: opts(`${e1} = ${A}`, [`x + (x + ${d}) = ${A}`, `x(x − ${d}) = ${A}`, `2x + ${d} = ${A}`]), ans: `${e1} = ${A}`, ok: i === 1 ? '較大的數是 x + 1，乘積是 x(x + 1)。' : '長是 x + ' + d + '，面積 = 長 × 寬。', bad: '面積是長乘以寬，不是相加。' },
+        { q: `第二步：解方程式 x² + ${d}x − ${A} = 0，得到？`, ch: opts(`x = ${w} 或 x = ${-(w + d)}`, [`x = ${-w} 或 x = ${w + d}`, `x = ${w} 或 x = ${w + d}`, `x = ${w + d} 或 x = ${-(w + d)}`]), ans: `x = ${w} 或 x = ${-(w + d)}`, ok: `因式分解：(x − ${w})(x + ${w + d}) = 0。`, bad: '找兩個數，乘積是 −' + A + '，和是 ' + d + '。' },
+        { q: '第三步：回到題目檢查，答案是？', ch: opts(`${w}${unit}`, [`${-(w + d)}${unit}`, `${w + d}${unit}`, `${A}${unit}`]), ans: `${w}${unit}`, ok: `${-(w + d)} 是負數，不能當長度（或正整數），捨去；答案是 ${w}。`, bad: '長度或正整數不會是負的，兩個解只有一個合理。' }] };
+    } });
+
+    L.histo = () => steps({ title: '累積次數表', rounds: 3, end: '三題都完成了。相對次數 = 次數 ÷ 總次數；累積次數是「這一組和前面所有組」加起來；最後一組的累積相對次數一定是 100%。', gen(i) {
+      const T = pick([20, 25, 50]), f = [1, 1, 1, 1, 1]; for (let r = T - 5; r > 0; r--) f[rnd(0, 4)]++;
+      const s0 = pick([40, 50, 60]), lab = j => `${s0 + 10 * j}～${s0 + 10 * j + 10}`, pc = v => v / T * 100;
+      const tb = `<table style="border-collapse:collapse;margin:auto;font-size:13px"><tr>${['分數', ...f.map((_, j) => lab(j)), '合計'].map(x => `<th style="padding:3px 7px;border:1px solid currentColor">${x}</th>`).join('')}</tr><tr>${['人數', ...f, T].map(x => `<td style="padding:3px 7px;border:1px solid currentColor;text-align:center">${x}</td>`).join('')}</tr></table>`;
+      const j = rnd(0, 4), k = rnd(1, 3), cum = f.slice(0, k + 1).reduce((a, b) => a + b, 0), r = pc(f[j]);
+      return { vis: tb, steps: [
+        { q: `第一步：${lab(j)} 這一組的相對次數是多少？`, ch: opts(`${r}%`, [`${f[j]}%`, `${100 - r}%`, `${r * 2}%`]), ans: `${r}%`, ok: `${f[j]} ÷ ${T} = ${r}%。`, bad: '相對次數 = 這一組的人數 ÷ 總人數。' },
+        { q: `第二步：到 ${lab(k)} 這一組為止，累積次數是多少？`, ch: opts(String(cum), [f[k], T - cum, cum + f[k + 1]].map(String)), ans: String(cum), ok: `前 ${k + 1} 組加起來：${f.slice(0, k + 1).join(' + ')} = ${cum}。`, bad: '累積是「這一組和它前面所有組」的次數加起來。' },
+        { q: '第三步：同一組的累積相對次數是多少？', ch: opts(`${pc(cum)}%`, [`${cum}%`, `${pc(f[k])}%`, `${100 - pc(cum)}%`]), ans: `${pc(cum)}%`, ok: `${cum} ÷ ${T} = ${pc(cum)}%。`, bad: '累積相對次數 = 累積次數 ÷ 總人數。' }] };
+    } });
+
+    L.lifemath = () => { const T = shuf(['ladder', 'sale', 'screen']); return steps({ title: '生活數學任務', rounds: 3, end: '三題都完成了。生活問題先判斷：有沒有直角三角形？有沒有折扣與折價券要排順序？最後記得檢查答案合不合理。', gen(i) {
+      const ty = T[i];
+      if (ty === 'ladder') { const [a, b, c] = pick([[12, 5, 13], [8, 6, 10], [24, 10, 26], [4, 3, 5]]);
+        return { vis: `<div>梯子長 ${c} 公尺，斜靠在牆上，梯腳離牆 ${b} 公尺，梯子頂端離地面幾公尺？</div>`, steps: [
+          { q: '第一步：梯子、牆、地面形成直角三角形，頂端高度的式子是？', ch: opts(`√(${c}² − ${b}²)`, [`√(${c}² + ${b}²)`, `${c} − ${b}`, `${c} + ${b}`]), ans: `√(${c}² − ${b}²)`, ok: '梯子是斜邊，所以要用斜邊的平方減去另一股的平方。', bad: '梯子是最長的邊（斜邊），要求的是其中一股。' },
+          { q: '第二步：高度是幾公尺？', ch: opts(String(a), [c - b, a + 1, a - 1, c + b].map(String)), ans: String(a), ok: `${c * c} − ${b * b} = ${a * a}，開根號是 ${a}。`, bad: '先算平方差，再開平方根。' }] }; }
+      if (ty === 'sale') { const P = pick([600, 800, 1000, 1200, 1500, 2000]), d = pick([7, 8, 9]), X = pick([50, 100, 150, 200]), v = P * d / 10 - X;
+        return { vis: `<div>外套原價 ${P} 元，先打 ${d} 折，再使用 ${X} 元折價券，最後要付多少元？</div>`, steps: [
+          { q: '第一步：算式是？', ch: opts(`${P} × 0.${d} − ${X}`, [`${P} × 0.${d} + ${X}`, `(${P} − ${X}) × 0.${d}`, `${P} × 0.${10 - d} − ${X}`]), ans: `${P} × 0.${d} − ${X}`, ok: `打 ${d} 折是原價的 ${d * 10}%，也就是乘以 0.${d}，然後再扣掉折價券。`, bad: '「打 ' + d + ' 折」是變成原價的 ' + d + ' 成，順序是先打折，再扣券。' },
+          { q: '第二步：要付多少元？', ch: opts(String(v), [(P - X) * d / 10, P * (10 - d) / 10 - X, P * d / 10 + X].map(String)), ans: String(v), ok: `${P * d / 10} − ${X} = ${v} 元。`, bad: '照第一步的算式，先乘再減。' }] }; }
+      const [w, h, dg] = pick([[24, 7, 25], [16, 12, 20], [12, 5, 13], [15, 8, 17], [9, 12, 15]]);
+      return { vis: `<div>螢幕的寬是 ${w} 吋、高是 ${h} 吋，對角線長幾吋？</div>`, steps: [
+        { q: '第一步：對角線是長方形裡的哪個邊？式子是？', ch: opts(`√(${w}² + ${h}²)`, [`${w} + ${h}`, `√(${w}² − ${h}²)`, `${w} × ${h}`]), ans: `√(${w}² + ${h}²)`, ok: '對角線把長方形切成直角三角形，對角線是斜邊。', bad: '對角線連接長方形的兩個對角，是直角三角形的斜邊。' },
+        { q: '第二步：對角線是幾吋？', ch: opts(String(dg), [w + h, dg + 1, dg - 1, w * h].map(String)), ans: String(dg), ok: `${w * w} + ${h * h} = ${dg * dg}，開根號是 ${dg}。`, bad: '先算兩個平方的和，再開平方根。' }] };
+    } }); };
+  }
+
   window.ULAB = { has: k => !!L[k], run(k, host, api) { H = host; API = api; L[k](); } };
 })();
