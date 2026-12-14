@@ -1674,7 +1674,7 @@ function formBox(title, fields, ok = '確定', intro = '') {
       if (f.type === 'select') return `<label for="${id}">${f.label}</label><select id="${id}">${f.options.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(f.value) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
       if (f.type === 'textarea') return `<label for="${id}">${f.label}</label><textarea id="${id}" placeholder="${esc(f.ph || '')}">${esc(f.value || '')}</textarea>`;
       if (f.type === 'html') return f.html;
-      return `<label for="${id}">${f.label}</label><input id="${id}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''}>`;
+      return `<label for="${id}">${f.label}</label><input id="${id}" type="${f.type || 'text'}" ${f.type === 'password' ? 'autocomplete="new-password"' : ''} value="${esc(f.value ?? '')}" placeholder="${esc(f.ph || '')}" ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''}>`;
     }).join('');
     const m = modal({ title, body, acts: [{ label: '取消', val: null }, { label: ok, cls: 'pri', fn: mm => { const o = {}; fields.forEach(f => { if (f.type !== 'html') o[f.k] = $('#ff_' + f.k, mm).value; }); mm._val = o; res(o); mm._res = null; } }] });
     m._res = res; setTimeout(() => { const i = $('input,select,textarea', m); i && i.focus(); }, 50);
@@ -4687,7 +4687,7 @@ async function enterSession(role, ph, j) {
 
 ACT.syncNow = async () => { if (!syncOn()) return ACT.syncCfg(); if (!SES) { await loadRoster(); return toast(SYNC.err ? '連線失敗：' + SYNC.err : '已更新名冊', SYNC.err ? 'err' : 'ok'); } await syncRun('both', false); render(); };
 ACT.syncCfg = async () => {
-  const f = await formBox('☁️ 雲端同步設定', [{ k: 'u', label: 'Apps Script 網頁應用程式網址（/exec 結尾）', value: CFG.syncUrl, ph: 'https://script.google.com/macros/s/…/exec' }, { k: 'k', label: '同步密鑰（與 .gs 內 SYNC_KEY 相同）', value: CFG.syncKey }, { k: 'a', label: '自動同步', type: 'select', value: CFG.autoSync ? '1' : '0', options: [['1', '開啟（改動自動上傳、每 20 秒自動拉取）'], ['0', '關閉（只手動同步）']] }], '儲存並測試',
+  const f = await formBox('☁️ 雲端同步設定', [{ k: 'u', label: 'Apps Script 網頁應用程式網址（/exec 結尾）', value: CFG.syncUrl, ph: 'https://script.google.com/macros/s/…/exec' }, { k: 'k', label: '同步密鑰（與 .gs 內 SYNC_KEY 相同；輸入時以圓點遮住，投影也看不到）', value: CFG.syncKey, type: 'password' }, { k: 'a', label: '自動同步', type: 'select', value: CFG.autoSync ? '1' : '0', options: [['1', '開啟（改動自動上傳、每 20 秒自動拉取）'], ['0', '關閉（只手動同步）']] }], '儲存並測試',
     '<div class="xs mut" style="margin-bottom:6px">部署步驟：① 建立 Google 試算表 → 擴充功能 → Apps Script ② 貼上 google_apps_script_sync.gs，改好 SYNC_KEY 與 INIT_TEACHER_PIN ③ 部署為「網頁應用程式」，執行身分：我，存取權：任何人 ④ 把 /exec 網址貼在這裡。教師與學生登入時，密碼由雲端驗證。</div>');
   if (!f) return;
   const changed = f.u.trim() !== CFG.syncUrl; CFG.syncUrl = f.u.trim(); CFG.syncKey = f.k.trim(); CFG.autoSync = f.a === '1'; saveCfg(); SYNC.err = ''; SYNC.token = '';
