@@ -89,3 +89,9 @@ html.s3-lock,html.s3-lock body{overflow:hidden}
 .s3-hub.narrow .s3-pr{display:none}
 @media(max-width:560px){.s3-lb.unit{font-size:10px;padding:2px 7px 2px 3px}.s3-lb.unit b{min-width:16px;height:16px;font-size:9px}}
 .s3.walk .s3-more,.s3.walk .s3-wx{display:none!important}
+
+.s3-mapw{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));z-index:5;cursor:pointer}
+.s3-mapw[hidden]{display:none}
+.s3-map{width:112px;height:112px;display:block;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.s3-mapc{display:none;background:rgba(22,40,58,.8);color:#fff;font-size:12px;padding:6px 12px;border-radius:999px}
+.s3-mapw.min .s3-map{display:none}.s3-mapw.min .s3-mapc{display:block}

@@ -553,7 +553,7 @@
     let xmasSlots = [];
     /* 海岸路燈與聖誕樹 */
     { const nL = 20; for (let q = 0; q < nL; q++) { const an = q / nL * PI * 2 + .17, rr = RAD - 6.4, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 1, 1)) continue; G.set(x, 0, z, BID.fence); G.set(x, 1, z, BID.fence); G.set(x, 2, z, BID.lamp); markOcc(occ, x, z, 1, 1, 0); }
-      let done = !opt.xmas; for (let rr = 6; rr <= 13 && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 3, 3)) continue; xmasSlots = xmasTree(G, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
+      let done = !opt.xmas; for (const gap of [3, 2, 1]) for (let rr = 5; rr <= 17 && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, gap, gap)) continue; xmasSlots = xmasTree(G, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
     /* 樹與裝飾 */
     let tn = 0, guard = 0; const treeSpots = [];
     while (tn < 48 && guard++ < 900) {
@@ -622,8 +622,8 @@
       U.forEach((u, i) => { const L = unitLb[i]; if (!L) return; const s = st.units[i] || {}; L.el.classList.toggle('done', !!s.done); L.el.querySelector('b').textContent = s.done ? '✓' : String(i + 1).padStart(2, '0'); L.el.querySelector('span').textContent = shortTitle(i); L.el.setAttribute('aria-label', (i + 1) + ' ' + shortTitle(i) + (s.done ? '，已蓋章' : '')); if (flagMeshes[i]) flagMeshes[i].material.color.set(s.done ? '#35b36b' : '#c9b8a0'); });
     };
     /* 面板與對話 */
-    const ui = B.ui; ui.innerHTML = '<div class="s3-sheet" hidden></div><div class="s3-ctx" hidden></div><div class="s3-bubble" hidden></div><div class="s3-joy" hidden><i></i></div><button type="button" class="s3-b s3-jump" hidden>跳</button>';
-    const sheet = ui.querySelector('.s3-sheet'), ctx = ui.querySelector('.s3-ctx'), bub = ui.querySelector('.s3-bubble'), joy = ui.querySelector('.s3-joy'), jumpB = ui.querySelector('.s3-jump');
+    const ui = B.ui; ui.innerHTML = '<div class="s3-sheet" hidden></div><div class="s3-ctx" hidden></div><div class="s3-bubble" hidden></div><div class="s3-joy" hidden><i></i></div><button type="button" class="s3-b s3-jump" hidden>跳</button><div class="s3-mapw" hidden><canvas class="s3-map" width="120" height="120" aria-label="小島地圖"></canvas><span class="s3-mapc">地圖</span></div>';
+    const sheet = ui.querySelector('.s3-sheet'), ctx = ui.querySelector('.s3-ctx'), bub = ui.querySelector('.s3-bubble'), joy = ui.querySelector('.s3-joy'), jumpB = ui.querySelector('.s3-jump'), mapw = ui.querySelector('.s3-mapw'), mapc = ui.querySelector('.s3-map');
     const closeSheet = () => { sheet.hidden = true; bub.hidden = true; };
     function openSheet(id) {
       if (id === 'xmas') return xmasSheet();
@@ -634,7 +634,7 @@
       sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(id, b.dataset.a));
     }
     /* 聖誕樹佈置（12 月；答題得到裝飾，玩家自己掛） */
-    const XS = opt.xmas, xg = new T.Group(), xTw = [], GIFT = []; B.scene.add(xg); let xTier = 0, xStar = null, xSpk = null, xBeam = null, GOALN = 30;
+    const XS = opt.xmas, xg = new T.Group(), xTw = [], GIFT = []; B.scene.add(xg); let xTier = 0, xStar = null, xSpk = null, xBeam = null, xBc = null, GOALN = 30;
     if (XS && B.xmasAt) {
       const tx = B.xmasAt[0], tz = B.xmasAt[1];
       [[4, 1], [-4, -1], [1, -4], [-1, 4], [4, -3], [-4, 3], [3, 4], [-3, -4]].forEach(p => { const x = tx + p[0], z = tz + p[1]; if (G.get(x, -1, z) === BID.grass && !G.solid(x, 0, z)) GIFT.push([x, 0, z]); });
@@ -652,13 +652,15 @@
         if (type === 'ball') cube(.78, .78, new T.MeshLambertMaterial({ color: col }), x, y, z);
         else { const m = cube(.62, .62, new T.MeshBasicMaterial({ color: '#fff1a0' }), x, y, z), sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe9a0', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2.6, 2.6, 1); sp.position.set(x, y, z); sp.visible = false; xg.add(sp); xTw.push({ m, s: sp, ph: n * 1.7 }); }
       });
-      const n = d.placed.length, t1 = Math.round(GOALN / 3), t2 = Math.round(GOALN * 2 / 3); xTier = n >= GOALN ? 3 : n >= t2 ? 2 : n >= t1 ? 1 : 0; xStar = xSpk = xBeam = null;
+      const n = d.placed.length, t1 = Math.round(GOALN / 3), t2 = Math.round(GOALN * 2 / 3); xTier = n >= GOALN ? 3 : n >= t2 ? 2 : n >= t1 ? 1 : 0; xStar = xSpk = xBeam = xBc = null;
       const topY = 11.2, cx0 = tx + .5, cz0 = tz + .5;
-      if (xTier >= 1) { xStar = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe08a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .9, fog: false })); xStar.scale.set(4.5, 4.5, 1); xStar.position.set(cx0, topY, cz0); xg.add(xStar); }
+      { const LC = [th.o[0], th.o[1], '#fff1a0', th.o[2], '#ffffff'], RR = [3, 3, 2, 2, 1, 1, 0]; for (let i = 0; i < 18; i++) { const k = i % 7, a = i * 2.4, q = RR[k] + .75, lx = cx0 + Math.cos(a) * q, lz = cz0 + Math.sin(a) * q, ly = 2.6 + k; const lm = new T.Mesh(new T.BoxGeometry(.42, .42, .42), new T.MeshBasicMaterial({ color: LC[i % LC.length] })); lm.position.set(lx, ly, lz); xg.add(lm); const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: LC[i % LC.length], transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2.2, 2.2, 1); sp.position.set(lx, ly, lz); sp.visible = false; xg.add(sp); xTw.push({ m: lm, s: sp, ph: i * 1.3 }); }
+        xBc = new T.Mesh(new T.CylinderGeometry(.28, .5, 30, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffd966', transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide, fog: false })); xBc.position.set(cx0, topY + 15, cz0); xg.add(xBc); }
+      if (xTier >= 0) { xStar = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe08a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .9, fog: false })); xStar.scale.set(4.5, 4.5, 1); xStar.position.set(cx0, topY, cz0); xg.add(xStar); }
       if (xTier >= 2) { const N = 70, pa = new Float32Array(N * 3), r3 = rng(5); for (let i = 0; i < N; i++) { const a = r3() * PI * 2, rr = 2 + r3() * 3.2; pa[i * 3] = Math.cos(a) * rr; pa[i * 3 + 1] = 1.5 + r3() * 9.5; pa[i * 3 + 2] = Math.sin(a) * rr; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pa, 3)); xSpk = new T.Points(g, new T.PointsMaterial({ color: th.o[1], size: .9, map: dotTexture(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); xSpk.position.set(cx0, 0, cz0); xSpk.frustumCulled = false; xg.add(xSpk); }
       if (xTier >= 3) { xBeam = new T.Mesh(new T.CylinderGeometry(.35, 1.1, 36, 12, 1, true), new T.MeshBasicMaterial({ color: '#fff0b0', transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); xBeam.position.set(cx0, topY + 18, cz0); xg.add(xBeam); }
     }
-    function stepXm(t) { if (xStar) { const k = 1 + .12 * Math.sin(t * 2.2); xStar.scale.set(4.5 * k, 4.5 * k, 1); } if (xSpk) { xSpk.rotation.y = t * .35; xSpk.position.y = Math.sin(t * .9) * .4; } if (xBeam) xBeam.material.opacity = .28 + .1 * Math.sin(t * 1.7); if (!xTw.length) return; const nt = B.tod === 'night' || B.tod === 'dusk'; xTw.forEach(o => { o.m.scale.setScalar(1 + .14 * Math.sin(t * 3 + o.ph)); o.s.visible = nt; o.s.material.opacity = .5 + .3 * Math.sin(t * 3 + o.ph); }); }
+    function stepXm(t) { if (xStar) { const k = 1 + .12 * Math.sin(t * 2.2); xStar.scale.set(4.5 * k, 4.5 * k, 1); } if (xSpk) { xSpk.rotation.y = t * .35; xSpk.position.y = Math.sin(t * .9) * .4; } if (xBeam) xBeam.material.opacity = .28 + .1 * Math.sin(t * 1.7); if (xBc) xBc.material.opacity = .26 + .12 * Math.sin(t * 2.1); if (!xTw.length) return; const nt = B.tod === 'night' || B.tod === 'dusk'; xTw.forEach(o => { o.m.scale.setScalar(1 + .14 * Math.sin(t * 3 + o.ph)); o.s.visible = nt; o.s.material.opacity = .5 + .3 * Math.sin(t * 3 + o.ph); }); }
     function xPut(type) {
       const d = XS.get(); if (!d.inv[type]) return '背包裡沒有這個裝飾。';
       const used = new Set(d.placed.filter(p => (p[1] === 'gift') === (type === 'gift')).map(p => p[0])), pool = (type === 'gift' ? GIFT : xmasSlots).map((_, i) => i).filter(i => !used.has(i));
@@ -710,13 +712,36 @@
     const STEP = .6, topAt = (x, z, yf) => { const ix = Math.floor(x), iz = Math.floor(z); for (let y = Math.floor(yf + STEP); y >= -6; y--) if (G.solid(ix, y, iz)) return y + 1; return -99; };
     const corners = (x, z) => [[x - .3, z - .3], [x + .3, z - .3], [x - .3, z + .3], [x + .3, z + .3]];
     function groundAt(x, z, yf) { let g = -99; corners(x, z).forEach(c => { g = Math.max(g, topAt(c[0], c[1], yf)); }); return g; }
+
+    /* 步行小地圖：島的俯視圖（地圖上方＝你面對的方向），金色星星是聖誕樹 */
+    const MAPR = 26, mOff = document.createElement('canvas'); mOff.width = mOff.height = MAPR * 2; let mBuilt = false, mT = 0, mMin = false;
+    function mapBuild() {
+      const c = mOff.getContext('2d'); c.clearRect(0, 0, MAPR * 2, MAPR * 2); const colOf = id => { const n = (BL[id] && BL[id].n) || ''; if (/^grass/.test(n)) return '#5fa843'; if (n === 'sand' || n === 'sandstone') return '#e3d3a0'; if (n === 'path') return '#b99b62'; if (/^(stone|cobble|iron)/.test(n)) return '#8c8f93'; if (/^leaves/.test(n)) return n === 'leaves2' ? '#e8a0bc' : '#3f8f3a'; if (/^roof|^wool/.test(n)) return '#c9645a'; if (/^log/.test(n)) return '#6b4f2e'; if (n === 'glass') return '#a9d6e8'; if (n === 'lamp' || n === 'gold') return '#f2c53d'; return '#cdbd9d'; };
+      for (let x = -MAPR; x < MAPR; x++) for (let z = -MAPR; z < MAPR; z++) { let id = 0; for (let y = 22; y >= -3; y--) { const v = G.get(x, y, z); if (v) { id = v; break; } } if (!id) continue; c.fillStyle = colOf(id); c.fillRect(x + MAPR, z + MAPR, 1, 1); }
+      mBuilt = true;
+    }
+    function mapDraw(force) {
+      if (mapw.hidden || mMin) return; const now = performance.now(); if (!force && now - mT < 90) return; mT = now; if (!mBuilt) mapBuild();
+      const c = mapc.getContext('2d'), W = mapc.width, S = 2.3, cx = W / 2, sy = Math.sin(pl.yaw), cy2 = Math.cos(pl.yaw);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W); c.save(); c.beginPath(); c.arc(cx, cx, cx - 1, 0, PI * 2); c.clip(); c.fillStyle = 'rgba(40,110,170,.85)'; c.fillRect(0, 0, W, W);
+      c.setTransform(-cy2 * S, -sy * S, sy * S, -cy2 * S, cx, cx); c.translate(-pl.x, -pl.z); c.imageSmoothingEnabled = false; c.drawImage(mOff, -MAPR, -MAPR); c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx, cx - 7); c.lineTo(cx - 5, cx + 5); c.lineTo(cx + 5, cx + 5); c.closePath(); c.fill(); c.strokeStyle = '#16283a'; c.lineWidth = 1.5; c.stroke();
+      if (XS && B.xmasAt) { const dx = B.xmasAt[0] + .5 - pl.x, dz = B.xmasAt[1] + .5 - pl.z; let px = -cy2 * dx + sy * dz, py = -sy * dx - cy2 * dz; const m = Math.hypot(px, py) * S, lim = cx - 9, k = m > lim ? lim / m : 1; px = cx + px * S * k; py = cx + py * S * k; c.fillStyle = '#ffd34d'; c.strokeStyle = '#7a4b00'; c.lineWidth = 1.5; c.font = '700 17px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('★', px, py); c.fillText('★', px, py); }
+      c.restore(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cx, cx - 1, 0, PI * 2); c.stroke();
+    }
+    mapw.addEventListener('click', () => { mMin = !mMin; mapw.classList.toggle('min', mMin); if (!mMin) mapDraw(true); });
     B.startWalk = function () {
       if (!B.full) B.setFull(true); B.mode = 'walk'; B.el.classList.add('walk'); player.visible = true; joy.hidden = false; jumpB.hidden = false; closeSheet();
       let sx = 0.5, sz = 0.5; for (let a = 0; a < 12; a++) { const an = (LAY.sectors[0] || 0) + (a % 2 ? 1 : -1) * Math.floor((a + 1) / 2) * PI / 12, x = Math.cos(an) * 6.5, z = Math.sin(an) * 6.5; if (G.get(Math.floor(x), 0, Math.floor(z)) === 0 && G.get(Math.floor(x), 1, Math.floor(z)) === 0) { sx = Math.floor(x) + .5; sz = Math.floor(z) + .5; break; } }
-      pl.x = sx; pl.z = sz; pl.y = Math.max(0, groundAt(sx, sz, 1)); pl.vy = 0; pl.yaw = Math.atan2(sx, sz); pl.pitch = .1; pl.ry = pl.yaw; pl.snap = true; B.setHint('左下搖桿移動・拖曳畫面轉頭・右下「跳」');
+      pl.x = sx; pl.z = sz; pl.y = Math.max(0, groundAt(sx, sz, 1)); pl.vy = 0; pl.pitch = .1; pl.yaw = Math.atan2(-sx, -sz);
+      { const base0 = 13 * 1.75, hy0 = pl.y + 1.6, free = (x0, z0, yw) => { const dx0 = -Math.sin(yw), dz0 = -Math.cos(yw); for (let s2 = 1.5; s2 <= base0; s2 += .5) { const f = s2 / base0, yy = hy0 + (pl.y + 4 + 2.5 * 1.75 - hy0) * f, bx = Math.floor(x0 + dx0 * s2), by2 = Math.floor(yy), bz = Math.floor(z0 + dz0 * s2), bid = G.get(bx, by2, bz); if (G.solid(bx, by2, bz) && !(BL[bid] && /^leaves|^glass/.test(BL[bid].n))) return s2; } return base0; };
+        let best = -1; const a0 = LAY.sectors[0] || 0;
+        [5.6, 7, 8.5].forEach(rr => { for (let k = 0; k < 24; k++) { const an = a0 + k * PI / 12, x = Math.floor(Math.cos(an) * rr) + .5, z = Math.floor(Math.sin(an) * rr) + .5; if (G.get(Math.floor(x), 0, Math.floor(z)) !== 0 || G.get(Math.floor(x), 1, Math.floor(z)) !== 0 || G.get(Math.floor(x), 2, Math.floor(z)) !== 0 || groundAt(x, z, 1) < -.5) continue; for (let m = 0; m < 16; m++) { const yw = m * PI / 8, sc = free(x, z, yw) - Math.abs(rr - 6.5) * .3; if (sc > best) { best = sc; sx = x; sz = z; pl.yaw = yw; } } } });
+        pl.x = sx; pl.z = sz; pl.y = Math.max(0, groundAt(sx, sz, 1)); } pl.zoom = 1.75; mapw.hidden = false; pl.ry = pl.yaw; pl.snap = true; B.setHint('左下搖桿移動・拖曳畫面轉頭・右下「跳」');
       B.labels.forEach(L => L.el.classList.add('far')); B.walkBtn.textContent = '離開';
+      mapDraw(true);
     };
-    B.stopWalk = function () { B.mode = 'orbit'; B.el.classList.remove('walk'); player.visible = false; joy.hidden = true; jumpB.hidden = true; ctx.hidden = true; bub.hidden = true; B.labels.forEach(L => L.el.classList.remove('far')); B.walkBtn.textContent = '走進島'; };
+    B.stopWalk = function () { B.mode = 'orbit'; B.el.classList.remove('walk'); player.visible = false; joy.hidden = true; jumpB.hidden = true; mapw.hidden = true; ctx.hidden = true; bub.hidden = true; B.labels.forEach(L => L.el.classList.remove('far')); B.walkBtn.textContent = '走進島'; };
     B.walkBtn = B.tbtn('走進島', () => { if (B.mode === 'walk') B.stopWalk(); else B.startWalk(); }, 's3-go');
     function stepWalk(dt) {
       let mx = jv.x, my = jv.y; if (keys.a || keys.arrowleft) mx -= 1; if (keys.d || keys.arrowright) mx += 1; if (keys.w || keys.arrowup) my += 1; if (keys.s || keys.arrowdown) my -= 1;
@@ -734,10 +759,10 @@
       if (pl.y < -6) { pl.y = 0; pl.vy = 0; }
       const sw = Math.sin(pl.ph) * (pl.moving ? .8 : 0); pl.parts.ll.rotation.x = sw; pl.parts.lr.rotation.x = -sw; pl.parts.al.rotation.x = -sw * .8; pl.parts.ar.rotation.x = sw * .8;
       player.position.set(pl.x, pl.y, pl.z); player.rotation.y = pl.ry;
-      let cd = 13, ch = pl.y + 6.5 + (pl.pitch || 0) * 6; const hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
-      for (let s2 = 1.5; s2 <= cd; s2 += .5) { const f = s2 / cd, yy = hy + (ch - hy) * f; if (G.solid(Math.floor(hx + ddx * s2), Math.floor(yy), Math.floor(hz + ddz * s2))) { cd = Math.max(6, s2 - 1.2); ch = hy + (ch - hy) * Math.min(1, cd / 13) + 3; break; } }
+      const zm = pl.zoom || 1.75, base = 13 * zm; let cd = base, ch = pl.y + 4 + 2.5 * zm + (pl.pitch || 0) * 6 * zm; const hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
+      for (let s2 = 1.5; s2 <= cd; s2 += .5) { const f = s2 / base, yy = hy + (ch - hy) * f; const bx = Math.floor(hx + ddx * s2), by = Math.floor(yy), bz = Math.floor(hz + ddz * s2), bid = G.get(bx, by, bz); if (G.solid(bx, by, bz) && !(BL[bid] && /^leaves|^glass/.test(BL[bid].n))) { cd = Math.max(6, s2 - 1.2); ch = hy + (ch - hy) * Math.min(1, cd / base) + 3; break; } }
       const tx = pl.x + ddx * cd, tz = pl.z + ddz * cd, cp = B.camera.position;
-      if (pl.snap) { cp.set(tx, ch, tz); pl.snap = false; } cp.x += (tx - cp.x) * Math.min(1, dt * 6); cp.y += (ch - cp.y) * Math.min(1, dt * 6); cp.z += (tz - cp.z) * Math.min(1, dt * 6); B.camera.lookAt(pl.x, pl.y + 1.3, pl.z);
+      if (pl.snap) { cp.set(tx, ch, tz); pl.snap = false; } cp.x += (tx - cp.x) * Math.min(1, dt * 6); cp.y += (ch - cp.y) * Math.min(1, dt * 6); cp.z += (tz - cp.z) * Math.min(1, dt * 6); B.camera.lookAt(pl.x, pl.y + 1.3, pl.z); mapDraw();
       let bn = -1, bd = 3.6, bu = -1, bud = 5.2;
       npcs.forEach(n => { if (!n) return; const d = Math.hypot(n.x - pl.x, n.z - pl.z); if (d < bd) { bd = d; bn = n.i; } });
       info.forEach((f, i) => { if (!f) return; const d = Math.hypot(f.x + .5 - pl.x, f.z + .5 - pl.z) - f.hw; if (d < bud) { bud = d; bu = i; } });
@@ -759,7 +784,8 @@
       if (B.mode === 'orbit') { const showT = B.rig.d < 30; B.labels.forEach(L => { L.el.classList.toggle('compact', !showT); L.on = true; }); }
       B.worldTick(t); B.render(dt, t);
     };
-    const oHome = B.home; B.home = function () { oHome.call(B); B.rig.tg.set(0, 0, 0); B.focus = null; };
+    const oHome = B.home; B.home = function () { oHome.call(B); B.rig.tg.set(0, 0, 0); B.focus = null; pl.zoom = 1.75; };
+    const oZoom = B.zoom; B.zoom = function (f) { if (B.mode === 'walk') pl.zoom = clamp((pl.zoom || 1.75) * f, .8, 3.2); else oZoom.call(B, f); };
     B.mount = host => { host.appendChild(B.el); B.resize(); B.update(); B.setHint('拖曳旋轉・點建築看單元，或按「走進島」'); };
     B.dispose = () => { B.renderer.dispose(); };
     B.el.__B = B; B.update();
