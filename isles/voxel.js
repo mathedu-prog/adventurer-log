@@ -235,19 +235,42 @@
     const src = x.createBufferSource(); src.buffer = buf; src.loop = true; const lp = x.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; const hp = x.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400; AU.rg = x.createGain(); AU.rg.gain.value = 0; src.connect(lp); lp.connect(hp); hp.connect(AU.rg); AU.rg.connect(AU.master); src.start();
     AU.next = x.currentTime + .2; AU.timer = setInterval(AU.sched, 150);
   };
-  AU.note = function (f, t, dur, vol, type) {
-    const x = AU.ctx, o = x.createOscillator(), g = x.createGain(); o.type = type || 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(.0008, t + dur); o.connect(g); g.connect(AU.mg); o.start(t); o.stop(t + dur + .05);
+  /* 音樂：殘響 + 和弦鋪底 + 琶音 + 固定旋律（C–Am–F–G 循環），全部即時合成，不用音檔 */
+  AU.rev = function () {
+    if (AU.conv) return AU.conv; const x = AU.ctx, len = Math.floor(x.sampleRate * 2.4), b = x.createBuffer(2, len, x.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    const cv = x.createConvolver(); cv.buffer = b; const wet = x.createGain(); wet.gain.value = .55; cv.connect(wet); wet.connect(AU.mg); AU.conv = cv; return cv;
   };
+  AU.note = function (f, t, dur, vol, type, o2) {
+    const x = AU.ctx; o2 = o2 || {}; const o = x.createOscillator(), g = x.createGain(); o.type = type || 'triangle'; o.frequency.value = f; if (o2.det) o.detune.value = o2.det;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (o2.atk || .015)); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    let out = g; if (x.createStereoPanner) { const pn = x.createStereoPanner(); pn.pan.value = o2.pan || 0; g.connect(pn); out = pn; }
+    o.connect(g); out.connect(AU.mg); if (o2.rev !== 0) { const sd = x.createGain(); sd.gain.value = o2.rev || .45; out.connect(sd); sd.connect(AU.rev()); }
+    o.start(t); o.stop(t + dur + .05);
+  };
+  AU.pluck = function (f, t, vol, bright, pan) { AU.note(f, t, 1.3, vol, 'triangle', { atk: .006, pan }); AU.note(f * 2, t, .5, vol * (bright ? .5 : .25), 'sine', { atk: .004, pan, rev: .3 }); };
+  AU.bell = function (f, t, vol, pan) { AU.note(f, t, 2.6, vol, 'sine', { atk: .004, pan }); AU.note(f * 2.76, t, 1.2, vol * .35, 'sine', { atk: .004, pan }); AU.note(f * 5.4, t, .5, vol * .12, 'sine', { atk: .004, pan }); };
+  AU.CH = [[0, [0, 4, 7]], [-3, [0, 3, 7]], [-7, [0, 4, 7]], [-5, [0, 4, 7]]];
+  AU.MEL = [
+    [[16, null, 19, null, 21, 19, null, 16], [21, null, 19, null, 16, null, 12, null], [17, null, 21, null, 24, 21, null, 17], [26, null, 23, null, 19, null, null, null]],
+    [[19, null, 16, null, 19, 21, null, 24], [24, null, 21, null, 19, null, 16, null], [21, null, 17, null, 21, 24, null, 26], [23, null, 26, null, 28, null, 26, null]],
+    [[16, null, 16, 19, 21, null, 19, null], [19, null, 16, null, 12, 16, null, null], [17, null, 21, null, 17, null, 21, 24], [26, null, 23, 19, null, null, null, null]]
+  ];
   AU.sched = function () {
     const x = AU.ctx; if (!x) return; const alive = AU.want && performance.now() - AU.last < 3500 && !document.hidden;
-    AU.mg.gain.setTargetAtTime(alive ? .55 : 0, x.currentTime, .4);
+    AU.mg.gain.setTargetAtTime(alive ? .85 : 0, x.currentTime, .4);
     AU.rg.gain.setTargetAtTime(alive ? ({ storm: .32, drizzle: .12, wind: .05 }[AU.w] || 0) : 0, x.currentTime, .8);
     if (!alive) { AU.next = Math.max(AU.next, x.currentTime + .1); return; }
-    const BEAT = .62, scale = [0, 2, 4, 7, 9], roots = [0, -3, -7, -5], hz = m => 261.63 * Math.pow(2, m / 12), bell = AU.season === 'winter';
+    const BEAT = .46, hz = m => 261.63 * Math.pow(2, m / 12), winter = AU.season === 'winter', rainy = AU.w === 'drizzle' || AU.w === 'storm', ARP = [0, 1, 2, 3, 2, 1, 2, 1];
     while (AU.next < x.currentTime + .5) {
-      const st = AU.step++, root = roots[Math.floor(st / 8) % 4], t = AU.next;
-      if (st % 4 === 0) { AU.note(hz(root - 12), t, 2.2, .22, 'sine'); AU.note(hz(root - 5), t + .02, 2, .12, 'sine'); }
-      if (Math.random() > .28) { const deg = scale[Math.floor(Math.random() * 5)] + (Math.random() > .6 ? 12 : 0) + root; AU.note(hz(deg + 12), t, bell ? 1.8 : 1.1, bell ? .16 : .13, bell ? 'sine' : 'triangle'); if (bell) AU.note(hz(deg + 24), t, .9, .04, 'sine'); }
+      const st = AU.step++, pos = st % 8, bar = Math.floor(st / 8), ch = AU.CH[bar % 4], root = ch[0], tones = ch[1], t = AU.next, ph = Math.floor(bar / 4);
+      if (pos === 0) {
+        tones.forEach((q, k) => { [-6, 6].forEach(dt => AU.note(hz(root + q - 12), t, BEAT * 8.2, .045, 'sine', { atk: 1.1, det: dt, pan: (k - 1) * .35 })); });
+        AU.note(hz(root - 24), t, BEAT * 4, .16, 'sine', { atk: .02, rev: .1 }); AU.note(hz(root - 17), t + BEAT * 4, BEAT * 3.6, .1, 'sine', { atk: .02, rev: .1 });
+      }
+      const at = tones.concat(tones.map(q => q + 12)), ai = ARP[pos]; if (!(pos % 2) || !rainy) AU.pluck(hz(root + at[ai] + 12), t, .06, !winter, (pos % 4 - 1.5) * .25);
+      const melOn = ph % 4 !== 3 && !(AU.w === 'storm'), m = AU.MEL[ph % 3][bar % 4][pos];
+      if (melOn && m != null) { const f = hz(m + root * 0 + (rainy ? -12 : 0)); if (winter) AU.bell(f, t, .12, .2); else { AU.note(f, t, 1.4, .1, 'sine', { atk: .03, pan: .2 }); AU.note(f * 2, t, .6, .018, 'sine', { atk: .03, pan: .2, rev: .2 }); } }
       AU.next += BEAT;
     }
   };
