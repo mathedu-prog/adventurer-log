@@ -79,6 +79,7 @@ html.s3-lock,html.s3-lock body{overflow:hidden}
 .s3-xp i{display:block;height:100%;border-radius:4px;background:#e0861a;transition:width .4s}
 .s3-xg ul{margin:0;padding-left:18px;color:var(--ink2,#456)}
 .s3-xg li.on{color:#2f9e5e;font-weight:700}
+.s3-xt{margin:4px 0 6px;padding:4px 8px;border-radius:8px;background:rgba(232,176,74,.18);color:#8a5a00;font-weight:700}
 /* 標籤縮小：島上字塊不要壓過地景 */
 .s3-lb{font-size:11px;min-height:24px;padding:3px 9px 3px 7px;gap:5px}
 .s3-lb .tg{font-size:11px}

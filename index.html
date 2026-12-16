@@ -1024,7 +1024,23 @@ function oreBySource(sid) {
   }
   return [['課堂任務', o.class], ['附錄本練習', o.appendix], ['段考訂正', o.exam], ['平時考訂正', o.quiz], ['其他（提問單／奇遇等）', o.other]];
 }
-const studentTitles = sid => { const set = new Set(); for (const t of DB.transactions) if (t.kind === 'EXP' && t.meta && t.meta.title && t.meta.studentId === sid && !t.reversalOf && !isReversed(t.id)) set.add(t.meta.title); return [...set]; };
+const studentTitles = sid => { const set = new Set(); for (const t of DB.transactions) if (t.kind === 'EXP' && t.meta && t.meta.title && t.meta.studentId === sid && !t.reversalOf && !isReversed(t.id)) set.add(t.meta.title); try { xmasTitles(studentById(sid)).forEach(t => set.add(t)); } catch (e) { } return [...set]; };
+/* 聖誕樹稱號（科學之母島）：由學生資料即時算出，不寫帳。完成 → 「聖誕樹設計師」；同班依完成時間前 3 名另得開拓者／先行者／追隨者 */
+const XM_TOP = ['聖誕樹開拓者', '聖誕樹先行者', '聖誕樹追隨者'], XM_DONE = '聖誕樹設計師';
+function xmasInfo(st) {
+  const kv = ((st && st.isles) || {}).kv || {}; let cleared = false, t = 0;
+  for (const k in kv) { if (!/^mathIsles\.xmas\.[A-Z]$/.test(k)) continue; try { const d = JSON.parse(kv[k]); if (d && d.cleared) { cleared = true; if (d.clearedAt && (!t || d.clearedAt < t)) t = d.clearedAt; } } catch (e) { } }
+  return { cleared, t };
+}
+function xmasRank(st) {   // 回傳 { cleared, rank(0＝沒有時間記錄), title }
+  if (!st) return { cleared: false, rank: 0, title: '' };
+  const me = xmasInfo(st); if (!me.cleared) return { cleared: false, rank: 0, title: '' };
+  if (!me.t) return { cleared: true, rank: 0, title: XM_DONE };
+  let r = 1;
+  for (const o of DB.students) { if (o.deleted || o.id === st.id || o.classId !== st.classId) continue; const x = xmasInfo(o); if (x.t && (x.t < me.t || (x.t === me.t && o.id < st.id))) r++; }
+  return { cleared: true, rank: r, title: r <= 3 ? XM_TOP[r - 1] : XM_DONE };
+}
+function xmasTitles(st) { const r = xmasRank(st); return !r.cleared ? [] : r.rank >= 1 && r.rank <= 3 ? [XM_DONE, r.title] : [XM_DONE]; }
 const learnPack = st => (DB.meta.learn || {})[st.classId];
 const lsKey = (sid, pid, u) => `LS:${sid}:${pid}:${u}`;
 const ITEMS = { text: '課本', work: '習作', test: '平時考', other: '其他' };
@@ -3480,6 +3496,7 @@ const ISL = {
   kvDel(k) { const st = islSt(); if (!st) return; const o = islOf(st); if (o.kv[k] !== undefined) { delete o.kv[k]; touch(st); save(); } },
   kvKeys() { const st = islSt(); return st ? Object.keys(islOf(st).kv) : []; },
   ping() { IDLE_T = Date.now(); },
+  xmasRank() { return xmasRank(islSt()); },
   summary(sum) { const st = islSt(); if (!st) return; islOf(st).sum = sum; touch(st); save(); },
   answer(q, ok, first) {
     const st = islSt(); if (!st) return null;
@@ -3505,7 +3522,7 @@ const islSum = st => { const sm = (st.isles || {}).sum; if (!sm) return '<span c
 const islCard = st => {
   const sm = (st.isles || {}).sum, I = sm ? Object.values(sm.i || {}) : [], stamps = I.reduce((a, x) => a + x[0], 0), right = I.reduce((a, x) => a + x[1], 0);
   return `<div class="card" style="border-color:#2f8fb5"><h3>🏝️ 科學之母島</h3><div class="mut sm">依北斗七星排列的六座學期島加會考塔島，沿著 2D 地圖上的學習航線，或在 3D 海圖自由登島。七上到九下的單元全部開放。答對給夥伴 EXP（題庫題只有第一次答對才算，與練功坊共用每日上限 ${rcCap()}），答錯的題自動進錯題本。</div>
-  <div class="row" style="margin:8px 0;gap:6px;flex-wrap:wrap"><span class="chip">印章 ${stamps}</span><span class="chip e">答對 ${right} 題</span></div>
+  <div class="row" style="margin:8px 0;gap:6px;flex-wrap:wrap"><span class="chip">印章 ${stamps}</span><span class="chip e">答對 ${right} 題</span>${xmasTitles(st).map((t, i) => `<span class="chip a">${i ? ['🥇', '🥈', '🥉'][XM_TOP.indexOf(t)] || '🎖️' : '🎄'} ${esc(t)}</span>`).join('')}</div>
   <button class="btn pri" data-act="islOpen">出航　→</button></div>`;
 };
 /* ---------- 學生畫面 ---------- */

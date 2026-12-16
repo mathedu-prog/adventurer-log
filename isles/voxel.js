@@ -739,14 +739,16 @@
       const used = new Set(d.placed.filter(p => (p[1] === 'gift') === (type === 'gift')).map(p => p[0])), pool = (type === 'gift' ? GIFT : xmasSlots).map((_, i) => i).filter(i => !used.has(i));
       if (!pool.length) return type === 'gift' ? '樹下已經放滿禮物了。' : '樹上已經掛滿了。';
       d.inv[type]--; d.placed.push([pool[Math.floor(Math.random() * pool.length)], type, Math.floor(Math.random() * 3)]); XS.save(d); renderXmas();
-      if (d.placed.length === GOALN) { d.cleared = true; d.style = 'real'; XS.save(d); B.fireworks(8); renderXmas(); applyStyle(true); return '目標達成。聖誕樹佈置完成，變身成擬真聖誕樹，沖天光柱亮起。你可以隨時在這裡切換樹的樣式。'; }
+      if (d.placed.length === GOALN) { d.cleared = true; d.style = 'real'; XS.save(d); B.fireworks(8); renderXmas(); applyStyle(true); const xr = xRank(); return '目標達成。聖誕樹佈置完成，變身成擬真聖誕樹，沖天光柱亮起。' + (xr && xr.rank >= 1 && xr.rank <= 3 ? '你是本班第 ' + xr.rank + ' 位完成，獲得稱號「' + xr.title + '」！' : '你獲得稱號「聖誕樹設計師」。') + '你可以隨時在這裡切換樹的樣式。'; }
       if (d.placed.length % 5 === 0) { B.fireworks(3); return '掛好了，已經佈置 ' + d.placed.length + ' 件，放煙火慶祝。'; } return '掛好了。';
     }
     function xStyle() { const d = XS.get(); if (!d.cleared) return '佈置滿 ' + GOALN + ' 件才能解鎖擬真聖誕樹。'; d.style = xIsReal() ? 'block' : 'real'; XS.save(d); renderXmas(); applyStyle(true); return d.style === 'real' ? '變成擬真聖誕樹。' : '變回方塊聖誕樹。'; }
     function xTake() { const d = XS.get(), p = d.placed.pop(); if (!p) return '樹上還沒有裝飾。'; d.inv[p[1]]++; XS.save(d); renderXmas(); return '取下一件，放回背包。'; }
+    function xRank() { try { const b = window.MS && MS.bridge; return b && b.xmasRank ? b.xmasRank() : null; } catch (e) { return null; } }   // 內嵌在冒險者時才有本班排名；獨立開啟時沒有
     function xGoalHtml(d) {
+      const xr = d.cleared ? xRank() : null, top = xr && xr.rank >= 1 && xr.rank <= 3, medal = top ? ['🥇', '🥈', '🥉'][xr.rank - 1] + ' ' : '';
       const n = d.placed.length, t1 = Math.round(GOALN / 3), t2 = Math.round(GOALN * 2 / 3), tr = (c, txt) => '<li class="' + (n >= c ? 'on' : '') + '">' + c + ' 件：' + txt + (n >= c ? '（已解鎖）' : '') + '</li>';
-      return '<div class="s3-xg"><div class="h"><b>佈置目標</b><span>' + Math.min(n, GOALN) + ' / ' + GOALN + (d.cleared ? '　聖誕樹達人' : '') + '</span></div><div class="s3-xp"><i style="width:' + Math.min(100, n / GOALN * 100).toFixed(0) + '%"></i></div><ul>' + tr(t1, '樹頂星光') + tr(t2, '星塵繞樹') + tr(GOALN, '沖天光柱與煙火') + '</ul></div>';
+      return '<div class="s3-xg"><div class="h"><b>佈置目標</b><span>' + Math.min(n, GOALN) + ' / ' + GOALN + (d.cleared ? '　聖誕樹設計師' : '') + '</span></div>' + (top ? '<div class="s3-xt">' + medal + '本班第 ' + xr.rank + ' 位完成，稱號「' + esc(xr.title) + '」</div>' : '') + '<div class="s3-xp"><i style="width:' + Math.min(100, n / GOALN * 100).toFixed(0) + '%"></i></div><ul>' + tr(t1, '樹頂星光') + tr(t2, '星塵繞樹') + tr(GOALN, '沖天光柱與煙火') + '</ul></div>';
     }
     function xmasSheet(msg) {
       bub.hidden = true; sheet.hidden = false; const d = XS.get(), nm = XS.names || {};

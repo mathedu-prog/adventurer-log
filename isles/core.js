@@ -182,7 +182,7 @@
   /* ---- 聖誕樹：只在 12 月出現；答對題目得到裝飾道具 ---- */
   const xmasOn = () => { try { if (MS.getItem(PRE + '.xmas') === '1') return true; if (MS.getItem(PRE + '.xmas') === '0') return false; } catch (e) { } const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 10); };
   function xmasGet(k) { const d = S.get('xmas.' + k); d.inv = d.inv || { ball: 0, lamp: 0, gift: 0 }; d.placed = d.placed || []; d.earned = d.earned || 0; return d; }
-  const xmasSave = (k, d) => { S.set('xmas.' + k, d); fire(); };
+  const xmasSave = (k, d) => { if (d.cleared && !d.clearedAt) d.clearedAt = Date.now(); S.set('xmas.' + k, d); fire(); };   // 佈置完成的時間（稱號前三名依此排序）
   const XM_NAME = { ball: '彩球', lamp: '小燈', gift: '禮物' };
   function xmasEarn(k) {
     if (!xmasOn()) return null;
