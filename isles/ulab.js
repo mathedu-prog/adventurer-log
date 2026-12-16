@@ -545,5 +545,147 @@
     } }); };
   }
 
+  /* ===== 八下 D 島：12 個單元小實驗 ===== */
+  {
+    const nz = (lo, hi) => { let v; do v = rnd(lo, hi); while (!v); return v; };
+    const seq = (a, d, n) => Array.from({ length: n }, (_, k) => a + k * d).map(sg).join('、');
+    const nm = v => opts(sg(v), []);
+
+    L.apseq = () => steps({ title: '找公差', rounds: 3, end: '三題都完成了。等差數列相鄰兩項的差固定，第 n 項 = 首項 + (n − 1) × 公差。', gen(i) {
+      const a = rnd(-5, 10), d = nz(-6, 6), n = rnd(8, 15), an = a + (n - 1) * d;
+      return { vis: `<div class="mono" style="font-size:17px">${seq(a, d, 4)}、…</div>`, steps: [
+        { q: '第一步：公差是多少？', ch: opts(sg(d), [sg(-d), sg(a), sg(d + 1)]), ans: sg(d), ok: `後一項減前一項：${sg(a + d)} − ${par(a)} = ${sg(d)}。`, bad: '用「後面一項減前面一項」，順序不要反。' },
+        { q: `第二步：第 ${n} 項是多少？`, ch: opts(sg(an), [sg(a + n * d), sg(a + (n - 2) * d), sg(a * d * n), sg(an + d)]), ans: sg(an), ok: `第 ${n} 項 = ${sg(a)} + (${n} − 1) × ${par(d)} = ${sg(an)}。`, bad: '從第 1 項走到第 ' + n + ' 項，只加了 ' + (n - 1) + ' 次公差，不是 ' + n + ' 次。' }] };
+    } });
+
+    L.apsum = () => steps({ title: '高斯加法', rounds: 3, end: '三題都完成了。等差級數的和 = (首項 + 末項) × 項數 ÷ 2：頭尾配對，每一對的和都一樣。', gen(i) {
+      const a = rnd(-4, 9), d = nz(-4, 6), n = pick([6, 8, 10, 12]), an = a + (n - 1) * d, S = n * (a + an) / 2;
+      return { vis: `<div class="mono" style="font-size:16px">${seq(a, d, 4)}、…（共 ${n} 項）</div><div>求這 ${n} 項的總和。</div>`, steps: [
+        { q: `第一步：末項（第 ${n} 項）是多少？`, ch: opts(sg(an), [sg(a + n * d), sg(a + (n - 2) * d), sg(an + d)]), ans: sg(an), ok: `${sg(a)} + ${n - 1} × ${par(d)} = ${sg(an)}。`, bad: '末項 = 首項 + (項數 − 1) × 公差。' },
+        { q: '第二步：總和是多少？', ch: opts(sg(S), [sg(n * (a + an)), sg((a + an) / 2 * (n - 1)), sg(S + n), sg(S - n), sg(S + 2)]), ans: sg(S), ok: `(${sg(a)} + ${par(an)}) × ${n} ÷ 2 = ${sg(S)}。`, bad: '首項加末項，乘以項數，最後別忘了除以 2。' }] };
+    } });
+
+    L.gpseq = () => steps({ title: '找公比', rounds: 3, end: '三題都完成了。等比數列相鄰兩項的「比」固定，第 n 項 = 首項 × 公比的 (n − 1) 次方；公比是負的，正負會輪流出現。', gen(i) {
+      const a = pick([1, 2, 3]), r = pick([2, 3, -2, -3]), n = 5, an = a * Math.pow(r, n - 1);
+      return { vis: `<div class="mono" style="font-size:17px">${[0, 1, 2, 3].map(k => sg(a * Math.pow(r, k))).join('、')}、…</div>`, steps: [
+        { q: '第一步：公比是多少？', ch: opts(sg(r), [sg(-r), sg(a * r - a), sg(r + 1)]), ans: sg(r), ok: `後一項除以前一項：${sg(a * r)} ÷ ${par(a)} = ${sg(r)}。`, bad: '等比數列要看「相除」，不是相減。' },
+        { q: `第二步：第 ${n} 項是多少？`, ch: opts(sg(an), [sg(a * r * (n - 1)), sg(a * Math.pow(r, n)), sg(a + (n - 1) * r), sg(-an)]), ans: sg(an), ok: `${sg(a)} × ${par(r)}^${n - 1} = ${sg(an)}。`, bad: '連乘 ' + (n - 1) + ' 次公比；公比是負的時候，要注意正負號。' }] };
+    } });
+
+    L.linfn = () => steps({ title: '函數圖形', rounds: 3, end: '三題都完成了。y = ax + b：a 是斜率（x 增加 1，y 增加 a），b 是圖形與 y 軸相交的位置；向上平移 k 個單位，b 就加 k。', gen(i) {
+      const m = nz(-4, 4), b = nz(-6, 6), x0 = rnd(-3, 4), t = rnd(1, 5), eq = `y = ${PSf(m, b)}`;
+      function PSf(m, b) { return `${m === 1 ? '' : m === -1 ? '−' : sg(m)}x ${b < 0 ? '−' : '+'} ${Math.abs(b)}`; }
+      const y0 = m * x0 + b;
+      return { vis: `<div class="mono" style="font-size:17px">${eq}</div>`, steps: [
+        { q: '第一步：斜率與 y 截距分別是？', ch: opts(`斜率 ${sg(m)}，y 截距 ${sg(b)}`, [`斜率 ${sg(b)}，y 截距 ${sg(m)}`, `斜率 ${sg(-m)}，y 截距 ${sg(b)}`, `斜率 ${sg(m)}，y 截距 ${sg(-b)}`]), ans: `斜率 ${sg(m)}，y 截距 ${sg(b)}`, ok: 'x 前面的係數是斜率；單獨的常數項是 y 截距。', bad: 'x 前面的數是斜率，後面單獨的數是 y 截距。' },
+        { q: `第二步：當 x = ${sg(x0)} 時，y 是多少？`, ch: opts(sg(y0), [sg(m + x0 + b), sg(m * x0 - b), sg(m * (x0 + b)), sg(-y0)]), ans: sg(y0), ok: `${sg(m)} × ${par(x0)} + ${par(b)} = ${sg(y0)}。`, bad: '把 x 代進去：先乘斜率，再加 y 截距。' },
+        { q: `第三步：把這條直線向上平移 ${t} 個單位，新的方程式是？`, ch: opts(`y = ${PSf(m, b + t)}`, [`y = ${PSf(m, b - t)}`, `y = ${PSf(m + t, b)}`, `y = ${PSf(m, b * t)}`]), ans: `y = ${PSf(m, b + t)}`, ok: `向上平移，每個點的 y 都加 ${t}，所以截距變成 ${sg(b)} + ${t} = ${sg(b + t)}。`, bad: '向上平移：y 變大，只有截距會改變，斜率不變。' }] };
+    } });
+
+    L.angsum = () => steps({ title: '多邊形角度', rounds: 3, end: '三題都完成了。n 邊形內角和 = (n − 2) × 180°；任何多邊形的外角和都是 360°；每個內角與相鄰的外角相加是 180°。', gen(i) {
+      const n = pick([5, 6, 8, 9, 10, 12]), S = (n - 2) * 180, ex = 360 / n, inn = 180 - ex, nameN = { 5: '五', 6: '六', 8: '八', 9: '九', 10: '十', 12: '十二' }[n];
+      return { vis: `<div>正${nameN}邊形</div>`, steps: [
+        { q: '第一步：內角和是多少度？', ch: opts(`${S}°`, [`${n * 180}°`, `${(n - 1) * 180}°`, `${(n - 3) * 180}°`]), ans: `${S}°`, ok: `從一個頂點畫對角線，分成 ${n - 2} 個三角形，${n - 2} × 180° = ${S}°。`, bad: 'n 邊形可以分成 (n − 2) 個三角形。' },
+        { q: '第二步：每一個外角是多少度？', ch: opts(`${ex}°`, [`${180 / n}°`, `${S / n}°`, `${360 - ex}°`]), ans: `${ex}°`, ok: `外角和 360°，正多邊形每個外角都相等：360° ÷ ${n} = ${ex}°。`, bad: '外角和固定是 360°，平分給 ' + n + ' 個外角。' },
+        { q: '第三步：每一個內角是多少度？', ch: opts(`${inn}°`, [`${ex}°`, `${S / 2 / n}°`, `${inn + 10}°`]), ans: `${inn}°`, ok: `180° − ${ex}° = ${inn}°，也等於 ${S}° ÷ ${n}。`, bad: '內角 + 外角 = 180°。' }] };
+    } });
+
+    L.ruler = () => { const T = shuf(['mid', 'bis', 'perp']); return steps({ title: '尺規作圖步驟', rounds: 3, end: '三題都完成了。尺規作圖只用沒有刻度的直尺和圓規：圓規用來畫弧、截取相同長度，直尺只用來連線。', gen(i) {
+      const t = T[i];
+      if (t === 'mid') { const L2 = pick([6, 8, 10, 12, 14]);
+        return { vis: `<div>作線段 AB 的中垂線（AB = ${L2}）。</div>`, steps: [
+          { q: '第一步：分別以 A、B 為圓心，用同樣的半徑畫弧。半徑要怎麼選，兩條弧才會相交？', ch: opts(`大於 ${L2 / 2}`, [`小於 ${L2 / 2}`, `剛好 ${L2 / 2}`, '半徑多大都可以，不需要管']).map(s => s), ans: `大於 ${L2 / 2}`, ok: `半徑要大於 AB 的一半（${L2 / 2}），兩弧才會相交在兩個點。`, bad: '兩個圓要「重疊」才會交到，半徑要比 AB 的一半還大。' },
+          { q: '第二步：接著要怎麼做？', ch: ['連接兩弧的兩個交點', '連接 A 與 B 的中點與 A', '把 AB 量出一半，用直尺畫垂線', '連接兩個圓心 A、B'], ans: '連接兩弧的兩個交點', ok: '這條直線通過 AB 的中點，而且垂直 AB。', bad: '尺規作圖不能用刻度量長度。要找兩個到 A、B 距離都相等的點。' }] }; }
+      if (t === 'bis') { const th = pick([40, 50, 60, 70, 80, 90, 100, 120]);
+        return { vis: `<div>作 ∠AOB 的角平分線（∠AOB = ${th}°）。</div>`, steps: [
+          { q: '第一步：先以哪一點為圓心畫弧？', ch: ['以頂點 O 為圓心，畫弧交兩邊於 P、Q', '以 A 為圓心畫弧', '以 B 為圓心畫弧', '以 O 為圓心，量 ' + th / 2 + '° 畫線'], ans: '以頂點 O 為圓心，畫弧交兩邊於 P、Q', ok: '這樣 OP = OQ，P、Q 是到頂點距離相等的兩點。', bad: '先在角的兩邊上，找兩個離頂點一樣遠的點。' },
+          { q: `第二步：作完之後，角平分線把 ∠AOB 分成兩個角，每個角是幾度？`, ch: opts(`${th / 2}°`, [`${th}°`, `${th / 3}°`, `${th * 2}°`]), ans: `${th / 2}°`, ok: `${th}° ÷ 2 = ${th / 2}°。`, bad: '平分，就是分成兩個一樣大的角。' }] }; }
+      return { vis: '<div>過直線 L 外一點 P，作 L 的垂線。</div>', steps: [
+        { q: '第一步：先以 P 為圓心，畫一段弧，這段弧要？', ch: ['交直線 L 於兩點 M、N', '剛好與 L 只碰到一點', '不碰到 L', '通過 L 上任意指定的點'], ans: '交直線 L 於兩點 M、N', ok: 'PM = PN，所以 P 在 MN 的中垂線上。', bad: '要在 L 上找兩個離 P 一樣遠的點。' },
+        { q: '第二步：接著以 M、N 為圓心，用同樣的半徑畫弧，兩弧相交於 Q。最後怎麼做？', ch: ['連接 P、Q，PQ 就垂直 L', '連接 M、Q', '連接 N、Q', '連接 M、N'], ans: '連接 P、Q，PQ 就垂直 L', ok: 'P 與 Q 都在 MN 的中垂線上，所以直線 PQ 就是 MN 的中垂線，垂直於 L。', bad: 'P 和 Q 都是到 M、N 等距離的點。' }] };
+    } }); };
+
+    L.congr = () => { const FACT = { SSS: 'AB = DE、BC = EF、CA = FD', SAS: 'AB = DE、∠B = ∠E、BC = EF', ASA: '∠B = ∠E、BC = EF、∠C = ∠F', AAS: '∠A = ∠D、∠B = ∠E、BC = EF', RHS: '∠B = ∠E = 90°、AC = DF、AB = DE', SSA: 'AB = DE、BC = EF、∠A = ∠D', AAA: '∠A = ∠D、∠B = ∠E、∠C = ∠F' };
+      const LB = { SSS: 'SSS 全等', SAS: 'SAS 全等', ASA: 'ASA 全等', AAS: 'AAS 全等', RHS: 'RHS 全等', NO: '不能判定全等' }, WHY = { SSS: '三組對應邊都相等。', SAS: '兩組對應邊相等，而且它們的夾角相等。', ASA: '兩組對應角相等，而且它們的夾邊相等。', AAS: '兩組對應角相等，再加上其中一角的對邊相等。', RHS: '直角三角形中，斜邊和一股對應相等。', NO: '這個條件不能保證形狀大小都一樣：SSA（不是夾角）與 AAA 都不能判定全等。' };
+      const T = shuf(['SSS', 'SAS', 'ASA', 'AAS', 'RHS', 'SSA', 'AAA']);
+      return steps({ title: '全等判斷', rounds: 3, end: '三題都完成了。全等判定：SSS、SAS、ASA、AAS、RHS；SSA（不是夾角）與 AAA 不能判定。', gen(i) {
+        const t = T[i], key = (t === 'SSA' || t === 'AAA') ? 'NO' : t, all = ['SSS', 'SAS', 'ASA', 'AAS', 'RHS', 'NO'], wr = shuf(all.filter(k => k !== key)).slice(0, 3).map(k => LB[k]);
+        const st = [{ q: '第一步：這組條件可以用哪一種方式判斷？', ch: opts(LB[key], wr), ans: LB[key], ok: WHY[key], bad: '看清楚相等的是邊還是角，還有這幾個相等的部分排在哪裡。' }];
+        if (key !== 'NO') st.push({ q: '第二步：因為全等，△ABC 的 AC 邊，對應到 △DEF 的哪一邊？', ch: ['DF', 'DE', 'EF', 'AB'], ans: 'DF', ok: 'A 對 D、B 對 E、C 對 F，所以 AC 對應 DF。', bad: '看頂點的對應：A↔D，B↔E，C↔F。' });
+        return { vis: `<div>△ABC 與 △DEF 中，已知：</div><div class="mono">${FACT[t]}</div>`, steps: st };
+      } }); };
+
+    L.congapp = () => steps({ title: '全等推理', rounds: 3, end: '三題都完成了。△ABC ≌ △DEF 的寫法，頂點是照對應順序寫的：A 對 D、B 對 E、C 對 F，對應邊與對應角都相等。', gen(i) {
+      const a = rnd(5, 12), b = rnd(5, 12), A = pick([40, 50, 55, 65, 70]), B = pick([30, 45, 60, 75]), C = 180 - A - B;
+      if (i < 2) return { vis: `<div>△ABC ≌ △DEF，AB = ${a}，BC = ${b}，∠A = ${A}°，∠B = ${B}°。</div>`, steps: [
+        { q: '第一步：DE 的長度是多少？', ch: opts(String(a), [b, a + b, a - 1].map(String)), ans: String(a), ok: 'A 對 D、B 對 E，所以 AB 對應 DE，DE = AB。', bad: '找出 D、E 分別對應哪兩個頂點。' },
+        { q: '第二步：∠F 是多少度？', ch: opts(`${C}°`, [`${A}°`, `${B}°`, `${180 - A}°`]), ans: `${C}°`, ok: `∠F = ∠C = 180° − ${A}° − ${B}° = ${C}°。`, bad: '∠F 對應 ∠C，要先用內角和 180° 算 ∠C。' }] };
+      return { vis: '<div>四邊形 ABCD 中，AB = CB，AD = CD，連接對角線 BD。</div>', steps: [
+        { q: '第一步：△ABD 與 △CBD 中，哪一條邊是兩個三角形共用的？', ch: ['BD', 'AB', 'AD', 'AC'], ans: 'BD', ok: 'BD 同時是兩個三角形的邊，BD = BD。', bad: '兩個三角形都有的那條線段。' },
+        { q: '第二步：這兩個三角形全等的原因與推得的結論是？', ch: ['SSS 全等，所以 ∠A = ∠C', 'SAS 全等，所以 AB = AD', 'AAA 全等，所以 AB = CD', 'RHS 全等，所以 ∠A = 90°'], ans: 'SSS 全等，所以 ∠A = ∠C', ok: 'AB = CB、AD = CD、BD = BD，三邊對應相等，所以全等；對應角 ∠A 與 ∠C 相等。', bad: '三組邊都相等，用哪個判定？全等後，∠A 對應哪個角？' }] };
+    } });
+
+    L.triside = () => { const T = shuf(['can', 'range', 'big']); return steps({ title: '三角形三邊關係', rounds: 3, end: '三題都完成了。三角形任意兩邊的和大於第三邊；大角對大邊，最長邊對最大角。', gen(i) {
+      const t = T[i];
+      if (t === 'can') { const x = rnd(2, 6), y = rnd(3, 8), ok = Math.random() < .5, z = ok ? rnd(Math.abs(x - y) + 1, x + y - 1) : x + y + rnd(0, 3);
+        return { vis: `<div>三邊長：${x}、${y}、${z}</div>`, steps: [
+          { q: '第一步：要檢查哪個條件？', ch: ['任意兩邊的和，都要大於第三邊', '三邊的和要大於 180', '最長邊要等於另兩邊的和', '三邊要一樣長'], ans: '任意兩邊的和，都要大於第三邊', ok: '最簡單的檢查：兩短邊的和，要大於最長邊。', bad: '想想看，兩條短邊加起來太短，會不會接不起來。' },
+          { q: '第二步：這三條邊可以組成三角形嗎？', ch: ['可以', '不可以'], ans: ok ? '可以' : '不可以', ok: ok ? '兩短邊的和比最長邊大，可以。' : '兩短邊的和沒有比最長邊大，接不起來。', bad: '把兩條短邊加起來，跟最長邊比比看。' }] }; }
+      if (t === 'range') { const x = rnd(3, 6), y = rnd(7, 11), lo = y - x, hi = x + y;
+        return { vis: `<div>三角形兩邊長是 ${x} 和 ${y}。</div>`, steps: [
+          { q: '第一步：第三邊 c 的範圍是？', ch: opts(`${lo} ＜ c ＜ ${hi}`, [`${y} ＜ c ＜ ${hi}`, `${x} ＜ c ＜ ${y}`, `0 ＜ c ＜ ${hi}`]), ans: `${lo} ＜ c ＜ ${hi}`, ok: `兩邊的差 ${y} − ${x} = ${lo} 小於第三邊，兩邊的和 ${x} + ${y} = ${hi} 大於第三邊。`, bad: '第三邊要大於兩邊的差、小於兩邊的和。' },
+          { q: '第二步：下面哪一個數可以當第三邊？', ch: opts(String(lo + 1), [lo, hi, hi + 1].map(String)), ans: String(lo + 1), ok: `${lo + 1} 剛好在 ${lo} 與 ${hi} 之間。`, bad: '不能等於範圍的兩端，要在中間。' }] }; }
+      const A = pick([40, 50, 60]), B = pick([70, 80]), C = 180 - A - B, big = [['BC', A], ['CA', B], ['AB', C]].sort((p, q) => q[1] - p[1])[0][0];
+      return { vis: `<div>△ABC 中，∠A = ${A}°，∠B = ${B}°，∠C = ${C}°。</div>`, steps: [
+        { q: '第一步：哪一個角最大？', ch: ['∠A', '∠B', '∠C'], ans: ['∠A', '∠B', '∠C'][[A, B, C].indexOf(Math.max(A, B, C))], ok: '比較三個角的大小。', bad: '三個角的度數比一比。' },
+        { q: '第二步：哪一條邊最長？', ch: ['BC', 'CA', 'AB'], ans: big, ok: '最大角所對的邊最長：∠A 對 BC，∠B 對 CA，∠C 對 AB。', bad: '大角對大邊：邊 BC 在 A 的對面，CA 在 B 的對面，AB 在 C 的對面。' }] };
+    } }); };
+
+    L.parallel = () => { const T = shuf(['cor', 'alt', 'ssi']), svg = ty => {
+      const U = [80, 40], Lw = [120, 100], off = { TR: [14, -6], BR: [14, 14], TL: [-14, -6], BL: [-14, 14] }, P = ty === 'cor' ? [[U, 'TR'], [Lw, 'TR']] : ty === 'alt' ? [[U, 'BR'], [Lw, 'TL']] : [[U, 'BR'], [Lw, 'TR']];
+      let s = `<svg viewBox="0 0 200 140" style="width:100%;max-width:240px" role="img" aria-label="兩平行線被截線所截"><line x1="15" y1="40" x2="185" y2="40" stroke="currentColor" stroke-width="2"/><line x1="15" y1="100" x2="185" y2="100" stroke="currentColor" stroke-width="2"/><line x1="60" y1="10" x2="140" y2="130" stroke="var(--accent)" stroke-width="2"/><text x="188" y="36" font-size="10" fill="currentColor">L1</text><text x="188" y="96" font-size="10" fill="currentColor">L2</text>`;
+      P.forEach(([p, q], k) => { s += `<circle cx="${p[0] + off[q][0]}" cy="${p[1] + off[q][1] - 3}" r="8" fill="var(--accent)" fill-opacity=".25"/><text x="${p[0] + off[q][0]}" y="${p[1] + off[q][1]}" text-anchor="middle" font-size="10" fill="currentColor">${k + 1}</text>`; });
+      return s + '</svg>'; };
+      return steps({ title: '平行線角度', rounds: 3, end: '三題都完成了。兩直線平行時：同位角相等、內錯角相等、同側內角互補（和為 180°）。', gen(i) {
+        const ty = T[i], nm = { cor: '同位角', alt: '內錯角', ssi: '同側內角' }[ty], eq = ty !== 'ssi', acute = ty === 'alt' || ty === 'ssi', th = acute ? pick([50, 55, 60, 65]) : pick([115, 120, 125, 130]), v = eq ? th : 180 - th;
+        return { vis: svg(ty) + `<div>L1 ∥ L2，∠1 = ${th}°。</div>`, steps: [
+          { q: '第一步：圖中的 ∠1 與 ∠2 是哪一種角？', ch: opts(nm, ['同位角', '內錯角', '同側內角', '對頂角'].filter(x => x !== nm)), ans: nm, ok: ty === 'cor' ? '兩個角都在截線的同一側，也都在各自直線的同一個位置。' : ty === 'alt' ? '兩個角在兩條平行線之間，而且在截線的兩側。' : '兩個角都在兩條平行線之間，而且在截線的同一側。', bad: '看兩個角是在平行線之間還是外面，以及是在截線的同側還是兩側。' },
+          { q: `第二步：因為是${nm}，∠2 是多少度？`, ch: opts(`${v}°`, [`${th}°`, `${180 - th}°`, `${90 - th > 0 ? 90 - th : th - 90}°`, `${th + 10}°`]), ans: `${v}°`, ok: eq ? `${nm}相等，∠2 = ${th}°。` : `同側內角互補，∠2 = 180° − ${th}° = ${180 - th}°。`, bad: eq ? '同位角、內錯角在平行線之間都是相等的。' : '同側內角不是相等，而是加起來等於 180°。' }] };
+      } }); };
+
+    L.pgram = () => { const T = shuf(['side', 'diag', 'mid']); return steps({ title: '平行四邊形性質', rounds: 3, end: '三題都完成了。平行四邊形：對邊相等、對角相等、鄰角互補、對角線互相平分；三角形兩邊中點的連線，平行第三邊，長度是第三邊的一半。', gen(i) {
+      const t = T[i];
+      if (t === 'side') { const a = rnd(4, 12), b = rnd(4, 12), th = pick([50, 60, 70, 110, 120]);
+        return { vis: `<div>平行四邊形 ABCD，AB = ${a}，BC = ${b}，∠A = ${th}°。</div>`, steps: [
+          { q: '第一步：CD 的長度是多少？', ch: opts(String(a), [b, a + b, 2 * a].map(String)), ans: String(a), ok: '平行四邊形的對邊相等：CD = AB。', bad: 'CD 是 AB 的對邊。' },
+          { q: '第二步：∠B 是多少度？', ch: opts(`${180 - th}°`, [`${th}°`, `${360 - th}°`, `${90}°`]), ans: `${180 - th}°`, ok: '相鄰的兩個角互補：∠A + ∠B = 180°。', bad: '∠A 與 ∠B 是鄰角，不是對角。' }] }; }
+      if (t === 'diag') { const p = pick([8, 14, 16, 18, 20]), q = pick([4, 6, 10, 12]);
+        return { vis: `<div>平行四邊形 ABCD 的對角線 AC 與 BD 交於 O，AC = ${p}，BD = ${q}。</div>`, steps: [
+          { q: '第一步：AO 是多少？', ch: opts(String(p / 2), [p, q / 2, p - q].map(String)), ans: String(p / 2), ok: '對角線互相平分，O 是 AC 的中點。', bad: '對角線交點把每一條對角線平分成兩段。' },
+          { q: '第二步：OB 是多少？', ch: opts(String(q / 2), [q, p / 2, q - p].map(String).filter(x => +x > 0)), ans: String(q / 2), ok: 'O 也是 BD 的中點，OB = BD 的一半。', bad: 'OB 是 BD 的一半。' }] }; }
+      const k = pick([5, 6, 7, 8, 9]), BC = 2 * k;
+      return { vis: `<div>△ABC 中，D、E 分別是 AB、AC 的中點，BC = ${BC}。</div>`, steps: [
+        { q: '第一步：DE 與 BC 的關係是？', ch: ['DE ∥ BC，DE = BC 的一半', 'DE ∥ BC，DE = BC', 'DE ⊥ BC，DE = BC 的一半', 'DE 與 BC 沒有關係'], ans: 'DE ∥ BC，DE = BC 的一半', ok: '這是三角形的中點連線定理。', bad: '兩邊中點的連線，會平行第三邊，而且比較短。' },
+        { q: '第二步：DE 是多少？', ch: opts(String(k), [BC, BC + k, k + 1].map(String)), ans: String(k), ok: `${BC} ÷ 2 = ${k}。`, bad: 'DE 是 BC 的一半。' }] };
+    } }); };
+
+    L.special = () => { const NAMES = ['矩形', '菱形', '正方形', '梯形', '箏形'], T = shuf(['矩形', '菱形', '梯形']);
+      return steps({ title: '四邊形分類', rounds: 3, end: '三題都完成了。矩形：四個直角；菱形：四邊等長；正方形兩者兼具；梯形：一組對邊平行。菱形與箏形的面積 = 對角線乘積的一半；梯形面積 = (上底 + 下底) × 高 ÷ 2。', gen(i) {
+        const t = T[i];
+        if (t === '矩形') { const a = rnd(4, 12), b = rnd(3, 9);
+          return { vis: `<div>四邊形 ABCD 的四個角都是直角，AB = ${a}，BC = ${b}，但 AB 不等於 BC。</div>`, steps: [
+            { q: '第一步：它最特別的名字是？', ch: opts('矩形', shuf(NAMES.filter(x => x !== '矩形')).slice(0, 3)), ans: '矩形', ok: '四個角都是直角的四邊形是矩形；鄰邊不相等，所以不是正方形。', bad: '四個直角，邊長不一定相等。' },
+            { q: '第二步：面積是多少？', ch: opts(String(a * b), [a + b, 2 * (a + b), a * b / 2].map(String)), ans: String(a * b), ok: `長 × 寬 = ${a} × ${b} = ${a * b}。`, bad: '矩形面積 = 長 × 寬。' }] }; }
+        if (t === '菱形') { const p = pick([6, 8, 10, 12, 14]), q = pick([4, 6, 8, 10]);
+          return { vis: `<div>四邊形 ABCD 四邊都等長，對角線 AC = ${p}，BD = ${q}，而且 AC 與 BD 不相等。</div>`, steps: [
+            { q: '第一步：它是哪一種四邊形？', ch: opts('菱形', shuf(NAMES.filter(x => x !== '菱形')).slice(0, 3)), ans: '菱形', ok: '四邊等長是菱形；對角線不相等，所以不是正方形。', bad: '四邊等長的四邊形，有哪些？對角線不相等，可以排除哪一種？' },
+            { q: '第二步：面積是多少？', ch: opts(String(p * q / 2), [p * q, p + q, p * q / 4].map(String)), ans: String(p * q / 2), ok: `對角線乘積的一半：${p} × ${q} ÷ 2 = ${p * q / 2}。`, bad: '菱形面積 = 兩條對角線的乘積 ÷ 2。' }] }; }
+        const a = rnd(3, 8), b = rnd(a + 2, 12), h = pick([4, 6, 8]), area = (a + b) * h / 2;
+        return { vis: `<div>四邊形 ABCD 只有一組對邊平行：上底 ${a}，下底 ${b}，高 ${h}。</div>`, steps: [
+          { q: '第一步：它是哪一種四邊形？', ch: opts('梯形', shuf(NAMES.filter(x => x !== '梯形')).slice(0, 3)), ans: '梯形', ok: '只有一組對邊平行的四邊形是梯形。', bad: '兩組對邊都平行的，是平行四邊形（或它的特例）。' },
+          { q: '第二步：面積是多少？', ch: opts(String(area), [(a + b) * h, a * b * h / 2, (a + b) / 2 + h].map(String)), ans: String(area), ok: `(${a} + ${b}) × ${h} ÷ 2 = ${area}。`, bad: '梯形面積 = (上底 + 下底) × 高 ÷ 2。' }] };
+      } }); };
+  }
+
   window.ULAB = { has: k => !!L[k], run(k, host, api) { H = host; API = api; L[k](); } };
 })();
