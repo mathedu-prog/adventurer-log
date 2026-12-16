@@ -222,7 +222,8 @@
   }
   const BP = Base.prototype;
   BP.applyTod = function () {
-    let k = this.tod = todKey(), P = TODS[k]; if (k === 'night') { const m = this.moonI = moon(); P = Object.assign({}, P, { si: .8 + .45 * m.il, sp: [(-1 + 2 * m.t) * 34, 9 + 26 * Math.sin(PI * m.t), 12] }); }
+    let k = this.tod = this.skyNight ? 'night' : todKey(), P = TODS[k]; if (k === 'night') { const m = this.moonI = moon(); P = Object.assign({}, P, { si: .8 + .45 * m.il, sp: [(-1 + 2 * m.t) * 34, 9 + 26 * Math.sin(PI * m.t), 12] }); }
+    if (this.skyNight) P = Object.assign({}, P, { haze: '#0F172A' });   // 亮色聖誕樹：自動換成深藍夜空，讓樹更突出
     this.scene.background = new T.Color(P.haze); this.scene.fog = new T.Fog(P.haze, 70, 170);
     this.sea.material.color.set(P.water); this.sea.material.emissive.set(P.water); this.sea.material.emissiveIntensity = .3;
     this.hemi.color.set(P.hs); this.hemi.groundColor.set(P.hg); this.hemi.intensity = P.hi;
@@ -241,8 +242,9 @@
   BP.home = function () { const r = this.rig; r.th = r.home.th; r.ph = r.home.ph; r.d = r.home.d; r.vth = 0; };
   BP.drag = function (dx, dy, type, e) {
     if (this.mode === 'walk') { this.walkLook(dx, dy, e); return; }
-    const r = this.rig; r.th -= dx * .008; r.vth = -dx * .008;
-    if (this.full || type !== 'touch') r.ph = clamp(r.ph - dy * .006, r.phMin, r.phMax);
+    const sn = (window.Scene3D && window.Scene3D.sens) || 1;   // 旋轉靈敏度（設定面板的滑桿）
+    const r = this.rig; r.th -= dx * .008 * sn; r.vth = -dx * .008 * sn;
+    if (this.full || type !== 'touch') r.ph = clamp(r.ph - dy * .006 * sn, r.phMin, r.phMax);
   };
   BP.setFull = function (v) {
     this.full = v; this.el.classList.toggle('full', v); document.documentElement.classList.toggle('s3-lock', v);

@@ -4,6 +4,7 @@
   const S3 = window.Scene3D, T = window.THREE;
   if (!S3 || !S3._k || !T) return;
   const { Base, Buf, MAT, rng, esc, clamp, mathHtml, TODS, ROOFS } = S3._k;
+  try { const v = parseFloat(MS.getItem('mathIsles.sens')); if (v > 0) S3.sens = clamp(v, .4, 2.5); } catch (e) { }   // 旋轉靈敏度：裝置偏好
   const PI = Math.PI;
 
   /* ---------- 像素貼圖集 ---------- */
@@ -316,7 +317,7 @@
     const wind = () => WX.weather === 'wind' ? 2.6 : WX.weather === 'storm' ? 2 : 1;
     /* 介面 */
     const lab = () => SNAME[WX.season] + '・' + WXN[WX.weather];
-    const btn = B.tbtn(lab(), () => { panel.hidden = !panel.hidden; if (!panel.hidden) draw(); }, 's3-wxb s3-more');
+    const btn = B.tbtn(lab(), () => { panel.hidden = !panel.hidden; if (!panel.hidden) { draw(); B.el.querySelectorAll('.s3-set').forEach(p => { p.hidden = true; }); } }, 's3-wxb s3-more');
     const panel = document.createElement('div'); panel.className = 's3-wx'; panel.hidden = true; B.el.appendChild(panel);
     panel.addEventListener('pointerdown', e => e.stopPropagation());
     function draw() {
@@ -532,6 +533,7 @@
     function U0(c) { return c.units; }
     const B = new Base({ cls: 's3-isl', aria: cfg.name + ' 方塊島嶼', shadows: true, th: .55, ph: 1.0, d: 56, dMin: 18, dMax: 90, phMin: .4, phMax: 1.3, tg: [0, 0, 0], hintFull: '拖曳旋轉・雙指縮放・點建築看單元', fov: 40 });
     addWorld(B);
+    { const pT = B.onTod; B.onTod = P => { if (pT) pT(P); if (B.skyNight) { B.scene.background.set('#0F172A'); B.scene.fog.color.set('#0F172A'); } }; }   // 夜空模式：不管天氣，天空都是深藍 #0F172A
     B.onResize = function () { const vf = Math.tan(B.camera.fov * PI / 360), asp = B.w / B.h, d = Math.max(46 / (2 * vf * asp), 46 / (2 * vf)) * 1.22 + 4; if (!B._fit || Math.abs(B.rig.d - B.rig.home.d) < .05) B.rig.d = d; B._fit = 1; B.rig.home.d = d; B.rig.dMax = d * 1.5; B.rig.dMin = Math.min(16, d * .5); };
     B.sun.shadow.camera.left = -34; B.sun.shadow.camera.right = 34; B.sun.shadow.camera.top = 34; B.sun.shadow.camera.bottom = -34; B.sun.shadow.mapSize.set(2048, 2048); B.sun.shadow.camera.updateProjectionMatrix();
     const G = new Grid(), Gt = new Grid(), occ = new Set();
@@ -651,8 +653,34 @@
     /* 面板與對話 */
     const ui = B.ui; ui.innerHTML = '<div class="s3-sheet" hidden></div><div class="s3-ctx" hidden></div><div class="s3-bubble" hidden></div><div class="s3-joy" hidden><i></i></div><button type="button" class="s3-b s3-jump" hidden>跳</button><div class="s3-mapw" hidden><canvas class="s3-map" width="120" height="120" aria-label="小島地圖"></canvas><span class="s3-mapc">地圖</span></div>';
     const sheet = ui.querySelector('.s3-sheet'), ctx = ui.querySelector('.s3-ctx'), bub = ui.querySelector('.s3-bubble'), joy = ui.querySelector('.s3-joy'), jumpB = ui.querySelector('.s3-jump'), mapw = ui.querySelector('.s3-mapw'), mapc = ui.querySelector('.s3-map');
-    const closeSheet = () => { sheet.hidden = true; bub.hidden = true; };
+    /* 可互動物件的發亮外框：滑鼠移上去、打開面板、或走近時亮起 */
+    const boxOf = id => {   // [中心x, 底y, 中心z, 寬, 高, 深]
+      if (typeof id === 'number') { const f = info[id]; return f ? [f.x + .5, 0, f.z + .5, f.hw * 2 + 1, f.top + 2, f.hw * 2 + 1] : null; }
+      if (id === 'tower') return [LAY.tower.x + .5, 0, LAY.tower.z + .5, 7, tb.top + 2, 7];
+      if (id === 'lab') return [LAY.lab.x + .5, 0, LAY.lab.z + .5, 7, lh.top + 2, 7];
+      if (id === 'xmas') return B.xmasAt ? [B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5, 7, 13, 7] : null;
+      if (typeof id === 'string' && id.indexOf('npc') === 0) { const n = npcs[+id.slice(3)]; return n ? [n.x, 0, n.z, 1.2, 2.3, 1.2] : null; }
+      return null;
+    };
+    const HLC = '#ffe27a', hlg = new T.Group(); hlg.visible = false; B.scene.add(hlg);
+    const hlFill = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: HLC, transparent: true, opacity: .16, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+    const hlEdgeM = new T.MeshBasicMaterial({ color: HLC, transparent: true, opacity: .95, depthTest: false, fog: false }), hlEdges = [], hlDim = [1, 1, 1];
+    for (let k = 0; k < 12; k++) { const m = new T.Mesh(new T.BoxGeometry(1, 1, 1), hlEdgeM); m.renderOrder = 50; hlg.add(m); hlEdges.push(m); }   // 12 條粗邊框（線條在 WebGL 只有 1px，太細）
+    hlg.add(hlFill);
+    function hlEdgeLayout(w, h, d, th) {
+      let k = 0; [-1, 1].forEach(sy => [-1, 1].forEach(sz => { const m = hlEdges[k++]; m.scale.set(w + th, th, th); m.position.set(0, sy * h / 2, sz * d / 2); }));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const m = hlEdges[k++]; m.scale.set(th, h + th, th); m.position.set(sx * w / 2, 0, sz * d / 2); }));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sy => { const m = hlEdges[k++]; m.scale.set(th, th, d + th); m.position.set(sx * w / 2, sy * h / 2, 0); }));
+    }
+    let hlId = null, sheetId = null, photoOn = false;
+    function hlSet(id) {
+      if (id === hlId) return; const b = id == null ? null : boxOf(id);
+      if (!b) { hlId = null; hlg.visible = false; return; }
+      hlId = id; hlg.position.set(b[0], b[1] + b[4] / 2, b[2]); hlDim[0] = b[3] + .35; hlDim[1] = b[4] + .35; hlDim[2] = b[5] + .35; hlFill.scale.set(hlDim[0], hlDim[1], hlDim[2]);
+    }
+    const closeSheet = () => { sheet.hidden = true; bub.hidden = true; sheetId = null; if (B.mode !== 'walk') hlSet(null); };
     function openSheet(id) {
+      sheetId = id; hlSet(id);
       if (id === 'xmas') return xmasSheet();
       bub.hidden = true; sheet.hidden = false;
       if (EN[id]) { const e = EN[id]; sheet.innerHTML = '<div class="s3-sh-h"><b>' + esc(e.title) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(e.text) + '</p><div class="acts">' + e.btns.map((b, k) => '<button class="btn ' + (k ? 'alt' : 'hot') + '" data-a="' + b[0] + '">' + esc(b[1]) + '</button>').join('') + '</div>'; }
@@ -689,6 +717,28 @@
     const liteQ = !!(window.Scene3D && Scene3D.lite), tierDef = [[1.8, 3.7, 3.3], [3.2, 3.15, 3.0], [4.6, 2.55, 2.8], [6.0, 1.95, 2.6], [7.3, 1.3, 2.5]];
     const rAt = y => { let r = 0; tierDef.forEach(([y0, R, h]) => { if (y >= y0 && y <= y0 + h) r = Math.max(r, R * (1 - (y - y0) / h)); }); return r; }, rY = y => 2.4 + (y - 2) * .95;
     const xIsReal = () => { if (!XS) return false; const d = XS.get(); return !!(d.cleared && d.style === 'real'); };
+    /* 擬真聖誕樹的樹色（五種）；亮色樹（銀白、粉紅、金黃）自動換成深藍夜空 */
+    const TCOL = {
+      green: ['森林綠', ['#2c7a44', '#2f8449', '#348e4e', '#38985a', '#3ea35f'], '#3ea35f'],
+      white: ['銀白', ['#f4f7fa', '#eaf0f5', '#e0e8ef', '#eaf0f5', '#f4f7fa'], '#eef3f7'],
+      pink: ['粉紅', ['#f6bcd3', '#f2aac8', '#ee98bd', '#f2aac8', '#f6bcd3'], '#f2aac8'],
+      blue: ['冰藍', ['#4a86d6', '#4079c8', '#376cb8', '#4079c8', '#4a86d6'], '#4079c8'],
+      gold: ['金黃', ['#ecd062', '#e6c44e', '#dfb93f', '#e6c44e', '#ecd062'], '#e6c44e']
+    }, TBRIGHT = { white: 1, pink: 1, gold: 1 }, xRT = [];
+    function applyColor() { const d = XS ? XS.get() : null, k = d && TCOL[d.tcol] ? d.tcol : null; xRT.forEach((m, i) => m.material.color.set(k ? TCOL[k][1][i] : m.userData.def)); }
+    function updateSky() { const d = XS ? XS.get() : null, want = !!(d && xIsReal() && TBRIGHT[d.tcol] && d.night !== false); if (want !== !!B.skyNight) { B.skyNight = want; B.applyTod(); } }
+    function xColor(k) {
+      const d = XS.get(); if (!d.cleared) return '佈置滿 ' + GOALN + ' 件，解鎖擬真聖誕樹後才能換樹色。';
+      const reset = d.tcol === k, chStyle = !xIsReal(); if (reset) delete d.tcol; else d.tcol = k; if (chStyle) d.style = 'real';
+      XS.save(d); applyColor(); if (chStyle) { renderXmas(); applyStyle(true); } updateSky();
+      return reset ? '樹色回到島嶼預設。' : '樹色換成「' + TCOL[k][0] + '」。' + (TBRIGHT[k] && d.night !== false ? '亮色樹搭配深藍夜空。' : '');
+    }
+    function xNight() { const d = XS.get(); if (!d.cleared) return ''; d.night = d.night === false ? true : false; XS.save(d); updateSky(); return d.night === false ? '夜空自動已關閉。' : '亮色樹會自動換成深藍夜空。'; }
+    function xTreeHtml(d) {
+      const on = !!d.cleared, cur = TCOL[d.tcol] ? d.tcol : '', bright = on && TBRIGHT[cur] && xIsReal();
+      return '<div class="s3-tc"><span>樹色</span>' + Object.keys(TCOL).map(k => '<button type="button" class="sw' + (cur === k ? ' on' : '') + '" data-t="' + k + '" style="background:' + TCOL[k][2] + '" aria-label="' + TCOL[k][0] + '" title="' + TCOL[k][0] + '" ' + (on ? '' : 'disabled') + '></button>').join('') + (on ? '' : '<small>解鎖擬真樹後可換色</small>') + '</div>'
+        + (bright ? '<div class="acts"><button type="button" class="btn alt" data-x="night">深藍夜空：' + (d.night === false ? '關' : '開') + '</button></div>' : '');
+    }
     function buildReal() {
       if (xRealBuilt || !B.xmasAt) return; xRealBuilt = true; const th = XM[cfg.K] || XM.A, snow = !!th.snow, seg = liteQ ? 10 : 18; XR.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5);
       const trunk = new T.Mesh(new T.CylinderGeometry(.45, .6, 2.4, 10), new T.MeshLambertMaterial({ color: '#6b4a2b' })); trunk.position.y = 1.2; trunk.castShadow = true; XR.add(trunk);
@@ -696,7 +746,7 @@
         const g = new T.ConeGeometry(R, h, seg, 1, false), pa = g.attributes.position;
         for (let v = 0; v < pa.count; v++) { const x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v); if (y < -h / 2 + .01) { const a = Math.atan2(z, x); pa.setX(v, x * (1 + .06 * Math.sin(a * 6 + i))); pa.setZ(v, z * (1 + .06 * Math.sin(a * 6 + i))); pa.setY(v, y - .14 * (.5 + .5 * Math.sin(a * 6 + i))); } }
         g.computeVertexNormals();
-        const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: snow ? ['#cfe6f3', '#bcd9ec', '#aacce4', '#bcd9ec', '#cfe6f3'][i] : ['#2c7a44', '#2f8449', '#348e4e', '#38985a', '#3ea35f'][i] })); m.position.y = y0 + h / 2; m.castShadow = true; XR.add(m);
+        const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: snow ? ['#cfe6f3', '#bcd9ec', '#aacce4', '#bcd9ec', '#cfe6f3'][i] : ['#2c7a44', '#2f8449', '#348e4e', '#38985a', '#3ea35f'][i] })); m.position.y = y0 + h / 2; m.castShadow = true; XR.add(m); m.userData.def = m.material.color.getHex(); xRT.push(m);
         const cap = new T.Mesh(new T.ConeGeometry(R * .36 + .03, h * .36, seg), new T.MeshLambertMaterial({ color: '#f6fafc' })); cap.position.y = y0 + h * (1 - .18) + .02; XR.add(cap);
       });
       [0, 1].forEach(q => { const pts = []; for (let k = 0; k <= 80; k++) { const f = k / 80, y = 2.3 + f * 6.6, a = f * Math.PI * 2 * 4.2 + q * Math.PI, r = rAt(y) * 1.02 + .06; pts.push(new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); } XR.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), liteQ ? 60 : 120, .07, 5, false), new T.MeshPhongMaterial({ color: q ? th.o[1] : '#f2c14e', shininess: 90, emissive: '#3a2a00' }))); });
@@ -707,7 +757,7 @@
         a.position.set(p[0], .5, p[1]); b.position.set(p[0], 1.35, p[1]); r1.position.copy(a.position); r2.position.copy(a.position); r3.position.copy(b.position); [a, b, r1, r2, r3].forEach(m => { m.castShadow = true; XR.add(m); }); });
     }
     function applyStyle(anim) {
-      const real = xIsReal(); if (real) buildReal();
+      const real = xIsReal(); if (real) { buildReal(); applyColor(); } updateSky();
       xAnim = anim ? { t0: performance.now(), real } : null;
       if (anim) { XR.visible = true; tvp.visible = true; } else { XR.visible = real; tvp.visible = !real; XR.scale.setScalar(1); tvp.scale.setScalar(1); }
       B.glows = wg.concat(real ? [] : tg); tg.forEach(sp => { sp.visible = !real && !!B._lamp; sp.material.opacity = B._lamp ? .85 : 0; });
@@ -752,8 +802,8 @@
     }
     function xmasSheet(msg) {
       bub.hidden = true; sheet.hidden = false; const d = XS.get(), nm = XS.names || {};
-      sheet.innerHTML = '<div class="s3-sh-h"><b>聖誕樹</b><button type="button" class="x" aria-label="關閉">×</button></div><p>背包：彩球 ' + d.inv.ball + '　小燈 ' + d.inv.lamp + '　禮物 ' + d.inv.gift + '　已佈置 ' + d.placed.length + ' 件<br>' + (msg ? '<b>' + esc(msg) + '</b>' : '答對數學題可以獲得新的裝飾，再回來掛上去。') + '</p>' + xGoalHtml(d) + '<div class="acts">' + [['ball', '掛彩球'], ['lamp', '掛小燈'], ['gift', '放禮物']].map(a => '<button type="button" class="btn" data-x="' + a[0] + '" ' + (d.inv[a[0]] ? '' : 'disabled') + '>' + a[1] + '</button>').join('') + '<button type="button" class="btn alt" data-x="take" ' + (d.placed.length ? '' : 'disabled') + '>取下一件</button></div><div class="acts"><button type="button" class="btn alt" data-x="style" ' + (d.cleared ? '' : 'disabled') + '>' + (d.cleared ? (xIsReal() ? '換成方塊樹' : '換成擬真樹') : '佈置滿 ' + GOALN + ' 件，解鎖擬真聖誕樹') + '</button></div>';
-      sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-x]').forEach(b => b.onclick = () => xmasSheet(b.dataset.x === 'take' ? xTake() : b.dataset.x === 'style' ? xStyle() : xPut(b.dataset.x)));
+      sheet.innerHTML = '<div class="s3-sh-h"><b>聖誕樹</b><button type="button" class="x" aria-label="關閉">×</button></div><p>背包：彩球 ' + d.inv.ball + '　小燈 ' + d.inv.lamp + '　禮物 ' + d.inv.gift + '　已佈置 ' + d.placed.length + ' 件<br>' + (msg ? '<b>' + esc(msg) + '</b>' : '答對數學題可以獲得新的裝飾，再回來掛上去。') + '</p>' + xGoalHtml(d) + '<div class="acts">' + [['ball', '掛彩球'], ['lamp', '掛小燈'], ['gift', '放禮物']].map(a => '<button type="button" class="btn" data-x="' + a[0] + '" ' + (d.inv[a[0]] ? '' : 'disabled') + '>' + a[1] + '</button>').join('') + '<button type="button" class="btn alt" data-x="take" ' + (d.placed.length ? '' : 'disabled') + '>取下一件</button></div><div class="acts"><button type="button" class="btn alt" data-x="style" ' + (d.cleared ? '' : 'disabled') + '>' + (d.cleared ? (xIsReal() ? '換成方塊樹' : '換成擬真樹') : '佈置滿 ' + GOALN + ' 件，解鎖擬真聖誕樹') + '</button></div>' + xTreeHtml(d);
+      sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-x]').forEach(b => b.onclick = () => xmasSheet(b.dataset.x === 'take' ? xTake() : b.dataset.x === 'style' ? xStyle() : b.dataset.x === 'night' ? xNight() : xPut(b.dataset.x))); sheet.querySelectorAll('[data-t]').forEach(b => b.onclick = () => xmasSheet(xColor(b.dataset.t)));
     }
     renderXmas();
     function act(id, a) { if (a === 'talk') { const t = opt.talk(id); showBubble(t.who, t.role, t.say); return; } if (B.full) B.exitFull(); closeSheet(); opt.onAction(id, a); }
@@ -776,7 +826,7 @@
     document.addEventListener('keydown', e => { if (B.mode !== 'walk') return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); } if (k === ' ') { jumpReq = true; e.preventDefault(); } if (k === 'e' || k === 'enter') nearAct(); });
     document.addEventListener('keyup', e => { delete keys[e.key.toLowerCase()]; });
     jumpB.addEventListener('pointerdown', e => { jumpReq = true; e.stopPropagation(); });
-    B.walkDown = () => { }; B.walkUp = () => { }; B.walkLook = (dx, dy) => { pl.yaw -= dx * .006; pl.pitch = clamp((pl.pitch || 0) + dy * .004, -.2, .5); };
+    B.walkDown = () => { }; B.walkUp = () => { }; B.walkLook = (dx, dy) => { const sn = S3.sens || 1; pl.yaw -= dx * .006 * sn; pl.pitch = clamp((pl.pitch || 0) + dy * .004 * sn, -.2, .5); };
     const knob = joy.querySelector('i');
     joy.addEventListener('pointerdown', e => { jv.id = e.pointerId; joy.setPointerCapture(e.pointerId); jmove(e); e.stopPropagation(); });
     joy.addEventListener('pointermove', e => { if (e.pointerId === jv.id) jmove(e); });
@@ -853,12 +903,91 @@
       }
       B.labels.forEach(L => { const id = L.id; let p = null; if (typeof id === 'number') p = info[id]; else if (id === 'santa') p = npcs[900] ? { x: npcs[900].x, z: npcs[900].z } : null; else if (id === 'xmas') p = B.xmasAt ? { x: B.xmasAt[0], z: B.xmasAt[1] } : null; else p = id === 'tower' ? LAY.tower : LAY.lab; L.on = !!p && Math.hypot(p.x - pl.x, p.z - pl.z) < 13; });
     }
+    /* ===== v3.72：滑鼠移上去的外框、方向箭頭、拍照模式、設定（旋轉靈敏度） ===== */
+    {
+      const cv = B.cv; let hvT = 0;
+      cv.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || e.buttons || B.mode === 'walk' || sheetId != null || photoOn) return;
+        const now = performance.now(); if (now - hvT < 60) return; hvT = now;
+        const rc = cv.getBoundingClientRect(), ndc = new T.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), r2 = B._rc || (B._rc = new T.Raycaster()); r2.setFromCamera(ndc, B.camera);
+        const hit = r2.intersectObjects(B.pick, false)[0]; hlSet(hit ? hit.object.userData.id : null); cv.style.cursor = hit ? 'pointer' : '';
+      });
+      cv.addEventListener('pointerleave', () => { if (sheetId == null && B.mode !== 'walk') { hlSet(null); cv.style.cursor = ''; } });
+    }
+    let hlMode = 'orbit';
+    function hlFrame(t) {
+      if (sheet.hidden) sheetId = null;
+      if (B.mode !== hlMode) { hlMode = B.mode; if (B.mode !== 'walk' && sheetId == null) hlSet(null); }
+      if (B.mode === 'walk') hlSet(sheetId != null ? sheetId : nearNpc >= 0 ? 'npc' + nearNpc : nearTree ? 'xmas' : nearUnit >= 0 ? nearUnit : null);
+      else if (sheetId != null) hlSet(sheetId);
+      hlg.visible = !photoOn && hlId != null;
+      if (hlg.visible) { const k = .5 + .5 * Math.sin(t * 4.2), cd = B.camera.position.distanceTo(hlg.position), th = clamp(cd * .006, .1, .5); hlFill.material.opacity = .1 + .2 * k; hlEdgeM.opacity = .6 + .4 * k; hlEdgeLayout(hlDim[0], hlDim[1], hlDim[2], th); }
+    }
+    /* 方向箭頭：走進島時，指向「下一站」、聖誕樹、實驗屋、會考塔；點一下換目標 */
+    const navB = document.createElement('button'); navB.type = 'button'; navB.className = 's3-nav'; navB.hidden = true; navB.title = '點一下換目標';
+    navB.innerHTML = '<i class="ar" aria-hidden="true">▲</i><span class="tx"></span>'; ui.appendChild(navB);
+    const navAr = navB.querySelector('.ar'), navTx = navB.querySelector('.tx'); let navI = 0, navLast = '';
+    navB.addEventListener('pointerdown', e => e.stopPropagation()); navB.addEventListener('click', e => { e.stopPropagation(); navI++; navLast = ''; });
+    function navTargets() {
+      const o = [], nx = U.findIndex((u, i) => info[i] && !(B.st && B.st.units[i] && B.st.units[i].done));
+      if (nx >= 0) o.push({ n: '下一站 ' + String(nx + 1).padStart(2, '0') + ' ' + shortTitle(nx), x: info[nx].x + .5, z: info[nx].z + .5, r: info[nx].hw + 1 });
+      if (XS && B.xmasAt) o.push({ n: '聖誕樹', x: B.xmasAt[0] + .5, z: B.xmasAt[1] + .5, r: 4 });
+      if (npcs[900]) o.push({ n: opt.santa.name, x: npcs[900].x, z: npcs[900].z, r: 1.5 });
+      o.push({ n: EN.lab ? EN.lab.name : (cfg.lab && cfg.lab.name) || '實驗屋', x: LAY.lab.x + .5, z: LAY.lab.z + .5, r: 4 });
+      o.push({ n: EN.tower ? EN.tower.name : '會考塔', x: LAY.tower.x + .5, z: LAY.tower.z + .5, r: 4 });
+      return o;
+    }
+    function stepNav() {
+      const on = B.mode === 'walk' && !photoOn && sheet.hidden && bub.hidden; if (navB.hidden === on) navB.hidden = !on; if (!on) return;
+      const L = navTargets(); if (navI >= L.length) navI = 0; const tg = L[navI];
+      const dx = tg.x - pl.x, dz = tg.z - pl.z, dist = Math.hypot(dx, dz), fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), rx = -Math.cos(pl.yaw), rz = Math.sin(pl.yaw);
+      const ang = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz) * 180 / PI, near = dist < tg.r + 2.5, txt = tg.n + '　' + (near ? '已到達' : Math.max(1, Math.round(dist - tg.r)) + ' 格');
+      if (txt !== navLast) { navLast = txt; navTx.textContent = txt; navB.classList.toggle('near', near); }
+      navAr.style.transform = 'rotate(' + ang.toFixed(0) + 'deg)';
+    }
+    /* 拍照模式：藏起介面，只留畫面與快門 */
+    const phUi = document.createElement('div'); phUi.className = 's3-ph'; phUi.hidden = true; phUi.innerHTML = '<small>拖曳畫面調整角度</small><button type="button" class="s3-shut" aria-label="拍照"></button>';
+    const phX = document.createElement('button'); phX.type = 'button'; phX.className = 's3-b s3-phx'; phX.textContent = '返回'; phX.hidden = true;
+    const flash = document.createElement('div'); flash.className = 's3-fl'; const pv = document.createElement('div'); pv.className = 's3-pv'; pv.hidden = true;
+    ui.appendChild(phUi); ui.appendChild(phX); ui.appendChild(flash); ui.appendChild(pv);
+    [phUi, phX, pv].forEach(e => e.addEventListener('pointerdown', ev => ev.stopPropagation()));
+    function photoMode(on) { photoOn = on; B.el.classList.toggle('photo', on); phUi.hidden = phX.hidden = !on; if (on) { closeSheet(); } }
+    let pvUrl = '';
+    function pvClose() { pv.hidden = true; pv.innerHTML = ''; if (pvUrl) { URL.revokeObjectURL(pvUrl); pvUrl = ''; } }
+    async function savePhoto(blob, name) {
+      try { const dl = window.claude && claude.use ? await claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: blob }); return 'ok'; } } catch (e) { if (e && e.code === 'declined') return 'declined'; }
+      try { const a = document.createElement('a'); a.href = pvUrl || URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return 'ok'; } catch (e) { return 'fail'; }
+    }
+    function shoot() {
+      B.renderer.render(B.scene, B.camera);
+      const W = B.cv.width, H = B.cv.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(B.cv, 0, 0, W, H);
+      const dn = new Date(), ds = dn.getFullYear() + '-' + String(dn.getMonth() + 1).padStart(2, '0') + '-' + String(dn.getDate()).padStart(2, '0'), fs = Math.max(13, Math.round(H * .026)), tx = '科學之母島・' + cfg.name + '　' + ds;
+      g.font = '700 ' + fs + 'px sans-serif'; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.lineJoin = 'round'; g.lineWidth = fs * .22; g.strokeStyle = 'rgba(10,30,50,.7)'; g.fillStyle = '#fff'; g.strokeText(tx, W - fs, H - fs * .8); g.fillText(tx, W - fs, H - fs * .8);
+      flash.style.transition = 'none'; flash.style.opacity = '.85'; requestAnimationFrame(() => { flash.style.transition = 'opacity .4s'; flash.style.opacity = '0'; });
+      c.toBlob(blob => {
+        if (!blob) return; pvClose(); pvUrl = URL.createObjectURL(blob); const name = '科學之母島-' + cfg.name + '-' + ds.replace(/-/g, '') + '.png';
+        pv.innerHTML = '<img alt="剛拍的照片" src="' + pvUrl + '"><div class="acts"><button type="button" class="btn hot" data-p="save">存到裝置</button><button type="button" class="btn alt" data-p="again">繼續拍</button></div><p class="m">存不了的話，長按照片也可以儲存。</p>'; pv.hidden = false;
+        pv.querySelector('[data-p=again]').onclick = pvClose;
+        pv.querySelector('[data-p=save]').onclick = async () => { const r = await savePhoto(blob, name); const m = pv.querySelector('.m'); if (m) m.textContent = r === 'ok' ? '已送出儲存。' : r === 'declined' ? '沒有儲存。' : '這台裝置存不了，請長按照片儲存。'; };
+      }, 'image/png');
+    }
+    phUi.querySelector('.s3-shut').addEventListener('click', e => { e.stopPropagation(); shoot(); }); phX.addEventListener('click', e => { e.stopPropagation(); pvClose(); photoMode(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && photoOn && B.el.isConnected) { if (!pv.hidden) pvClose(); else photoMode(false); } });
+    B.tbtn('拍照', () => photoMode(true), 's3-cam');
+    /* 設定面板：旋轉靈敏度 */
+    const setP = document.createElement('div'); setP.className = 's3-set'; setP.hidden = true;
+    setP.innerHTML = '<div class="r"><b>旋轉靈敏度</b><input type="range" min="0.5" max="2" step="0.1" aria-label="旋轉靈敏度"><em class="v"></em></div><div class="r"><small>拖曳畫面轉頭的快慢。慢一點比較好控制，快一點轉得更快。</small></div><div class="r"><button type="button" data-rs>恢復預設</button></div>';
+    B.el.appendChild(setP); setP.addEventListener('pointerdown', e => e.stopPropagation());
+    const rg = setP.querySelector('input'), rv = setP.querySelector('.v');
+    const setSens = (v, save) => { v = clamp(Math.round(v * 10) / 10, .5, 2); S3.sens = v; rg.value = v; rv.textContent = '×' + v.toFixed(1); if (save) { try { MS.setItem('mathIsles.sens', String(v)); } catch (e) { } } };
+    setSens(S3.sens || 1, false); rg.addEventListener('input', () => setSens(parseFloat(rg.value), true)); setP.querySelector('[data-rs]').addEventListener('click', () => setSens(1, true));
+    B.tbtn('設定', () => { setP.hidden = !setP.hidden; if (!setP.hidden) { setSens(S3.sens || 1, false); B.el.querySelectorAll('.s3-wx').forEach(p => { p.hidden = true; }); } }, 's3-setb');
     B.frame = function (dt, t) {
       stepWander(dt); stepFw(dt); stepIB(t); stepXm(t);
       npcs.forEach(n => { if (!n) return; n.g.position.y = 0; if (B.mode === 'walk') { const d = Math.hypot(n.x - pl.x, n.z - pl.z); const want = d < 7 ? Math.atan2(pl.x - n.x, pl.z - n.z) : n.g.userData.base; const df = ((want - n.g.rotation.y + PI * 3) % (PI * 2)) - PI; n.g.rotation.y += df * Math.min(1, dt * 5); } });
       if (B.mode === 'walk') stepWalk(dt); else if (B.focus) { const f = B.focus; B.rig.tg.x += (f.x - B.rig.tg.x) * .08; B.rig.tg.z += (f.z - B.rig.tg.z) * .08; B.focus = Math.hypot(f.x - B.rig.tg.x, f.z - B.rig.tg.z) > .05 ? f : null; }
       if (B.mode === 'orbit') { const showT = B.rig.d < 30; B.labels.forEach(L => { L.el.classList.toggle('compact', !showT); L.on = true; }); }
-      B.worldTick(t); B.render(dt, t);
+      hlFrame(t); stepNav(); B.worldTick(t); B.render(dt, t);
     };
     const oHome = B.home; B.home = function () { oHome.call(B); B.rig.tg.set(0, 0, 0); B.focus = null; pl.zoom = 1.75; };
     const oZoom = B.zoom; B.zoom = function (f) { if (B.mode === 'walk') pl.zoom = clamp((pl.zoom || 1.75) * f, .8, 3.2); else oZoom.call(B, f); };

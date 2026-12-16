@@ -1,6 +1,6 @@
 /* 儲存層：獨立開啟時用瀏覽器 localStorage；被冒險者內嵌時，學生的進度存進該學生的資料（隨雲端同步、換裝置不遺失） */
 (function () {
-  var DEV = /\.(season|sound|tod|view|lastIsle|lastBackup)$/;   // 這幾項是裝置偏好，永遠留在本機
+  var DEV = /\.(season|sound|tod|view|lastIsle|lastBackup|sens)$/;   // 這幾項是裝置偏好，永遠留在本機
   var ls = null; try { ls = window.localStorage; ls.length; } catch (e) { ls = null; }
   var br = null;
   try { if (window.parent && window.parent !== window && window.parent.ISL && window.parent.ISL.ready()) br = window.parent.ISL; } catch (e) { br = null; }
