@@ -285,7 +285,7 @@
       if (prev) prev(P); P0 = P; const v = WXV[WX.weather], dark = B.tod === 'night' ? .5 : B.tod === 'dusk' ? .85 : 1;
       tmp.set(P.haze); tmp2.set(v.c).multiplyScalar(dark); tmp.lerp(tmp2, v.a); B.scene.background.copy(tmp); B.scene.fog.color.copy(tmp); B.scene.fog.near = v.f[0]; B.scene.fog.far = v.f[1];
       B.hemi.intensity = P.hi * v.h; B.sun.intensity = P.si * v.s; if (B.starsM) { B.starsM.material.opacity = B.tod === 'night' && (WX.weather === 'sunny' || WX.weather === 'wind' || WX.weather === 'cloudy') ? (WX.weather === 'cloudy' ? .5 : .95) : 0; B.starsM.visible = B.starsM.material.opacity > .01; }
-      if (B.glows) B.glows.forEach(g => { g.material.opacity = P.lamp ? .85 : 0; g.visible = !!P.lamp; });
+      B._lamp = !!P.lamp; if (B.glows) B.glows.forEach(g => { g.material.opacity = P.lamp ? .85 : 0; g.visible = !!P.lamp; });
     };
     /* 星星 */
     { const N = 380, p = new Float32Array(N * 3), r = rng(91); for (let i = 0; i < N; i++) { const a = r() * PI * 2, b = r() * 1.2 + .15, R = 420; p[i * 3] = Math.cos(a) * Math.cos(b) * R; p[i * 3 + 1] = Math.sin(b) * R; p[i * 3 + 2] = Math.sin(a) * Math.cos(b) * R; }
@@ -534,7 +534,7 @@
     addWorld(B);
     B.onResize = function () { const vf = Math.tan(B.camera.fov * PI / 360), asp = B.w / B.h, d = Math.max(46 / (2 * vf * asp), 46 / (2 * vf)) * 1.22 + 4; if (!B._fit || Math.abs(B.rig.d - B.rig.home.d) < .05) B.rig.d = d; B._fit = 1; B.rig.home.d = d; B.rig.dMax = d * 1.5; B.rig.dMin = Math.min(16, d * .5); };
     B.sun.shadow.camera.left = -34; B.sun.shadow.camera.right = 34; B.sun.shadow.camera.top = 34; B.sun.shadow.camera.bottom = -34; B.sun.shadow.mapSize.set(2048, 2048); B.sun.shadow.camera.updateProjectionMatrix();
-    const G = new Grid(), occ = new Set();
+    const G = new Grid(), Gt = new Grid(), occ = new Set();
     /* 地形 */
     for (let i = -RAD - 3; i <= RAD + 3; i++) for (let j = -RAD - 3; j <= RAD + 3; j++) {
       const d = Math.hypot(i, j), an = Math.atan2(j, i), dd = d + (hh(i, j, 5) - .5) * 1.2 + Math.sin(an * 5 + 1) * .9 + Math.sin(an * 3) * .7;
@@ -577,7 +577,7 @@
     let xmasSlots = [];
     /* 海岸路燈與聖誕樹 */
     { const nL = 20; for (let q = 0; q < nL; q++) { const an = q / nL * PI * 2 + .17, rr = RAD - 6.4, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 1, 1)) continue; G.set(x, 0, z, BID.fence); G.set(x, 1, z, BID.fence); G.set(x, 2, z, BID.lamp); markOcc(occ, x, z, 1, 1, 0); }
-      let done = !opt.xmas; for (const gap of [3, 2, 1]) for (let rr = 5; rr <= 17 && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, gap, gap)) continue; xmasSlots = xmasTree(G, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
+      let done = !opt.xmas; for (const gap of [3, 2, 1]) for (let rr = 5; rr <= 17 && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, gap, gap)) continue; xmasSlots = xmasTree(Gt, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
     /* 樹與裝飾 */
     let tn = 0, guard = 0; const treeSpots = [];
     while (tn < 48 && guard++ < 900) {
@@ -586,6 +586,9 @@
     }
     for (let q = 0; q < 16; q++) { const an = r() * PI * 2, d = 5 + r() * (RAD - 8), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 0, 0)) continue; G.set(x, 0, z, q % 3 ? BID.cobble : BID.hay); occ.add(x + ',' + z); }
     const world = meshOf(G, true); B.scene.add(world); B.addGlows(G);
+    /* 方塊聖誕樹獨立成一個網格，才能和擬真樹切換；碰撞仍用同一份方塊資料 */
+    const wg = B.glows || [], tvp = new T.Group(); let tg = [];
+    if (Gt.m.size) { B.addGlows(Gt); tg = B.glows || []; B.glows = wg.concat(tg); Gt.m.forEach((id, k) => G.m.set(k, id)); const tvi = meshOf(Gt, true); tvp.add(tvi); if (B.xmasAt) { tvp.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5); tvi.position.set(-B.xmasAt[0] - .5, 0, -B.xmasAt[1] - .5); } B.scene.add(tvp); }
     /* 單元建築的點選框與標籤 */
     const unitLb = [];
     U.forEach((u, i) => { const f = info[i]; if (!f) return; const pk = new T.Mesh(new T.BoxGeometry(f.hw * 2 + 1, f.top + 2, f.hw * 2 + 1), new T.MeshBasicMaterial({ visible: false })); pk.position.set(f.x + .5, (f.top + 2) / 2, f.z + .5); pk.userData.id = i; B.pick.push(pk); B.scene.add(pk); unitLb[i] = B.addLabel(i, '<b></b><span></span>', 'unit', new T.Vector3(f.x + .5, f.top + 3.6, f.z + .5), id => B.onPick(id)); });
@@ -681,33 +684,65 @@
         B.addLabel('santa', '<b>公</b><span>' + esc(opt.santa.name) + '</span>', 'unit sp', new T.Vector3(sp[0], 3.7, sp[1]), () => B.onPick('npc900'));
       }
     }
+    /* 擬真聖誕樹：佈置滿後解鎖，和方塊樹共用同一組掛點，可以互相切換 */
+    const XR = new T.Group(); B.scene.add(XR); XR.visible = false; const xRL = []; let xRealBuilt = false, xAnim = null, xRStar = null;
+    const liteQ = !!(window.Scene3D && Scene3D.lite), tierDef = [[1.8, 3.7, 3.3], [3.2, 3.15, 3.0], [4.6, 2.55, 2.8], [6.0, 1.95, 2.6], [7.3, 1.3, 2.5]];
+    const rAt = y => { let r = 0; tierDef.forEach(([y0, R, h]) => { if (y >= y0 && y <= y0 + h) r = Math.max(r, R * (1 - (y - y0) / h)); }); return r; }, rY = y => 2.4 + (y - 2) * .95;
+    const xIsReal = () => { if (!XS) return false; const d = XS.get(); return !!(d.cleared && d.style === 'real'); };
+    function buildReal() {
+      if (xRealBuilt || !B.xmasAt) return; xRealBuilt = true; const th = XM[cfg.K] || XM.A, snow = !!th.snow, seg = liteQ ? 10 : 18; XR.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5);
+      const trunk = new T.Mesh(new T.CylinderGeometry(.45, .6, 2.4, 10), new T.MeshLambertMaterial({ color: '#6b4a2b' })); trunk.position.y = 1.2; trunk.castShadow = true; XR.add(trunk);
+      tierDef.forEach(([y0, R, h], i) => {
+        const g = new T.ConeGeometry(R, h, seg, 1, false), pa = g.attributes.position;
+        for (let v = 0; v < pa.count; v++) { const x = pa.getX(v), y = pa.getY(v), z = pa.getZ(v); if (y < -h / 2 + .01) { const a = Math.atan2(z, x); pa.setX(v, x * (1 + .06 * Math.sin(a * 6 + i))); pa.setZ(v, z * (1 + .06 * Math.sin(a * 6 + i))); pa.setY(v, y - .14 * (.5 + .5 * Math.sin(a * 6 + i))); } }
+        g.computeVertexNormals();
+        const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: snow ? ['#cfe6f3', '#bcd9ec', '#aacce4', '#bcd9ec', '#cfe6f3'][i] : ['#2c7a44', '#2f8449', '#348e4e', '#38985a', '#3ea35f'][i] })); m.position.y = y0 + h / 2; m.castShadow = true; XR.add(m);
+        const cap = new T.Mesh(new T.ConeGeometry(R * .36 + .03, h * .36, seg), new T.MeshLambertMaterial({ color: '#f6fafc' })); cap.position.y = y0 + h * (1 - .18) + .02; XR.add(cap);
+      });
+      [0, 1].forEach(q => { const pts = []; for (let k = 0; k <= 80; k++) { const f = k / 80, y = 2.3 + f * 6.6, a = f * Math.PI * 2 * 4.2 + q * Math.PI, r = rAt(y) * 1.02 + .06; pts.push(new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); } XR.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), liteQ ? 60 : 120, .07, 5, false), new T.MeshPhongMaterial({ color: q ? th.o[1] : '#f2c14e', shininess: 90, emissive: '#3a2a00' }))); });
+      { const LC = [th.o[0], th.o[1], '#fff1a0', th.o[2], '#ffffff'], N = liteQ ? 22 : 36, tex = glowTexture(); for (let i = 0; i < N; i++) { const f = (i + .5) / N, y = 2.4 + f * 6.4, a = f * Math.PI * 2 * 5 + .6, r = rAt(y) * 1.03 + .16, col = LC[i % LC.length], lm = new T.Mesh(new T.SphereGeometry(.16, 8, 6), new T.MeshBasicMaterial({ color: col })); lm.position.set(Math.cos(a) * r, y, Math.sin(a) * r); XR.add(lm); const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, color: col, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2, 2, 1); sp.position.copy(lm.position); sp.visible = false; XR.add(sp); xRL.push({ m: lm, s: sp, ph: i * 1.1 }); } }
+      { const sh = new T.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? .45 : 1.0, x = Math.cos(a) * r, y = Math.sin(a) * r; if (k) sh.lineTo(x, y); else sh.moveTo(x, y); } sh.closePath(); const sg = new T.ExtrudeGeometry(sh, { depth: .35, bevelEnabled: false }); sg.translate(0, 0, -.175); xRStar = new T.Mesh(sg, new T.MeshPhongMaterial({ color: '#ffd45a', emissive: '#a87400', shininess: 100 })); xRStar.position.y = 10.5; XR.add(xRStar); }
+      const rib = new T.MeshLambertMaterial({ color: '#f4f4f2' });
+      [[3, 2], [-3, 3], [2, -3], [-3, -2]].forEach((p, q) => { const bm = new T.MeshLambertMaterial({ color: th.o[q % 3] }), a = new T.Mesh(new T.BoxGeometry(1, 1, 1), bm), b = new T.Mesh(new T.BoxGeometry(.7, .7, .7), new T.MeshLambertMaterial({ color: th.o[(q + 1) % 3] })), r1 = new T.Mesh(new T.BoxGeometry(1.04, 1.04, .2), rib), r2 = new T.Mesh(new T.BoxGeometry(.2, 1.04, 1.04), rib), r3 = new T.Mesh(new T.BoxGeometry(.74, .74, .16), rib);
+        a.position.set(p[0], .5, p[1]); b.position.set(p[0], 1.35, p[1]); r1.position.copy(a.position); r2.position.copy(a.position); r3.position.copy(b.position); [a, b, r1, r2, r3].forEach(m => { m.castShadow = true; XR.add(m); }); });
+    }
+    function applyStyle(anim) {
+      const real = xIsReal(); if (real) buildReal();
+      xAnim = anim ? { t0: performance.now(), real } : null;
+      if (anim) { XR.visible = true; tvp.visible = true; } else { XR.visible = real; tvp.visible = !real; XR.scale.setScalar(1); tvp.scale.setScalar(1); }
+      B.glows = wg.concat(real ? [] : tg); tg.forEach(sp => { sp.visible = !real && !!B._lamp; sp.material.opacity = B._lamp ? .85 : 0; });
+    }
     function renderXmas() {
       if (!XS || !B.xmasAt) return; while (xg.children.length) xg.remove(xg.children[0]); xTw.length = 0;
-      const d = XS.get(), th = XM[cfg.K] || XM.A, tx = B.xmasAt[0], tz = B.xmasAt[1], cube = (w, h, mat, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, w), mat); m.position.set(x, y, z); m.castShadow = true; xg.add(m); return m; };
+      const d = XS.get(), th = XM[cfg.K] || XM.A, tx = B.xmasAt[0], tz = B.xmasAt[1], cube = (w, h, mat, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, w), mat); m.position.set(x, y, z); m.castShadow = true; xg.add(m); return m; }, real = xIsReal();
+      applyStyle(false);
       d.placed.forEach((p, n) => {
         const si = p[0], type = p[1], col = th.o[p[2] % 3];
         if (type === 'gift') { const q = GIFT[si]; if (!q) return; cube(.9, .9, new T.MeshLambertMaterial({ color: col }), q[0] + .5, .45, q[2] + .5); cube(.94, .22, new T.MeshLambertMaterial({ color: '#ffffff' }), q[0] + .5, .5, q[2] + .5); return; }
-        const q = xmasSlots[si]; if (!q) return; const dx = q[0] - tx, dz = q[2] - tz, l = Math.hypot(dx, dz) || 1, x = q[0] + .5 + dx / l * .55, y = q[1] + .5, z = q[2] + .5 + dz / l * .55;
-        if (type === 'ball') cube(.78, .78, new T.MeshLambertMaterial({ color: col }), x, y, z);
-        else { const m = cube(.62, .62, new T.MeshBasicMaterial({ color: '#fff1a0' }), x, y, z), sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe9a0', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2.6, 2.6, 1); sp.position.set(x, y, z); sp.visible = false; xg.add(sp); xTw.push({ m, s: sp, ph: n * 1.7 }); }
+        const q = xmasSlots[si]; if (!q) return; const dx = q[0] - tx, dz = q[2] - tz, l = Math.hypot(dx, dz) || 1;
+        let x = q[0] + .5 + dx / l * .55, y = q[1] + .5, z = q[2] + .5 + dz / l * .55;
+        if (real) { const a = Math.atan2(dz, dx), ry = rY(q[1]), r = rAt(ry) + .14; x = tx + .5 + Math.cos(a) * r; y = ry; z = tz + .5 + Math.sin(a) * r; }
+        if (type === 'ball') { if (real) { const m = new T.Mesh(new T.SphereGeometry(.4, 14, 10), new T.MeshPhongMaterial({ color: col, shininess: 90, specular: '#ffffff' })); m.position.set(x, y, z); m.castShadow = true; xg.add(m); } else cube(.78, .78, new T.MeshLambertMaterial({ color: col }), x, y, z); }
+        else { const m = real ? new T.Mesh(new T.SphereGeometry(.3, 10, 8), new T.MeshBasicMaterial({ color: '#fff1a0' })) : cube(.62, .62, new T.MeshBasicMaterial({ color: '#fff1a0' }), x, y, z), sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe9a0', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); if (real) { m.position.set(x, y, z); xg.add(m); } sp.scale.set(2.6, 2.6, 1); sp.position.set(x, y, z); sp.visible = false; xg.add(sp); xTw.push({ m, s: sp, ph: n * 1.7 }); }
       });
       const n = d.placed.length, t1 = Math.round(GOALN / 3), t2 = Math.round(GOALN * 2 / 3); xTier = n >= GOALN ? 3 : n >= t2 ? 2 : n >= t1 ? 1 : 0; xStar = xSpk = xBeam = xBc = null;
-      const topY = 11.2, cx0 = tx + .5, cz0 = tz + .5;
-      { const LC = [th.o[0], th.o[1], '#fff1a0', th.o[2], '#ffffff'], RR = [3, 3, 2, 2, 1, 1, 0]; for (let i = 0; i < 18; i++) { const k = i % 7, a = i * 2.4, q = RR[k] + .75, lx = cx0 + Math.cos(a) * q, lz = cz0 + Math.sin(a) * q, ly = 2.6 + k; const lm = new T.Mesh(new T.BoxGeometry(.42, .42, .42), new T.MeshBasicMaterial({ color: LC[i % LC.length] })); lm.position.set(lx, ly, lz); xg.add(lm); const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: LC[i % LC.length], transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2.2, 2.2, 1); sp.position.set(lx, ly, lz); sp.visible = false; xg.add(sp); xTw.push({ m: lm, s: sp, ph: i * 1.3 }); }
+      const topY = real ? 10.9 : 11.2, cx0 = tx + .5, cz0 = tz + .5;
+      { const LC = [th.o[0], th.o[1], '#fff1a0', th.o[2], '#ffffff'], RR = [3, 3, 2, 2, 1, 1, 0]; if (!real) for (let i = 0; i < 18; i++) { const k = i % 7, a = i * 2.4, q = RR[k] + .75, lx = cx0 + Math.cos(a) * q, lz = cz0 + Math.sin(a) * q, ly = 2.6 + k; const lm = new T.Mesh(new T.BoxGeometry(.42, .42, .42), new T.MeshBasicMaterial({ color: LC[i % LC.length] })); lm.position.set(lx, ly, lz); xg.add(lm); const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: LC[i % LC.length], transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0, fog: false })); sp.scale.set(2.2, 2.2, 1); sp.position.set(lx, ly, lz); sp.visible = false; xg.add(sp); xTw.push({ m: lm, s: sp, ph: i * 1.3 }); }
         xBc = new T.Mesh(new T.CylinderGeometry(.28, .5, 30, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffd966', transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide, fog: false })); xBc.position.set(cx0, topY + 15, cz0); xg.add(xBc); }
       if (xTier >= 0) { xStar = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: '#ffe08a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .9, fog: false })); xStar.scale.set(4.5, 4.5, 1); xStar.position.set(cx0, topY, cz0); xg.add(xStar); }
       if (xTier >= 2) { const N = 70, pa = new Float32Array(N * 3), r3 = rng(5); for (let i = 0; i < N; i++) { const a = r3() * PI * 2, rr = 2 + r3() * 3.2; pa[i * 3] = Math.cos(a) * rr; pa[i * 3 + 1] = 1.5 + r3() * 9.5; pa[i * 3 + 2] = Math.sin(a) * rr; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pa, 3)); xSpk = new T.Points(g, new T.PointsMaterial({ color: th.o[1], size: .9, map: dotTexture(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })); xSpk.position.set(cx0, 0, cz0); xSpk.frustumCulled = false; xg.add(xSpk); }
       if (xTier >= 3) { xBeam = new T.Mesh(new T.CylinderGeometry(.35, 1.1, 36, 12, 1, true), new T.MeshBasicMaterial({ color: '#fff0b0', transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); xBeam.position.set(cx0, topY + 18, cz0); xg.add(xBeam); }
     }
-    function stepXm(t) { if (xStar) { const k = 1 + .12 * Math.sin(t * 2.2); xStar.scale.set(4.5 * k, 4.5 * k, 1); } if (xSpk) { xSpk.rotation.y = t * .35; xSpk.position.y = Math.sin(t * .9) * .4; } if (xBeam) xBeam.material.opacity = .28 + .1 * Math.sin(t * 1.7); if (xBc) xBc.material.opacity = .26 + .12 * Math.sin(t * 2.1); if (!xTw.length) return; const nt = B.tod === 'night' || B.tod === 'dusk'; xTw.forEach(o => { o.m.scale.setScalar(1 + .14 * Math.sin(t * 3 + o.ph)); o.s.visible = nt; o.s.material.opacity = .5 + .3 * Math.sin(t * 3 + o.ph); }); }
+    function stepXm(t) { if (xAnim) { const k = Math.min(1, (performance.now() - xAnim.t0) / 900), e = k * k * (3 - 2 * k), a = xAnim.real ? e : 1 - e; XR.scale.setScalar(Math.max(.001, a)); tvp.scale.setScalar(Math.max(.001, 1 - a)); if (k >= 1) { XR.visible = xAnim.real; tvp.visible = !xAnim.real; XR.scale.setScalar(1); tvp.scale.setScalar(1); xAnim = null; } } if (xRStar && XR.visible) xRStar.rotation.y = t * .8; if (xRL.length && XR.visible) { const nt2 = B.tod === 'night' || B.tod === 'dusk'; xRL.forEach(o => { o.m.scale.setScalar(1 + .16 * Math.sin(t * 3 + o.ph)); o.s.visible = nt2; o.s.material.opacity = .5 + .3 * Math.sin(t * 3 + o.ph); }); } if (xStar) { const k = 1 + .12 * Math.sin(t * 2.2); xStar.scale.set(4.5 * k, 4.5 * k, 1); } if (xSpk) { xSpk.rotation.y = t * .35; xSpk.position.y = Math.sin(t * .9) * .4; } if (xBeam) xBeam.material.opacity = .28 + .1 * Math.sin(t * 1.7); if (xBc) xBc.material.opacity = .26 + .12 * Math.sin(t * 2.1); if (!xTw.length) return; const nt = B.tod === 'night' || B.tod === 'dusk'; xTw.forEach(o => { o.m.scale.setScalar(1 + .14 * Math.sin(t * 3 + o.ph)); o.s.visible = nt; o.s.material.opacity = .5 + .3 * Math.sin(t * 3 + o.ph); }); }
     function xPut(type) {
       const d = XS.get(); if (!d.inv[type]) return '背包裡沒有這個裝飾。';
       const used = new Set(d.placed.filter(p => (p[1] === 'gift') === (type === 'gift')).map(p => p[0])), pool = (type === 'gift' ? GIFT : xmasSlots).map((_, i) => i).filter(i => !used.has(i));
       if (!pool.length) return type === 'gift' ? '樹下已經放滿禮物了。' : '樹上已經掛滿了。';
       d.inv[type]--; d.placed.push([pool[Math.floor(Math.random() * pool.length)], type, Math.floor(Math.random() * 3)]); XS.save(d); renderXmas();
-      if (d.placed.length === GOALN) { d.cleared = true; XS.save(d); B.fireworks(8); return '目標達成。聖誕樹佈置完成，沖天光柱亮起。'; }
+      if (d.placed.length === GOALN) { d.cleared = true; d.style = 'real'; XS.save(d); B.fireworks(8); renderXmas(); applyStyle(true); return '目標達成。聖誕樹佈置完成，變身成擬真聖誕樹，沖天光柱亮起。你可以隨時在這裡切換樹的樣式。'; }
       if (d.placed.length % 5 === 0) { B.fireworks(3); return '掛好了，已經佈置 ' + d.placed.length + ' 件，放煙火慶祝。'; } return '掛好了。';
     }
+    function xStyle() { const d = XS.get(); if (!d.cleared) return '佈置滿 ' + GOALN + ' 件才能解鎖擬真聖誕樹。'; d.style = xIsReal() ? 'block' : 'real'; XS.save(d); renderXmas(); applyStyle(true); return d.style === 'real' ? '變成擬真聖誕樹。' : '變回方塊聖誕樹。'; }
     function xTake() { const d = XS.get(), p = d.placed.pop(); if (!p) return '樹上還沒有裝飾。'; d.inv[p[1]]++; XS.save(d); renderXmas(); return '取下一件，放回背包。'; }
     function xGoalHtml(d) {
       const n = d.placed.length, t1 = Math.round(GOALN / 3), t2 = Math.round(GOALN * 2 / 3), tr = (c, txt) => '<li class="' + (n >= c ? 'on' : '') + '">' + c + ' 件：' + txt + (n >= c ? '（已解鎖）' : '') + '</li>';
@@ -715,8 +750,8 @@
     }
     function xmasSheet(msg) {
       bub.hidden = true; sheet.hidden = false; const d = XS.get(), nm = XS.names || {};
-      sheet.innerHTML = '<div class="s3-sh-h"><b>聖誕樹</b><button type="button" class="x" aria-label="關閉">×</button></div><p>背包：彩球 ' + d.inv.ball + '　小燈 ' + d.inv.lamp + '　禮物 ' + d.inv.gift + '　已佈置 ' + d.placed.length + ' 件<br>' + (msg ? '<b>' + esc(msg) + '</b>' : '答對數學題可以獲得新的裝飾，再回來掛上去。') + '</p>' + xGoalHtml(d) + '<div class="acts">' + [['ball', '掛彩球'], ['lamp', '掛小燈'], ['gift', '放禮物']].map(a => '<button type="button" class="btn" data-x="' + a[0] + '" ' + (d.inv[a[0]] ? '' : 'disabled') + '>' + a[1] + '</button>').join('') + '<button type="button" class="btn alt" data-x="take" ' + (d.placed.length ? '' : 'disabled') + '>取下一件</button></div>';
-      sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-x]').forEach(b => b.onclick = () => xmasSheet(b.dataset.x === 'take' ? xTake() : xPut(b.dataset.x)));
+      sheet.innerHTML = '<div class="s3-sh-h"><b>聖誕樹</b><button type="button" class="x" aria-label="關閉">×</button></div><p>背包：彩球 ' + d.inv.ball + '　小燈 ' + d.inv.lamp + '　禮物 ' + d.inv.gift + '　已佈置 ' + d.placed.length + ' 件<br>' + (msg ? '<b>' + esc(msg) + '</b>' : '答對數學題可以獲得新的裝飾，再回來掛上去。') + '</p>' + xGoalHtml(d) + '<div class="acts">' + [['ball', '掛彩球'], ['lamp', '掛小燈'], ['gift', '放禮物']].map(a => '<button type="button" class="btn" data-x="' + a[0] + '" ' + (d.inv[a[0]] ? '' : 'disabled') + '>' + a[1] + '</button>').join('') + '<button type="button" class="btn alt" data-x="take" ' + (d.placed.length ? '' : 'disabled') + '>取下一件</button></div><div class="acts"><button type="button" class="btn alt" data-x="style" ' + (d.cleared ? '' : 'disabled') + '>' + (d.cleared ? (xIsReal() ? '換成方塊樹' : '換成擬真樹') : '佈置滿 ' + GOALN + ' 件，解鎖擬真聖誕樹') + '</button></div>';
+      sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-x]').forEach(b => b.onclick = () => xmasSheet(b.dataset.x === 'take' ? xTake() : b.dataset.x === 'style' ? xStyle() : xPut(b.dataset.x)));
     }
     renderXmas();
     function act(id, a) { if (a === 'talk') { const t = opt.talk(id); showBubble(t.who, t.role, t.say); return; } if (B.full) B.exitFull(); closeSheet(); opt.onAction(id, a); }
