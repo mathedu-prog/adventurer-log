@@ -687,5 +687,256 @@
       } }); };
   }
 
+  /* ===== 九上 E 島：8 個單元小實驗 ===== */
+  {
+    const opts4 = (ans, wr) => {   // 選項不足 4 個時，用答案的鄰近數字補滿（只補錯的，答案一定在裡面）
+      const out = [String(ans)]; wr.forEach(w => { w = String(w); if (!out.includes(w)) out.push(w); });
+      const m = out[0].match(/^(\D*?)(−?\d+)(.*)$/);
+      if (out.length < 4 && m) { const n0 = parseInt(m[2].replace('−', '-'), 10); for (const d of [1, -1, 2, -2, 3, 4, 5, 10]) { const c = m[1] + sg(n0 + d) + m[3]; if (!out.includes(c)) out.push(c); if (out.length >= 4) break; } }
+      return shuf(out.slice(0, 4));
+    };
+    const rt = (...v) => v.join(' : ');
+    const cop = (a, b) => gcd(a, b) === 1;
+    const eqr = (x, y) => x[0] * y[1] === x[1] * y[0] && x[0] * y[2] === x[2] * y[0];
+
+    L.ratio3 = () => steps({ title: '連比合併', rounds: 3, end: '三題都完成了。兩個比有共同的項，但份數不同時，先取最小公倍數把它統一，再接成連比。', gen() {
+      let p, q, r, s;
+      do { p = rnd(1, 7); q = rnd(2, 7); r = rnd(2, 7); s = rnd(1, 7); } while (!cop(p, q) || !cop(r, s) || q === r || p === q || r === s);
+      const Lc = lcm(q, r), a = p * Lc / q, c = s * Lc / r, g = gcd(gcd(a, Lc), c), A = a / g, B = Lc / g, C = c / g, ans = [A, B, C];
+      const wr = [[p, q, s], [p, q + r, s], [a, Lc, s], [p, Lc, c], [p * r, q * s, q * r]].filter(w => !eqr(w, ans)).map(w => rt(...w));
+      const S = A + B + C, u = rnd(2, 6) * 10, T = S * u;
+      return { vis: `<div class="mono" style="font-size:16px">甲 : 乙 = ${p} : ${q}　乙 : 丙 = ${r} : ${s}</div>`, steps: [
+        { q: `第一步：乙在兩個比裡分別是 ${q} 份和 ${r} 份，要統一成幾份？（取最小公倍數）`, ch: opts4(Lc, [q * r, q + r, Lc * 2, Lc + q, Math.max(q, r)]), ans: String(Lc), ok: `${q} 和 ${r} 的最小公倍數是 ${Lc}。`, bad: `要找 ${q} 和 ${r} 都能整除的最小數。` },
+        { q: '第二步：甲 : 乙 : 丙 是多少？（化成最簡整數比）', ch: opts4(rt(...ans), wr), ans: rt(...ans), ok: `甲 : 乙 = ${p * Lc / q} : ${Lc}，乙 : 丙 = ${Lc} : ${c}，接起來是 ${rt(a, Lc, c)}${g > 1 ? '，化簡得 ' + rt(...ans) : ''}。`, bad: '先把乙都變成相同的份數，再把甲、丙放在兩邊。' },
+        { q: `第三步：三人依這個比分 ${T} 元，乙分到多少元？`, ch: opts4(String(B * u), [A * u, C * u, T / 3, B * u + u, (S - B) * u]), ans: String(B * u), ok: `總份數 ${S}，每份 ${u} 元，乙 ${B} 份：${B} × ${u} = ${B * u}。`, bad: '先算總共有幾份，再算每一份多少元。' }] };
+    } });
+
+    L.propseg = () => steps({ title: '比例線段計算', rounds: 3, end: '三題都完成了。DE ∥ BC 時，AD : DB = AE : EC，也有 AD : AB = AE : AC = DE : BC；要比的是「對應」的線段。', gen() {
+      const a = rnd(2, 6), b = rnd(2, 8), u = rnd(2, 4), t = a / (a + b);
+      const A = [100, 12], B = [22, 112], C = [178, 112], D = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])], Ee = [A[0] + t * (C[0] - A[0]), A[1] + t * (C[1] - A[1])];
+      const svg = `<svg viewBox="0 0 200 130" style="width:100%;max-width:230px" role="img" aria-label="△ABC，DE 平行 BC"><polygon points="${A} ${B} ${C}" fill="none" stroke="currentColor" stroke-width="2"/><line x1="${D[0]}" y1="${D[1]}" x2="${Ee[0]}" y2="${Ee[1]}" stroke="var(--accent)" stroke-width="2.5"/><g font-size="11" fill="currentColor"><text x="96" y="9">A</text><text x="8" y="122">B</text><text x="182" y="122">C</text><text x="${D[0] - 14}" y="${D[1] + 4}">D</text><text x="${Ee[0] + 6}" y="${Ee[1] + 4}">E</text></g></svg>`;
+      return { vis: svg + `<div>DE ∥ BC，AD = ${a}，DB = ${b}。</div>`, steps: [
+        { q: '第一步：哪一個比例式是對的？', ch: opts4('AD : DB = AE : EC', ['AD : DB = AE : AC', 'AD : DB = EC : AE', 'AD : AB = DE : AE']), ans: 'AD : DB = AE : EC', ok: '平行線把兩邊截成成比例的線段：上段比下段相等。', bad: '「上段比下段」要對「上段比下段」；AD 的對應是 AE，DB 的對應是 EC。' },
+        { q: `第二步：AE = ${a * u}，則 EC 是多少？`, ch: opts4(String(b * u), [b, a * u, (a + b) * u, b * u + a]), ans: String(b * u), ok: `${a} : ${b} = ${a * u} : EC，所以 EC = ${b} × ${u} = ${b * u}。`, bad: `AD : DB = AE : EC，AE 是 AD 的 ${u} 倍，EC 也是 DB 的 ${u} 倍。` },
+        { q: `第三步：BC = ${(a + b) * u}，則 DE 是多少？`, ch: opts4(String(a * u), [b * u, (a + b) * u, a, a * u + b]), ans: String(a * u), ok: `DE : BC = AD : AB = ${a} : ${a + b}，DE = ${(a + b) * u} × ${a}/${a + b} = ${a * u}。`, bad: `DE : BC = AD : AB，AB 是全長 ${a} + ${b} = ${a + b}。` }] };
+    } });
+
+    L.simtri = () => steps({ title: '相似三角形', rounds: 3, end: '三題都完成了。相似比是 m : n，對應邊的比就是 m : n，面積比是 m² : n²。', gen() {
+      const [m, n] = pick([[1, 2], [2, 3], [3, 4], [2, 5], [1, 3], [3, 5]]), s = pick([1, 2, 3]), u = rnd(2, 5), w = pick([2, 3, 5]);
+      return { vis: `<div>△ABC ∼ △DEF，AB = ${m * s}，DE = ${n * s}。</div>`, steps: [
+        { q: '第一步：相似比 AB : DE（化成最簡整數比）是？', ch: opts4(rt(m, n), [rt(n, m), rt(m * m, n * n), rt(m, m + n), rt(m + 1, n)]), ans: rt(m, n), ok: s > 1 ? `${m * s} : ${n * s} 同除以 ${s}，得 ${m} : ${n}。` : `AB : DE = ${m} : ${n}。`, bad: 'AB 在前、DE 在後，再把兩個數的公因數約掉。' },
+        { q: `第二步：BC = ${m * u}，則對應邊 EF 是多少？`, ch: opts4(String(n * u), [m * u, m * u + n - m, n * u + m, n * u - 1]), ans: String(n * u), ok: `BC : EF = ${m} : ${n}，EF = ${m * u} × ${n}/${m} = ${n * u}。`, bad: `對應邊的比都是 ${m} : ${n}，EF 是 BC 的 ${n}/${m} 倍。` },
+        { q: `第三步：△ABC 的面積是 ${m * m * w}，則 △DEF 的面積是多少？`, ch: opts4(String(n * n * w), [n * w, n * n * w + w, m * n * w, n * n * w - w]), ans: String(n * n * w), ok: `面積比 = ${m * m} : ${n * n}，所以 △DEF = ${m * m * w} × ${n * n}/${m * m} = ${n * n * w}。`, bad: '面積比是相似比的平方，不是相似比本身。' }] };
+    } });
+
+    L.shadow = () => { const T = shuf(['tree', 'scale', 'area']); return steps({ title: '測量與比例尺', rounds: 3, end: '三題都完成了。影長要在同一時間量，物高 : 影長才會固定；比例尺 1 : n 時，長度乘 n，面積乘 n²。', gen(i) {
+      const t = T[i];
+      if (t === 'tree') { const [h, s] = pick([[2, 1], [3, 2], [4, 3], [3, 1], [5, 2]]), u = pick([4, 5, 6, 8]), S = s * u;
+        return { vis: `<div>同一時間，竿高 ${h} m，竿影長 ${s} m；旁邊的樹，影長 ${S} m。</div>`, steps: [
+          { q: '第一步：哪一個比例式正確？', ch: opts4('竿高 : 竿影 = 樹高 : 樹影', ['竿高 : 竿影 = 樹影 : 樹高', '竿高 : 樹影 = 竿影 : 樹高', '竿高 + 竿影 = 樹高 + 樹影']), ans: '竿高 : 竿影 = 樹高 : 樹影', ok: '太陽光角度相同，兩個直角三角形相似，高 : 影 的比一樣。', bad: '高對高、影對影，而且是「高 : 影」的比相等。' },
+          { q: '第二步：樹高是多少？', ch: opts4(`${h * u} m`, [`${h + S - s} m`, `${S * s} m`, `${h * S} m`, `${S - s} m`]), ans: `${h * u} m`, ok: `${h} : ${s} = 樹高 : ${S}，樹高 = ${h} × ${S} ÷ ${s} = ${h * u} m。`, bad: `影長變成 ${u} 倍，樹高也是竿高的 ${u} 倍，不是用加的。` }] }; }
+      if (t === 'scale') { const n = pick([200, 500, 1000, 2000]), d = rnd(2, 6);
+        return { vis: `<div>地圖比例尺 1 : ${n}，圖上兩地相距 ${d} cm。</div>`, steps: [
+          { q: '第一步：圖上 1 cm 代表實際多少 cm？', ch: opts4(`${n} cm`, [`${n / 10} cm`, `${n * 10} cm`, '1 cm', `${n + 1} cm`]), ans: `${n} cm`, ok: '比例尺 1 : n，圖上 1 單位代表實際 n 單位。', bad: '比例尺 1 : n 的後面那個數就是倍數。' },
+          { q: '第二步：兩地實際相距多少 m？（1 m = 100 cm）', ch: opts4(`${d * n / 100} m`, [`${d * n} m`, `${d * n / 10} m`, `${d * n / 1000} m`, `${d + n / 100} m`]), ans: `${d * n / 100} m`, ok: `${d} × ${n} = ${d * n} cm = ${d * n / 100} m。`, bad: '先乘比例尺得到 cm，再換成 m（除以 100）。' }] }; }
+      const A = rnd(2, 9);
+      return { vis: `<div>地圖比例尺 1 : 100，圖上一塊地的面積是 ${A} cm²。</div>`, steps: [
+        { q: '第一步：圖上面積 : 實際面積 是多少？', ch: opts4('1 : 10000', ['1 : 100', '1 : 200', '100 : 1']), ans: '1 : 10000', ok: '長度比 1 : 100，面積比是平方：1² : 100² = 1 : 10000。', bad: '面積比是長度比的平方。' },
+        { q: '第二步：實際面積是多少 m²？（1 m² = 10000 cm²）', ch: opts4(`${A} m²`, [`${A * 100} m²`, `${A * 10} m²`, `${A * 10000} m²`, `${A / 100} m²`]), ans: `${A} m²`, ok: `${A} × 10000 = ${A * 10000} cm² = ${A} m²。`, bad: '實際是 cm² 的 10000 倍，再除以 10000 換成 m²。' }] };
+    } }); };
+
+    L.chorddist = () => { const TR = [[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17]], T = shuf(['chord', 'dist', 'tan']); return steps({ title: '弦、弦心距與切線', rounds: 3, end: '三題都完成了。圓心到弦的垂線會平分弦，半徑、弦的一半、弦心距構成直角三角形；切線垂直於過切點的半徑。', gen(i) {
+      const t = T[i], [x, y, r] = pick(TR), [a, d] = Math.random() < .5 ? [x, y] : [y, x];
+      if (t === 'chord') return { vis: `<div>圓 O 的半徑是 ${r}，弦 AB = ${2 * a}，OM ⊥ AB 於 M。</div>`, steps: [
+        { q: '第一步：M 點有什麼特別？', ch: opts4('M 是 AB 的中點', ['M 是 AB 的三等分點', 'OM 等於半徑', 'M 在圓外']), ans: 'M 是 AB 的中點', ok: '圓心到弦的垂線會平分這條弦。', bad: '圓心到弦的垂線，有一個很重要的性質。' },
+        { q: '第二步：AM 是多少？', ch: opts4(String(a), [2 * a, r, a + 1, a - 1]), ans: String(a), ok: `AM = ${2 * a} ÷ 2 = ${a}。`, bad: 'AM 是弦的一半。' },
+        { q: '第三步：弦心距 OM 是多少？（OA = 半徑）', ch: opts4(String(d), [r - a, r, a, r + a]), ans: String(d), ok: `直角三角形 OAM：OM² = ${r}² − ${a}² = ${d * d}，OM = ${d}。`, bad: '用畢氏定理：OM² + AM² = OA²。' }] };
+      if (t === 'dist') return { vis: `<div>圓 O 的半徑是 ${r}，圓心到弦 AB 的距離 OM = ${d}。</div>`, steps: [
+        { q: '第一步：直角三角形 OAM 的斜邊是哪一條？', ch: opts4('OA（半徑）', ['OM', 'AM', 'AB']), ans: 'OA（半徑）', ok: '直角在 M，斜邊是直角對面的 OA。', bad: '斜邊是直角對面最長的那一邊。' },
+        { q: '第二步：AM 是多少？', ch: opts4(String(a), [r - d, r + d, d, a + 1]), ans: String(a), ok: `AM² = ${r}² − ${d}² = ${a * a}，AM = ${a}。`, bad: '用畢氏定理：AM² = OA² − OM²。' },
+        { q: '第三步：弦 AB 的長度是多少？', ch: opts4(String(2 * a), [a, r + d, 2 * r, 2 * a + 2]), ans: String(2 * a), ok: `M 是 AB 的中點，AB = 2 × ${a} = ${2 * a}。`, bad: 'AM 只是弦的一半。' }] };
+      return { vis: `<div>圓 O 的半徑是 ${x}，P 在圓外，PA 切圓於 A，OP = ${r}。</div>`, steps: [
+        { q: '第一步：∠OAP 是多少度？', ch: opts4('90°', ['60°', '45°', '180°']), ans: '90°', ok: '切線垂直於過切點的半徑。', bad: '切線和半徑之間有特別的角度。' },
+        { q: '第二步：切線段 PA 是多少？', ch: opts4(String(y), [r - x, r + x, x, y + 1]), ans: String(y), ok: `PA² = OP² − OA² = ${r * r} − ${x * x} = ${y * y}，PA = ${y}。`, bad: '直角三角形 OAP 的斜邊是 OP。' },
+        { q: `第三步：OP 與圓交於 B，PB 是多少？`, ch: opts4(String(r - x), [x, r, y, r - x + 1]), ans: String(r - x), ok: `OB 是半徑 ${x}，PB = OP − OB = ${r} − ${x} = ${r - x}。`, bad: 'O、B、P 在同一直線上，OB 是半徑。' }] };
+    } }); };
+
+    L.arcang = () => { const T = shuf(['central', 'same', 'diam']); return steps({ title: '圓周角探測', rounds: 3, end: '三題都完成了。圓周角是同弧圓心角的一半，同弧所對的圓周角都相等；半圓所對的圓周角是 90°。', gen(i) {
+      const t = T[i];
+      if (t === 'central') { const th = pick([60, 80, 100, 120, 140, 160]);
+        return { vis: `<div>圓 O 上，∠AOB = ${th}°，C 是圓上優弧 AB 上的一點。</div>`, steps: [
+          { q: '第一步：劣弧 AB 的度數是多少？', ch: opts4(`${th}°`, [`${th / 2}°`, `${2 * th}°`, `${360 - th}°`]), ans: `${th}°`, ok: '圓心角的度數等於它所對的弧的度數。', bad: '圓心角和弧的度數一樣。' },
+          { q: '第二步：圓周角 ∠ACB 是多少？', ch: opts4(`${th / 2}°`, [`${th}°`, `${2 * th}°`, `${180 - th / 2}°`]), ans: `${th / 2}°`, ok: `圓周角是同弧圓心角的一半：${th}° ÷ 2 = ${th / 2}°。`, bad: '圓周角和圓心角，誰大誰小？' }] }; }
+      if (t === 'same') { const x = pick([25, 30, 35, 40, 45]);
+        return { vis: `<div>A、B、C、D 都在圓 O 上，C、D 在弦 AB 的同一側，∠ACB = ${x}°。</div>`, steps: [
+          { q: '第一步：∠ADB 是多少度？', ch: opts4(`${x}°`, [`${2 * x}°`, `${90 - x}°`, `${180 - x}°`]), ans: `${x}°`, ok: '同一段弧 AB 所對的圓周角相等。', bad: '∠ACB 和 ∠ADB 看的是同一段弧。' },
+          { q: '第二步：圓心角 ∠AOB 是多少度？', ch: opts4(`${2 * x}°`, [`${x}°`, `${180 - x}°`, `${3 * x}°`]), ans: `${2 * x}°`, ok: `圓心角是圓周角的 2 倍：${x}° × 2 = ${2 * x}°。`, bad: '圓心角是圓周角的 2 倍。' }] }; }
+      const x = pick([25, 30, 35, 40, 55, 60]);
+      return { vis: `<div>AB 是圓 O 的直徑，C 在圓上，∠CAB = ${x}°。</div>`, steps: [
+        { q: '第一步：∠ACB 是多少度？', ch: opts4('90°', ['180°', '60°', '45°']), ans: '90°', ok: '直徑 AB 所對的是半圓，半圓所對的圓周角是 90°。', bad: 'AB 是直徑，∠ACB 所對的弧是半圓。' },
+        { q: '第二步：∠CBA 是多少度？', ch: opts4(`${90 - x}°`, [`${x}°`, `${180 - x}°`, `${90 + x}°`]), ans: `${90 - x}°`, ok: `△ABC 內角和 180°：180° − 90° − ${x}° = ${90 - x}°。`, bad: '三角形內角和是 180°，已經有 90° 和 ' + x + '° 了。' }] };
+    } }); };
+
+    L.proofstep = () => { const R = { given: '已知', common: '公用邊（同一條線段）', vert: '對頂角相等', alt: '平行線的內錯角相等', sum: '三角形內角和是 180°', corr: '全等三角形的對應角相等', ext: '外角等於兩個不相鄰內角的和' }, T = shuf(['isos', 'cross', 'sum']), why = k => opts4(R[k], Object.keys(R).filter(x => x !== k).map(x => R[x]));
+      return steps({ title: '證明的根據', rounds: 3, end: '三題都完成了。證明的每一步都要寫出根據：已知、公用邊、對頂角、平行線性質、全等判定，這些都是證明的材料。', gen(i) {
+        const t = T[i];
+        if (t === 'isos') return { vis: '<div>已知：AB = AC，D 是 BC 的中點。求證：∠B = ∠C。<br>證明 △ABD 與 △ACD 全等。</div>', steps: [
+          { q: '第一步：BD = CD 的根據是？', ch: why('given'), ans: R.given, ok: 'D 是中點是題目給的條件。', bad: '這個條件是題目直接說的。' },
+          { q: '第二步：AD = AD 的根據是？', ch: why('common'), ans: R.common, ok: 'AD 是兩個三角形共用的邊。', bad: '兩個三角形都用到 AD 這一條線段。' },
+          { q: '第三步：AB = AC、BD = CD、AD = AD，所以兩個三角形全等的判定方法是？', ch: opts4('SSS', ['SAS', 'ASA', 'AAS']), ans: 'SSS', ok: '三組對應邊都相等，是 SSS。', bad: '三組都是邊，沒有用到角。' },
+          { q: '第四步：由全等得到 ∠B = ∠C，根據是？', ch: why('corr'), ans: R.corr, ok: '全等三角形的對應角相等。', bad: '△ABD ≅ △ACD，∠B 和 ∠C 是對應角。' }] };
+        if (t === 'cross') return { vis: '<div>已知：AB ∥ CD，AC 與 BD 交於 O，OA = OC。求證：△OAB ≅ △OCD。</div>', steps: [
+          { q: '第一步：∠AOB = ∠COD 的根據是？', ch: why('vert'), ans: R.vert, ok: 'AC 與 BD 相交，∠AOB 與 ∠COD 是對頂角。', bad: '兩條直線相交，相對的兩個角叫什麼？' },
+          { q: '第二步：∠OAB = ∠OCD 的根據是？', ch: why('alt'), ans: R.alt, ok: 'AB ∥ CD，AC 是截線，∠OAB 與 ∠OCD 是內錯角。', bad: '題目給了兩條平行線，AC 是截線。' },
+          { q: '第三步：已知 OA = OC，加上兩個角相等（角在 OA 的兩端），全等的判定方法是？', ch: opts4('ASA', ['SAS', 'SSS', 'RHS']), ans: 'ASA', ok: '兩角和它們的夾邊對應相等，是 ASA。', bad: '一組邊和這條邊兩端的兩個角。' }] };
+        const a = pick([40, 50, 55, 60, 65]), b = pick([30, 45, 50, 70]), c = 180 - a - b;
+        return { vis: `<div>△ABC 中，∠A = ${a}°，∠B = ${b}°。延長 BC 到 D。</div>`, steps: [
+          { q: '第一步：求 ∠C 的根據是？', ch: why('sum'), ans: R.sum, ok: '三個內角的和是 180°。', bad: '已知兩個角，要求第三個角。' },
+          { q: '第二步：∠C 是多少度？', ch: opts4(`${c}°`, [`${a + b}°`, `${180 - a}°`, `${90 - a}°`]), ans: `${c}°`, ok: `180° − ${a}° − ${b}° = ${c}°。`, bad: '用 180° 減去已知的兩個角。' },
+          { q: '第三步：外角 ∠ACD 是多少度？', ch: opts4(`${a + b}°`, [`${c}°`, `${180 + c}°`, `${180 - a}°`]), ans: `${a + b}°`, ok: `外角 = 不相鄰兩內角的和：${a}° + ${b}° = ${a + b}°。（也可以 180° − ${c}°）`, bad: '外角和相鄰的內角 ∠C 合起來是 180°。' }] };
+      } }); };
+
+    L.tricenter = () => { const T = shuf(['cent', 'circ', 'incen']), ASK = ['三條中線', '三條高', '三邊的垂直平分線', '三個內角的平分線']; return steps({ title: '三角形的心', rounds: 3, end: '三題都完成了。重心（中線）到頂點的距離是到對邊中點的 2 倍；外心（垂直平分線）是外接圓圓心；內心（角平分線）是內切圓圓心。', gen(i) {
+      const t = T[i];
+      if (t === 'cent') { const k = rnd(2, 6);
+        return { vis: `<div>△ABC 的中線 AM = ${3 * k}，G 是重心。</div>`, steps: [
+          { q: '第一步：重心是哪三條線的交點？', ch: opts4('三條中線', ASK.filter(x => x !== '三條中線')), ans: '三條中線', ok: '重心是三條中線的交點。', bad: '中線是頂點連到對邊中點的線。' },
+          { q: '第二步：AG 是多少？', ch: opts4(String(2 * k), [k, 3 * k, 2 * k + 1, 4 * k]), ans: String(2 * k), ok: `AG : GM = 2 : 1，AG = ${3 * k} × 2/3 = ${2 * k}。`, bad: '重心把中線分成 2 : 1，靠近頂點的那段比較長。' },
+          { q: '第三步：GM 是多少？', ch: opts4(String(k), [2 * k, 3 * k, k + 1, k - 1]), ans: String(k), ok: `GM = ${3 * k} − ${2 * k} = ${k}。`, bad: 'GM 是靠近中點的那一段。' }] }; }
+      if (t === 'circ') { const [a, b, c] = pick([[6, 8, 10], [10, 24, 26], [12, 16, 20], [16, 30, 34], [18, 24, 30]]);
+        return { vis: `<div>直角三角形 ABC，∠C = 90°，AC = ${a}，BC = ${b}，AB = ${c}。</div>`, steps: [
+          { q: '第一步：外心是哪三條線的交點？', ch: opts4('三邊的垂直平分線', ASK.filter(x => x !== '三邊的垂直平分線')), ans: '三邊的垂直平分線', ok: '外心到三個頂點等距，是三邊垂直平分線的交點。', bad: '外心到三個頂點的距離相等。' },
+          { q: '第二步：直角三角形的外心在哪裡？', ch: opts4('斜邊的中點', ['直角頂點 C', '三角形的外面', '一條直角邊的中點']), ans: '斜邊的中點', ok: '直角所對的弦是直徑，斜邊就是外接圓的直徑，外心是它的中點。', bad: '90° 的圓周角所對的弦是直徑。' },
+          { q: '第三步：外接圓的半徑是多少？', ch: opts4(String(c / 2), [c, a, b, c / 2 + 1]), ans: String(c / 2), ok: `半徑是斜邊的一半：${c} ÷ 2 = ${c / 2}。`, bad: '斜邊是直徑，半徑要再除以 2。' }] }; }
+      const [a, b, c] = pick([[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17], [9, 12, 15]]), r = a * b / (a + b + c);
+      return { vis: `<div>直角三角形的兩股是 ${a} 和 ${b}，斜邊 ${c}。I 是內心。</div>`, steps: [
+        { q: '第一步：內心是哪三條線的交點？', ch: opts4('三個內角的平分線', ASK.filter(x => x !== '三個內角的平分線')), ans: '三個內角的平分線', ok: '內心到三邊等距，是三個內角平分線的交點。', bad: '內心到三條邊的距離相等。' },
+        { q: '第二步：三角形的面積是多少？', ch: opts4(String(a * b / 2), [a * b, a + b, a * b / 4, c * a / 2]), ans: String(a * b / 2), ok: `兩股是底和高：${a} × ${b} ÷ 2 = ${a * b / 2}。`, bad: '直角三角形的兩股互相垂直，可以當底和高。' },
+        { q: `第三步：面積 = 周長 × 內切圓半徑 ÷ 2，內切圓半徑是多少？`, ch: opts4(String(r), [r + 1, r * 2, r + 2, r * 3]), ans: String(r), ok: `周長 ${a + b + c}，${a * b / 2} = ${a + b + c} × r ÷ 2，r = ${r}。`, bad: '把面積、周長代進去，解 r。' }] };
+    } }); };
+  }
+
+  /* ===== 九下 F 島：7 個單元小實驗 ===== */
+  {
+    const opts4 = (ans, wr) => {   // 選項不足 4 個時，用答案的鄰近數字補滿（只補錯的，答案一定在裡面）
+      const out = [String(ans)]; wr.forEach(w => { w = String(w); if (!out.includes(w)) out.push(w); });
+      const m = out[0].match(/^(\D*?)(−?\d+)(.*)$/);
+      if (out.length < 4 && m) { const n0 = parseInt(m[2].replace('−', '-'), 10); for (const d of [1, -1, 2, -2, 3, 4, 5, 10]) { const c = m[1] + sg(n0 + d) + m[3]; if (!out.includes(c)) out.push(c); if (out.length >= 4) break; } }
+      return shuf(out.slice(0, 4));
+    };
+    const nz = (lo, hi) => { let v; do v = rnd(lo, hi); while (!v); return v; };
+    const pt = (h, k) => `(${sg(h)}, ${sg(k)})`;
+    const fmt = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+    const form = (a, h, k) => `y = ${a === 1 ? '' : a === -1 ? '−' : sg(a)}(x ${h < 0 ? '+' : '−'} ${Math.abs(h)})² ${k < 0 ? '−' : '+'} ${Math.abs(k)}`;
+
+    L.qvertex = () => { const T = shuf(['up', 'down', 'gen']); return steps({ title: '拋物線頂點', rounds: 3, end: '三題都完成了。y = a(x − h)² + k 的頂點是 (h, k)，對稱軸是 x = h；a 的正負決定開口向上或向下。', gen(i) {
+      const t = T[i];
+      if (t === 'gen') { const b = pick([-6, -4, -2, 2, 4, 6]), c = rnd(1, 10), h = -b / 2, k = c - b * b / 4;
+        return { vis: `<div class="mono" style="font-size:17px">y = x² ${b < 0 ? '−' : '+'} ${Math.abs(b)}x + ${c}</div>`, steps: [
+          { q: '第一步：對稱軸是哪一條？（x = −b ÷ 2a）', ch: opts4(`x = ${sg(h)}`, [`x = ${sg(-h)}`, `x = ${sg(b)}`, `x = ${sg(c)}`, `x = ${sg(2 * h)}`]), ans: `x = ${sg(h)}`, ok: `x = −(${sg(b)}) ÷ 2 = ${sg(h)}。配方：(x ${h < 0 ? '+' : '−'} ${Math.abs(h)})² 。`, bad: `對稱軸 x = −b ÷ (2a)，這裡 a = 1，b = ${sg(b)}。` },
+          { q: '第二步：頂點的 y 坐標是多少？（把對稱軸的 x 代回去）', ch: opts4(sg(k), [sg(c), sg(-k), sg(c + h * h), sg(k + 1)]), ans: sg(k), ok: `x = ${sg(h)} 代入：${h * h} ${b * h < 0 ? '−' : '+'} ${Math.abs(b * h)} + ${c} = ${sg(k)}，頂點 ${pt(h, k)}。`, bad: '把 x = ' + sg(h) + ' 代進 y = x² ' + (b < 0 ? '−' : '+') + ' ' + Math.abs(b) + 'x + ' + c + ' 算出 y。' }] }; }
+      const a = t === 'up' ? rnd(1, 3) : -rnd(1, 3), h = nz(-6, 6), k = nz(-8, 8);
+      return { vis: `<div class="mono" style="font-size:17px">${form(a, h, k)}</div>`, steps: [
+        { q: '第一步：開口方向是？', ch: opts4(a > 0 ? '向上' : '向下', ['向上', '向下', '向左', '向右']), ans: a > 0 ? '向上' : '向下', ok: `a = ${sg(a)} ${a > 0 ? '> 0，開口向上' : '< 0，開口向下'}。`, bad: '看 (x − h)² 前面的係數 a 是正還是負。' },
+        { q: '第二步：頂點坐標是？', ch: opts4(pt(h, k), [pt(-h, k), pt(h, -k), pt(k, h), pt(-h, -k)]), ans: pt(h, k), ok: `x ${h < 0 ? '+' : '−'} ${Math.abs(h)} = x − (${sg(h)})，所以 h = ${sg(h)}，k = ${sg(k)}。`, bad: '括號裡是 x − h，符號要反過來看；括號外的 k 就直接用。' },
+        { q: '第三步：對稱軸是哪一條？', ch: opts4(`x = ${sg(h)}`, [`x = ${sg(-h)}`, `y = ${sg(k)}`, `x = ${sg(k)}`, `y = ${sg(h)}`]), ans: `x = ${sg(h)}`, ok: '對稱軸是過頂點的鉛直線 x = h。', bad: '對稱軸是 x = h，不是 y = k。' }] };
+    } }); };
+
+    L.qmax = () => { const T = shuf(['min', 'ball', 'area']); return steps({ title: '最大最小值', rounds: 3, end: '三題都完成了。開口向上有最小值、開口向下有最大值，都發生在頂點；用頂點坐標就能讀出「何時」和「多少」。', gen(i) {
+      const t = T[i];
+      if (t === 'min') { const h = nz(-5, 5), k = nz(-9, 9), a = pick([1, 2, 3]);
+        return { vis: `<div class="mono" style="font-size:17px">${form(a, h, k)}</div>`, steps: [
+          { q: '第一步：函數有最大值還是最小值？', ch: opts4('有最小值', ['有最大值', '兩個都有', '兩個都沒有']), ans: '有最小值', ok: `a = ${a} > 0，開口向上，頂點是最低點。`, bad: '開口向上時，頂點在最低處。' },
+          { q: '第二步：x 是多少時，函數值最小？', ch: opts4(`x = ${sg(h)}`, [`x = ${sg(-h)}`, `x = ${sg(k)}`, `x = ${sg(-k)}`]), ans: `x = ${sg(h)}`, ok: `頂點 ${pt(h, k)}，x = ${sg(h)} 時最小。`, bad: '最小值發生在頂點的 x 坐標。' },
+          { q: '第三步：最小值是多少？', ch: opts4(sg(k), [sg(-k), sg(h), sg(-h), sg(k + a)]), ans: sg(k), ok: `最小值是頂點的 y 坐標 ${sg(k)}。`, bad: '最小值是頂點的 y 坐標 k。' }] }; }
+      if (t === 'ball') { const h = rnd(2, 5), k = rnd(10, 30);
+        return { vis: `<div>球被丟出後，x 秒時高度 y 公尺：<span class="mono">y = −(x − ${h})² + ${k}</span>。</div>`, steps: [
+          { q: '第一步：高度有最大值還是最小值？', ch: opts4('有最大值', ['有最小值', '兩個都有', '兩個都沒有']), ans: '有最大值', ok: 'a = −1 < 0，開口向下，頂點是最高點。', bad: '前面的係數是負的，圖形開口向哪裡？' },
+          { q: '第二步：球在第幾秒最高？', ch: opts4(`${h} 秒`, [`${k} 秒`, `${h + 1} 秒`, `${-h} 秒`, `${h * 2} 秒`].filter(x => !x.startsWith('-'))), ans: `${h} 秒`, ok: `頂點 (${h}, ${k})，第 ${h} 秒最高。`, bad: '最高點發生在 x = h。' },
+          { q: '第三步：最高是幾公尺？', ch: opts4(`${k} 公尺`, [`${h} 公尺`, `${k + h} 公尺`, `${k - h} 公尺`, `${k * 2} 公尺`]), ans: `${k} 公尺`, ok: `最大值是頂點的 y 坐標 ${k}。`, bad: '最大值是頂點的 y 坐標。' }] }; }
+      const s = pick([6, 8, 10, 12, 14]), M = s / 2;
+      return { vis: `<div>用一條 ${2 * s} 公尺的繩子圍成長方形，長 x 公尺，則寬是 (${s} − x) 公尺。</div>`, steps: [
+        { q: '第一步：面積 y 用 x 表示是？', ch: opts4(`y = x(${s} − x)`, [`y = x(${2 * s} − x)`, `y = ${s}x`, `y = x(${s} + x)`, `y = x + (${s} − x)`]), ans: `y = x(${s} − x)`, ok: '面積 = 長 × 寬 = x(s − x)，是開口向下的二次函數。', bad: '面積是長乘寬，寬是 (' + s + ' − x)。' },
+        { q: '第二步：x 是多少時，面積最大？', ch: opts4(`${M}`, [`${s}`, `${s - 1}`, `${M + 1}`, `${2 * s}`]), ans: `${M}`, ok: `y = −x² + ${s}x，對稱軸 x = ${s} ÷ 2 = ${M}；長寬相等（正方形）時面積最大。`, bad: '展開成 y = −x² + ' + s + 'x，對稱軸在 x = −b ÷ 2a。' },
+        { q: '第三步：最大面積是多少平方公尺？', ch: opts4(`${M * M}`, [`${s * s}`, `${s * s / 2}`, `${M * (M + 1)}`, `${s}`]), ans: `${M * M}`, ok: `x = ${M}：${M} × ${s - M} = ${M * M}。`, bad: '把 x = ' + M + ' 代回 y = x(' + s + ' − x)。' }] };
+    } }); };
+
+    L.boxplot = () => steps({ title: '四分位數', rounds: 2, end: '兩題都完成了。資料排序後，中位數 Q2 分成前後兩半，Q1、Q3 分別是前半、後半的中位數；四分位距 = Q3 − Q1。', gen() {
+      const a = []; let v = rnd(10, 40); for (let k = 0; k < 8; k++) { a.push(v); v += rnd(1, 6); }
+      const med = (a[3] + a[4]) / 2, q1 = (a[1] + a[2]) / 2, q3 = (a[5] + a[6]) / 2, iq = q3 - q1;
+      const o = (ans, w) => opts4(fmt(ans), w.map(fmt));
+      return { vis: `<div>8 筆資料（已由小到大排好）：</div><div class="mono" style="font-size:16px">${a.join('、')}</div>`, steps: [
+        { q: '第一步：中位數 Q2 是多少？', ch: o(med, [a[3], a[4], (a[0] + a[7]) / 2, med + 1, med - 1]), ans: fmt(med), ok: `8 筆資料，中位數是第 4、5 筆的平均：(${a[3]} + ${a[4]}) ÷ 2 = ${fmt(med)}。`, bad: '資料是偶數筆，中位數是中間兩筆的平均。' },
+        { q: '第二步：前半 4 筆的中位數 Q1 是多少？', ch: o(q1, [a[1], a[2], q1 + 1, q1 - 1, a[0]]), ans: fmt(q1), ok: `前半是 ${a.slice(0, 4).join('、')}，中間兩筆 ${a[1]}、${a[2]} 的平均是 ${fmt(q1)}。`, bad: 'Q1 是前半（最小的 4 筆）的中位數。' },
+        { q: '第三步：後半 4 筆的中位數 Q3 是多少？', ch: o(q3, [a[5], a[6], q3 + 1, q3 - 1, a[7]]), ans: fmt(q3), ok: `後半是 ${a.slice(4).join('、')}，中間兩筆 ${a[5]}、${a[6]} 的平均是 ${fmt(q3)}。`, bad: 'Q3 是後半（最大的 4 筆）的中位數。' },
+        { q: '第四步：四分位距是多少？', ch: o(iq, [a[7] - a[0], q3, q3 + q1, iq + 1, iq - 1]), ans: fmt(iq), ok: `Q3 − Q1 = ${fmt(q3)} − ${fmt(q1)} = ${fmt(iq)}。`, bad: '四分位距 = Q3 − Q1，不是最大值 − 最小值（那是全距）。' }] };
+    } });
+
+    L.probtree = () => { const T = shuf(['dice', 'coin', 'ball']); return steps({ title: '機率計算', rounds: 3, end: '三題都完成了。機率 = 符合的情形數 ÷ 全部的情形數，要先確定每一種結果的機會均等，再一條一條數清楚。', gen(i) {
+      const t = T[i], K = v => `${v} 種`;
+      if (t === 'dice') { const s = rnd(4, 10), n = Math.min(s - 1, 13 - s);
+        return { vis: `<div>同時擲兩顆公正的骰子，點數和是 ${s} 的機率。</div>`, steps: [
+          { q: '第一步：兩顆骰子，全部有幾種結果？', ch: opts4(K(36), [K(12), K(6), K(21), K(18)]), ans: K(36), ok: '6 × 6 = 36 種（兩顆骰子分開看）。', bad: '第一顆 6 種，第二顆也 6 種，要相乘。' },
+          { q: `第二步：點數和是 ${s} 的結果有幾種？（列出來數）`, ch: opts4(K(n), [K(n + 1), K(n - 1), K(n + 2), K(s)]), ans: K(n), ok: `有 ${Array.from({ length: 6 }, (_, k) => k + 1).filter(x => s - x >= 1 && s - x <= 6).map(x => `(${x},${s - x})`).join('、')}，共 ${n} 種。`, bad: '兩顆各 1～6，把加起來是 ' + s + ' 的配對一個一個列出來。' },
+          { q: '第三步：機率是多少？', ch: opts4(fr(n, 36), [fr(n, 12), fr(n + 1, 36), fr(n, 6), fr(n - 1, 36), fr(1, 36)]), ans: fr(n, 36), ok: `${n}/36${gcd(n, 36) > 1 ? ' = ' + fr(n, 36) : ''}。`, bad: '符合的種數 ÷ 全部的種數，並化成最簡分數。' }] }; }
+      if (t === 'coin') { const ex = Math.random() < .5, n = ex ? 3 : 7;
+        return { vis: `<div>擲 3 枚公正的硬幣，${ex ? '恰有 1 枚是正面' : '至少有 1 枚是正面'}的機率。</div>`, steps: [
+          { q: '第一步：全部有幾種結果？', ch: opts4(K(8), [K(6), K(3), K(9), K(4)]), ans: K(8), ok: '每枚 2 種，2 × 2 × 2 = 8 種。', bad: '樹狀圖每擲一枚就分成 2 條路。' },
+          { q: `第二步：${ex ? '恰有 1 枚正面' : '至少 1 枚正面'}的結果有幾種？`, ch: opts4(K(n), ex ? [K(1), K(2), K(4), K(6)] : [K(8), K(6), K(4), K(3)]), ans: K(n), ok: ex ? '正反反、反正反、反反正，共 3 種。' : '8 種裡只有「反反反」沒有正面，所以 8 − 1 = 7 種。', bad: ex ? '正面可以出現在第 1、2、3 枚。' : '「至少 1 枚」的反面是「完全沒有」，那只有 1 種。' },
+          { q: '第三步：機率是多少？', ch: opts4(fr(n, 8), [fr(n, 6), fr(n, 4), fr(1, 8), fr(n + 1, 8), fr(n - 1, 8)]), ans: fr(n, 8), ok: `${n} ÷ 8 = ${fr(n, 8)}。`, bad: '符合的種數 ÷ 全部的種數。' }] }; }
+      const [r, b] = pick([[3, 2], [4, 2], [2, 3], [4, 3], [5, 2]]), N = r + b, tot = N * (N - 1), cnt = r * (r - 1);
+      return { vis: `<div>袋中有 ${r} 顆紅球、${b} 顆藍球（大小相同）。不放回，連續抽 2 顆，兩顆都是紅球的機率。</div>`, steps: [
+        { q: '第一步：依順序抽 2 顆，全部有幾種結果？', ch: opts4(K(tot), [K(N * N), K(N), K(N * (N + 1)), K(tot / 2)]), ans: K(tot), ok: `第一顆 ${N} 種，不放回，第二顆 ${N - 1} 種：${N} × ${N - 1} = ${tot}。`, bad: '不放回，第二次少一顆球。' },
+        { q: '第二步：兩顆都是紅球的結果有幾種？', ch: opts4(K(cnt), [K(r * r), K(r), K(r * b), K(r * (r + 1)), K(cnt + 1), K(cnt + 2)]), ans: K(cnt), ok: `第一顆紅球 ${r} 種，第二顆剩 ${r - 1} 顆紅球：${r} × ${r - 1} = ${cnt}。`, bad: '抽走一顆紅球後，紅球少一顆。' },
+        { q: '第三步：機率是多少？', ch: opts4(fr(cnt, tot), [fr(r * r, N * N), fr(r, N), fr(cnt, N * N), fr(cnt + 1, tot), fr(cnt, tot - 1)]), ans: fr(cnt, tot), ok: `${cnt}/${tot}${gcd(cnt, tot) > 1 ? ' = ' + fr(cnt, tot) : ''}。`, bad: '符合的種數 ÷ 全部的種數，並化成最簡分數。' }] };
+    } }); };
+
+    L.solid = () => { const T = shuf(['prism', 'pyr', 'cyl']), NM = { 3: '三', 4: '四', 5: '五', 6: '六' }; return steps({ title: '柱體與錐體', rounds: 3, end: '三題都完成了。n 角柱：n + 2 個面、3n 個邊、2n 個頂點；n 角錐：n + 1 個面、2n 個邊、n + 1 個頂點；圓柱表面積 = 2 個底面積 + 側面積。', gen(i) {
+      const t = T[i], K = (v, u) => `${v} ${u}`;
+      if (t === 'cyl') { const r = rnd(2, 5), h = pick([3, 4, 5, 6, 8, 10]), P = v => `${v}π`;
+        return { vis: `<div>圓柱的底面半徑 ${r}，高 ${h}。（答案用 π 表示）</div>`, steps: [
+          { q: '第一步：一個底面的面積是？', ch: opts4(P(r * r), [P(2 * r), P(r), P(r * r * h), P(2 * r * r)]), ans: P(r * r), ok: `π × ${r}² = ${P(r * r)}。`, bad: '圓面積 = π × 半徑²。' },
+          { q: '第二步：側面積是？（側面展開是長方形，長是底圓周長）', ch: opts4(P(2 * r * h), [P(r * h), P(r * r * h), P(2 * r * r), P(4 * r * h)]), ans: P(2 * r * h), ok: `長 2π × ${r}，寬 ${h}：${P(2 * r * h)}。`, bad: '側面積 = 底圓周長 × 高 = 2πr × h。' },
+          { q: '第三步：表面積是？', ch: opts4(P(2 * r * r + 2 * r * h), [P(r * r + 2 * r * h), P(2 * r * r + r * h), P(2 * r * h), P(r * r * h)]), ans: P(2 * r * r + 2 * r * h), ok: `2 個底面 ${P(2 * r * r)} ＋ 側面 ${P(2 * r * h)} = ${P(2 * r * r + 2 * r * h)}。`, bad: '表面積 = 2 個底面積 + 側面積，底面有上、下兩個。' }] }; }
+      const n = rnd(3, 6), pr = t === 'prism', F = pr ? n + 2 : n + 1, V = pr ? 2 * n : n + 1, E = pr ? 3 * n : 2 * n, nm = `${NM[n]}角${pr ? '柱' : '錐'}`;
+      return { vis: `<div>${nm}。</div>`, steps: [
+        { q: '第一步：有幾個面？（含底面）', ch: opts4(K(F, '個'), [K(F + 1, '個'), K(F - 1, '個'), K(2 * n, '個'), K(n + 3, '個')]), ans: K(F, '個'), ok: pr ? `上、下底各 1 個，側面 ${n} 個，共 ${n} + 2 = ${F} 個。` : `底面 1 個，側面 ${n} 個三角形，共 ${n} + 1 = ${F} 個。`, bad: pr ? '上底、下底，再加上側面。' : '一個底面加上和底邊同樣多的側面。' },
+        { q: '第二步：有幾個頂點？', ch: opts4(K(V, '個'), [K(V + 1, '個'), K(V - 1, '個'), K(3 * n, '個'), K(n, '個')]), ans: K(V, '個'), ok: pr ? `上底 ${n} 個、下底 ${n} 個，共 ${2 * n} 個。` : `底面 ${n} 個，加上頂端 1 個，共 ${n + 1} 個。`, bad: pr ? '兩個底面各有幾個頂點？' : '底面的頂點，再加一個頂端。' },
+        { q: '第三步：有幾個邊？', ch: opts4(K(E, '個'), [K(E + 1, '個'), K(E - 1, '個'), K(n + 2, '個'), K(2 * n + 3, '個')]), ans: K(E, '個'), ok: pr ? `上底 ${n}、下底 ${n}、側邊 ${n}，共 ${3 * n} 個。` : `底邊 ${n} 個、從頂端往下的側邊 ${n} 個，共 ${2 * n} 個。`, bad: pr ? '上底邊、下底邊，還有連接上下的側邊。' : '底面的邊，加上連到頂端的邊。' }] };
+    } }); };
+
+    L.trig = () => { const TR = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [6, 8, 10]], T = shuf(['sin', 'cos', 'tan']); return steps({ title: '三角函數比值', rounds: 3, end: '三題都完成了。sin A = 對邊 ÷ 斜邊，cos A = 鄰邊 ÷ 斜邊，tan A = 對邊 ÷ 鄰邊；比值只和角度有關，三角形放大後不變。', gen(i) {
+      const t = T[i], [x, y, c] = pick(TR), [a, b] = Math.random() < .5 ? [x, y] : [y, x], k = rnd(2, 4), nm = { sin: '對邊', cos: '鄰邊', tan: '對邊' }[t];
+      const num = t === 'cos' ? b : a, den = t === 'tan' ? b : c, ratio = fr(num, den);
+      const all = [fr(a, c), fr(b, c), fr(a, b), fr(b, a), fr(c, a), fr(c, b)].filter(v => v !== ratio);
+      return { vis: `<div>△ABC 中，∠C = 90°，BC = ${a}，AC = ${b}，AB = ${c}。（對 ∠A 來說，BC 是對邊，AC 是鄰邊，AB 是斜邊）</div>`, steps: [
+        { q: `第一步：求 ${t} A 時，分子要用 ∠A 的${nm}，它的長度是？`, ch: opts4(String(num), [a, b, c, a + b].filter(v => v !== num)), ans: String(num), ok: `${nm}：${nm === '對邊' ? 'BC' : 'AC'} = ${num}。`, bad: `∠A 的對邊是 BC（在 A 的對面），鄰邊是 AC（和 A 相鄰的直角邊）。` },
+        { q: `第二步：${t} A 是多少？`, ch: opts4(ratio, all), ans: ratio, ok: `${t} A = ${nm} ÷ ${t === 'tan' ? '鄰邊' : '斜邊'} = ${num}/${den}${gcd(num, den) > 1 ? ' = ' + ratio : ''}。`, bad: t === 'tan' ? 'tan A = 對邊 ÷ 鄰邊。' : t === 'sin' ? 'sin A = 對邊 ÷ 斜邊。' : 'cos A = 鄰邊 ÷ 斜邊。' },
+        t === 'sin' ? { q: `第三步：另一個相似的直角三角形，斜邊是 ${c * k}，∠A 的對邊是多少？`, ch: opts4(String(a * k), [a, b * k, a + k, c * k - a]), ans: String(a * k), ok: `sin A 不變 = ${ratio}，對邊 = ${c * k} × ${a}/${c} = ${a * k}。`, bad: '三角形放大 ' + k + ' 倍，各邊也放大 ' + k + ' 倍。' }
+        : t === 'cos' ? { q: `第三步：另一個相似的直角三角形，斜邊是 ${c * k}，∠A 的鄰邊是多少？`, ch: opts4(String(b * k), [b, a * k, b + k, c * k - b]), ans: String(b * k), ok: `cos A 不變 = ${ratio}，鄰邊 = ${c * k} × ${b}/${c} = ${b * k}。`, bad: '三角形放大 ' + k + ' 倍，各邊也放大 ' + k + ' 倍。' }
+        : { q: `第三步：另一個相似的直角三角形，鄰邊是 ${b * k}，∠A 的對邊是多少？`, ch: opts4(String(a * k), [a, c * k, a + k, b * k]), ans: String(a * k), ok: `tan A 不變 = ${ratio}，對邊 = ${b * k} × ${a}/${b} = ${a * k}。`, bad: '三角形放大 ' + k + ' 倍，各邊也放大 ' + k + ' 倍。' }] };
+    } }); };
+
+    L.lifeq = () => { const T = shuf(['profit', 'prob', 'wall']); return steps({ title: '生活問題任務', rounds: 3, end: '三題都完成了。最大利潤、最大面積常寫成二次函數，頂點就是答案；機率要先算出每一個，再通分比較。', gen(i) {
+      const t = T[i];
+      if (t === 'profit') { const m = pick([20, 24, 28, 30]), n = pick([4, 6, 8, 10, 12]), x = (m - n) / 2, M = (m + n) / 2;
+        return { vis: `<div>某商品每件賺 ${m} 元，每天賣 ${n} 件。每降價 1 元，每天多賣 1 件。降價 x 元時，每天總利潤 y = (${m} − x)(${n} + x) 元。</div>`, steps: [
+          { q: '第一步：y 是什麼類型的函數？', ch: opts4('二次函數（開口向下）', ['一次函數', '二次函數（開口向上）', '常數函數']), ans: '二次函數（開口向下）', ok: '展開後 x² 的係數是 −1，是開口向下的二次函數，有最大值。', bad: '兩個一次式相乘，x² 的係數是 (−1) × 1。' },
+          { q: '第二步：降價多少元，每天利潤最大？', ch: opts4(`${x} 元`, [`${m - n} 元`, `${M} 元`, `${n} 元`, `${x + 1} 元`]), ans: `${x} 元`, ok: `y = −x² + ${m - n}x + ${m * n}，對稱軸 x = ${m - n} ÷ 2 = ${x}。`, bad: '展開成 y = −x² + ' + (m - n) + 'x + ' + m * n + '，對稱軸在 x = −b ÷ 2a。' },
+          { q: '第三步：最大的每天利潤是多少元？', ch: opts4(`${M * M} 元`, [`${m * n} 元`, `${M * 2} 元`, `${M * M - x} 元`, `${(M + 1) * (M + 1)} 元`]), ans: `${M * M} 元`, ok: `x = ${x}：(${m} − ${x})(${n} + ${x}) = ${M} × ${M} = ${M * M}。`, bad: '把 x = ' + x + ' 代進 (' + m + ' − x)(' + n + ' + x)。' }] }; }
+      if (t === 'prob') { let r1, b1, r2, b2; do { r1 = rnd(1, 5); b1 = rnd(2, 8); r2 = rnd(1, 5); b2 = rnd(2, 8); } while (r1 * (r2 + b2) === r2 * (r1 + b1) || fr(r1, r1 + b1) === fr(r2, r2 + b2));
+        const N1 = r1 + b1, N2 = r2 + b2, big = r1 * N2 > r2 * N1 ? '袋甲' : '袋乙';
+        return { vis: `<div>袋甲有 ${r1} 顆紅球、${b1} 顆藍球；袋乙有 ${r2} 顆紅球、${b2} 顆藍球。各隨機抽一顆，想抽到紅球。</div>`, steps: [
+          { q: '第一步：袋甲抽到紅球的機率是？', ch: opts4(fr(r1, N1), [fr(r1, b1), fr(b1, N1), fr(r1 + 1, N1), fr(r1, N1 + 1)]), ans: fr(r1, N1), ok: `${r1} ÷ (${r1} + ${b1}) = ${fr(r1, N1)}。`, bad: '分母是袋子裡全部的球。' },
+          { q: '第二步：袋乙抽到紅球的機率是？', ch: opts4(fr(r2, N2), [fr(r2, b2), fr(b2, N2), fr(r2 + 1, N2), fr(r2, N2 + 1)]), ans: fr(r2, N2), ok: `${r2} ÷ (${r2} + ${b2}) = ${fr(r2, N2)}。`, bad: '分母是袋子裡全部的球。' },
+          { q: '第三步：哪一袋抽到紅球的機會比較大？', ch: ['袋甲', '袋乙', '一樣大', '無法比較'], ans: big, ok: `通分：${r1}/${N1} = ${r1 * N2}/${N1 * N2}，${r2}/${N2} = ${r2 * N1}/${N1 * N2}，${r1 * N2 > r2 * N1 ? r1 * N2 : r2 * N1} 比較大。`, bad: '分母不同，先通分再比分子。' }] }; }
+      const Lw = pick([8, 16, 24, 32]);
+      return { vis: `<div>靠著一面牆，用 ${Lw} 公尺的籬笆圍成長方形菜園（靠牆那邊不用籬笆）。與牆垂直的兩邊各 x 公尺。</div>`, steps: [
+        { q: '第一步：面積 y 用 x 表示是？（與牆平行的邊是 ' + Lw + ' − 2x）', ch: opts4(`y = x(${Lw} − 2x)`, [`y = x(${Lw} − x)`, `y = 2x(${Lw} − x)`, `y = x(${Lw} + 2x)`, `y = ${Lw}x`]), ans: `y = x(${Lw} − 2x)`, ok: `籬笆 ${Lw} 公尺，兩邊用掉 2x，剩下 ${Lw} − 2x 當另一邊。面積 = x(${Lw} − 2x)。`, bad: '靠牆的那一邊不用籬笆，所以籬笆分給 2 個 x 和 1 個長邊。' },
+        { q: '第二步：x 是多少時，面積最大？', ch: opts4(String(Lw / 4), [String(Lw / 2), String(Lw / 8), String(Lw / 4 + 1), String(Lw / 4 - 1)]), ans: String(Lw / 4), ok: `y = −2x² + ${Lw}x，對稱軸 x = ${Lw} ÷ 4 = ${Lw / 4}。`, bad: '展開成 y = −2x² + ' + Lw + 'x，對稱軸 x = −b ÷ 2a = ' + Lw + ' ÷ 4。' },
+        { q: '第三步：最大面積是多少平方公尺？', ch: opts4(String(Lw * Lw / 8), [String(Lw * Lw / 4), String(Lw * Lw / 16), String(Lw * Lw / 2), String(Lw * Lw / 8 + 2)]), ans: String(Lw * Lw / 8), ok: `x = ${Lw / 4}：${Lw / 4} × (${Lw} − ${Lw / 2}) = ${Lw / 4} × ${Lw / 2} = ${Lw * Lw / 8}。`, bad: '把 x = ' + Lw / 4 + ' 代回 y = x(' + Lw + ' − 2x)。' }] };
+    } }); };
+  }
+
   window.ULAB = { has: k => !!L[k], run(k, host, api) { H = host; API = api; L[k](); } };
 })();
