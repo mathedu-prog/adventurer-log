@@ -133,3 +133,19 @@ html.s3-lock,html.s3-lock body{overflow:hidden}
 .s3-tc small{color:#789;font-size:12px}
 .s3-set{left:10px;right:auto}
 .s3.full.walk .s3-set{top:calc(130px + env(safe-area-inset-top,0px))}
+.s3-set .qb{display:inline-flex;gap:6px;flex-wrap:wrap}
+.s3-set .qb button.on{background:#16283a;color:#fff}
+.s3-jump{background:conic-gradient(#ffd45a calc(var(--p,0)*1turn),#16283a 0)}
+.s3-jump[data-s="2"]{color:#16283a;text-shadow:0 0 3px #fff}
+.s3-jump[data-s="3"]{background:conic-gradient(#ff8a3d 1turn,#ff8a3d 0);color:#fff}
+.s3-sheet{max-height:min(74%,540px);overflow-y:auto}
+.s3-wh{margin:8px 0 4px;font-size:13px}
+.s3-wh .h{display:flex;justify-content:space-between;gap:8px}
+.s3-wh small{color:#789;font-size:12px}
+.s3-wh .ws{display:flex;flex-direction:column;gap:4px;margin:4px 0}
+.s3-wh .wc{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff3c4;color:#5a4300;border-radius:10px;padding:4px 6px 4px 10px;font-weight:700}
+.s3-wh .wc button{border:0;background:transparent;font-size:18px;line-height:1;min-width:28px;min-height:28px;cursor:pointer;color:inherit}
+.s3-wh .wp{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.s3-wh .wp .g{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.s3-wh .wp .g small{width:100%}
+.s3-wh .wp .btn{min-height:34px;padding:4px 10px;font-size:13px}

@@ -164,7 +164,12 @@
   function loop(t) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(.05, (t - lastT) / 1000); lastT = t;
-    ACTIVE.forEach(s => { if (s.el.isConnected && s.vis && !document.hidden) { try { s.frame(dt, t / 1000); } catch (e) { console.error(e); } } });
+    ACTIVE.forEach(s => {
+      if (s.el.isConnected && s.vis && !document.hidden) {
+        let d2 = dt; if (s.quality === 0) { if (s._lt && t - s._lt < 30) return; d2 = s._lt ? Math.min(.05, (t - s._lt) / 1000) : dt; s._lt = t; }   // 省電：每秒約 30 張
+        try { s.frame(d2, t / 1000); } catch (e) { console.error(e); }
+      }
+    });
   }
   function Base(o) {
     const me = this;
@@ -218,9 +223,23 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && me.full && el.isConnected) me.exitFull(); });
     if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(el);
     if (window.IntersectionObserver) new IntersectionObserver(es => { this.vis = es[0].isIntersecting; }, { threshold: 0 }).observe(el);
+    let q0 = 2; try { const v = MS.getItem('mathIsles.quality'); q0 = v === '0' || v === '1' || v === '2' ? +v : (lite ? 0 : 2); } catch (e) { q0 = lite ? 0 : 2; }
+    this.setQuality(q0);
     this.applyTod(); ACTIVE.add(this); if (!raf) raf = requestAnimationFrame(loop);
   }
   const BP = Base.prototype;
+  /* 畫質三檔：0 省電（解析度 1 倍、沒有陰影、每秒約 30 張）、1 標準（解析度最高 1.5 倍、陰影 1024）、2 高畫質（解析度最高 2 倍、陰影 2048） */
+  BP.setQuality = function (q) {
+    q = q === 0 || q === 1 ? q : 2; const first = this.quality === undefined, R = this.renderer, dpr = window.devicePixelRatio || 1; this.quality = q; this._lt = 0;
+    R.setPixelRatio(q === 0 ? 1 : q === 1 ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
+    if (this.o.shadows) {
+      const on = q > 0, sz = q === 2 ? 2048 : 1024, sh = this.sun.shadow, was = R.shadowMap.enabled;
+      R.shadowMap.enabled = on; R.shadowMap.type = T.PCFSoftShadowMap; this.sun.castShadow = on;
+      if (sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+      if (was !== on && !first) this.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+    }
+    if (!first) this.resize();
+  };
   BP.applyTod = function () {
     let k = this.tod = this.skyNight ? 'night' : todKey(), P = TODS[k]; if (k === 'night') { const m = this.moonI = moon(); P = Object.assign({}, P, { si: .8 + .45 * m.il, sp: [(-1 + 2 * m.t) * 34, 9 + 26 * Math.sin(PI * m.t), 12] }); }
     if (this.skyNight) P = Object.assign({}, P, { haze: '#0F172A' });   // 亮色聖誕樹：自動換成深藍夜空，讓樹更突出

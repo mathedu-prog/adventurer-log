@@ -1040,6 +1040,17 @@ function xmasRank(st) {   // 回傳 { cleared, rank(0＝沒有時間記錄), tit
   for (const o of DB.students) { if (o.deleted || o.id === st.id || o.classId !== st.classId) continue; const x = xmasInfo(o); if (x.t && (x.t < me.t || (x.t === me.t && o.id < st.id))) r++; }
   return { cleared: true, rank: r, title: r <= 3 ? XM_TOP[r - 1] : XM_DONE };
 }
+/* 聖誕樹願望卡（科學之母島）：學生只能從現成句子挑（id 對應 isles/voxel.js 的 WISH），老師這裡只認這些 id，不會顯示任何自由文字 */
+const WISH_T = { w1: '我想把數學學得更好', w2: '希望這次考試進步', w3: '我想每天練一題', w4: '我想少粗心一點', w5: '我想看懂函數和圖形', w12: '我想變得更有自信', w6: '希望全班都進步', w7: '希望大家都開心', w8: '希望同學互相幫忙', w9: '希望大家平安健康', w10: '希望寒假過得開心', w11: '謝謝老師的教導' };
+function wishesOf(st) {
+  const kv = ((st && st.isles) || {}).kv || {}, out = [];
+  for (const k in kv) { if (!/^mathIsles\.xmas\.[A-Z]$/.test(k)) continue; try { const d = JSON.parse(kv[k]); (d.wishes || []).forEach(id => { if (WISH_T[id]) out.push(WISH_T[id]); }); } catch (e) { } }
+  return out;
+}
+function wishCard(ss) {
+  const rows = ss.map(st => [st, wishesOf(st)]).filter(r => r[1].length);
+  return `<div class="card"><h3>🎄 聖誕樹願望卡</h3><div class="xs mut">學生只能從現成的句子挑，每棵樹最多 3 張，只有本人和老師看得到。</div>${rows.length ? rows.map(([st, w]) => `<div class="row sm" style="gap:8px;margin:6px 0;align-items:flex-start"><b style="min-width:78px">${esc(st.seat)}號 ${esc(st.name)}</b><span class="sp">${w.map(esc).join('　／　')}</span><button class="btn sm" data-act="wishClear" data-a="${st.id}">清除</button></div>`).join('') : '<div class="mut sm" style="margin-top:6px">還沒有人掛願望卡。</div>'}</div>`;
+}
 function xmasTitles(st) { const r = xmasRank(st); return !r.cleared ? [] : r.rank >= 1 && r.rank <= 3 ? [XM_DONE, r.title] : [XM_DONE]; }
 const learnPack = st => (DB.meta.learn || {})[st.classId];
 const lsKey = (sid, pid, u) => `LS:${sid}:${pid}:${u}`;
@@ -3645,12 +3656,17 @@ VIEWS.teacher.rc = () => {
   ${wbTop(ss)}
   ${topMis.length ? `<div class="xs b" style="margin-top:10px">全班最常見的迷思</div><div style="margin-top:4px">${topMis.map(([k, n]) => { const [c, m] = k.split('|'); return `<div class="sm">🔎 ${esc(rcName(c))}：${esc(m)}　<b>${n}</b> 人次</div>`; }).join('')}</div>` : ''}
   ${weakCon.length ? `<div class="xs b" style="margin-top:10px">全班較弱的考點（至少 5 題）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${weakCon.map(([c, v]) => `<span class="chip r">${esc(rcName(c))}　${Math.round(v.c / v.t * 100)}%（${v.t}）</span>`).join('')}</div>` : ''}</div>
+  ${wishCard(ss)}
   <div class="card"><h3>減C 題庫（內建 ${Object.keys(RC_GEN).length} 個考點・無限出題；自訂 ${cust.filter(q => !q.rc.pend).length} 筆）</h3><div class="xs mut">內建考點每次出題都會用新的數字現場產生，答案由程式計算，學生不會重複做到同一題。「無限出題題型」也是一樣：存下你的題型模板，每次抽到都自動換數字。自訂的固定題需要核准後才會出現在學生端。</div>
   <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn pri" data-act="rcVariant">🔁 只換數據（歷屆題變體）</button><button class="btn" data-act="rcAiImport">🤖 匯入 AI 模仿題</button><button class="btn" data-act="rcPrompt">複製「給 AI 的提示詞」</button></div>
   ${pend.length ? `<div class="xs b" style="margin-top:12px">待審（${pend.length}）<button class="btn sm" data-act="rcApproveAll" style="margin-left:8px">全部核准</button></div>${pend.slice(0, 20).map(q => `<div class="card"><div class="row"><span class="chip">${RC_DOM[q.rc.dom] ? RC_DOM[q.rc.dom].icon + ' ' + RC_DOM[q.rc.dom].name : q.rc.dom}</span><span class="chip">L${q.rc.lv}</span>${q.rc.ai ? '<span class="chip a">AI</span>' : ''}<span class="sp"></span><button class="btn sm pri" data-act="rcApprove" data-a="${q.id}">核准</button><button class="btn sm" data-act="rcDel" data-a="${q.id}">刪除</button></div><div style="margin:6px 0">${qh(q.question)}${qimg(q)}</div>${q.options.map((o, i) => `<div class="sm ${i === q.answerIndex ? 'pos b' : ''}">${'ABCD'[i]}． ${qh(o)}</div>`).join('')}<div class="xs mut" style="margin-top:4px">錦囊：${qh(q.rc.life || '—')}　解析：${qh(q.explanation)}</div></div>`).join('')}` : ''}
   ${cust.filter(q => !q.rc.pend).length ? `<div class="xs b" style="margin-top:12px">已入庫的自訂題（最近 15 題）</div>${cust.filter(q => !q.rc.pend).slice(-15).reverse().map(q => `<div class="row sm" style="gap:6px;margin:4px 0"><span class="chip ${q.rc.tpl ? 'e' : ''}">${q.rc.tpl ? '∞ 題型' : q.rc.src === 'variant' ? '變體' : q.rc.ai ? 'AI' : '原創'}</span><span class="chip">L${q.rc.lv}</span><span style="flex:1;min-width:0">${qh(q.question).slice(0, 160)}</span><button class="btn sm" data-act="rcDel" data-a="${q.id}">刪除</button></div>`).join('')}` : ''}</div>`;
 };
 ACT.rcTog = el => run(() => { const c = settings(), k = el.dataset.k; c[k] = !(c[k] ?? true); touch(DB.meta); });
+ACT.wishClear = async el => {
+  const st = studentById(el.dataset.a); if (!st) return; if (!(await confirmBox(`清除 ${tagS(st)} 的全部願望卡？`, { ok: '清除', cls: 'danger' }))) return;
+  run(() => { const kv = ((st.isles || {}).kv) || {}; let n = 0; for (const k in kv) { if (!/^mathIsles\.xmas\.[A-Z]$/.test(k)) continue; try { const d = JSON.parse(kv[k]); if (d.wishes && d.wishes.length) { delete d.wishes; kv[k] = JSON.stringify(d); n++; } } catch (e) { } } if (n) touch(st); });
+};
 ACT.rcClassTog = () => run(() => { const c = settings(), cid = curCls(); c.rcClass = { ...(c.rcClass || {}), [cid]: !(c.rcClass || {})[cid] }; touch(DB.meta); });
 ACT.rcAnchorSet = async () => { const f = await formBox('錨界連結', [{ k: 'u', label: '網址（https://…）', value: rcAnchor() }]); if (!f) return; const u = f.u.trim(); if (!/^https:\/\/[^\s"'<>]+$/.test(u)) return toast('請輸入 https:// 開頭的網址', 'err'); run(() => { settings().anchorUrl = u; touch(DB.meta); }, '已更新錨界連結'); };
 ACT.rcPrompt = () => { try { navigator.clipboard.writeText(RC_PROMPT); toast('已複製提示詞，貼給 AI 後把產出的 JSON 回來匯入', 'ok'); } catch (e) { modal({ title: '給 AI 的提示詞', body: `<textarea style="height:260px">${esc(RC_PROMPT)}</textarea>` }); } };
