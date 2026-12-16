@@ -308,7 +308,7 @@ const SHOP_DEFAULT = [
   { id: 'g_compass', cur: 'GOLD', name: '幸運採集羅盤', desc: '永久：無傷採集 ≥80 分額外 +15% 金幣', price: 80, type: 'passive', scope: 'student', icon: 'zap', active: false },
   { id: 'g_seat', cur: 'GOLD', name: '同桌夥伴指定券', desc: '下次換座位時指定鄰座', price: 180, type: 'consumable', scope: 'student', icon: 'users', active: true },
   { id: 'g_half', cur: 'GOLD', name: '作業減免半價券', desc: '一般作業減半（段考訂正不適用）', price: 250, type: 'consumable', scope: 'student', icon: 'pen', active: true },
-  { id: 'o_helmet', cur: 'ORE', name: '礦工安全帽', desc: '上課前「整備」帶上；挖礦時被老師提醒（聲音、離位…），抵擋一次，該次礦石不減半', price: 20, type: 'consumable', scope: 'student', icon: 'shield', active: true },
+  { id: 'o_helmet', cur: 'ORE', name: '礦工安全帽', desc: '上課前「整備」帶上；挖礦時被老師提醒（聲音、離位…），抵擋一次，該次礦石不減半', price: 8, extra: 40, type: 'consumable', scope: 'student', icon: 'shield', active: true },
   { id: 'o_move', cur: 'ORE', name: '動動卡', desc: '完成任務後，可持卡站起來伸展 2 分鐘（或到教室後方站著寫）；亮出憑證給老師核銷', price: 12, type: 'consumable', scope: 'student', icon: 'zap', active: true },
   { id: 'o_frame', cur: 'ORE', name: '公會榮譽徽章框', desc: '黃金史詩頭像框', price: 140, type: 'passive', scope: 'student', icon: 'star', active: true },
   { id: 'o_pickaxe', cur: 'ORE', name: '精鋼礦鎬', desc: '永久：每個上課日第一次挖礦額外 +1 礦石', price: 180, type: 'passive', scope: 'student', icon: 'pick', active: true },
@@ -418,6 +418,10 @@ function migrate() {   // 補齊舊版缺漏欄位
     const mv = DB.shopItems.findIndex(i => i.id === 'o_move');
     if (mv >= 0) { const [it] = DB.shopItems.splice(mv, 1); const h = DB.shopItems.findIndex(i => i.id === 'o_helmet'); DB.shopItems.splice(h >= 0 ? h + 1 : DB.shopItems.length, 0, it); }
     DB.meta.cfg.cat7 = true; touch(DB.meta);
+  }
+  if (!DB.meta.cfg.cat8) {   // v3.75：安全帽改「礦石＋金幣」雙幣定價（只在還是舊預設 20 礦石時才改，老師自訂過的不動）
+    DB.shopItems.forEach(i => { if (i.id === 'o_helmet' && i.price === 20 && !i.extra) { i.price = 8; i.extra = 40; touch(i); } });
+    DB.meta.cfg.cat8 = true; touch(DB.meta);
   }
   if (!DB.meta.cfg.cat3) {   // v3.9：提問單改為「進度包」制，免死金牌停用
     DB.shopItems.forEach(i => { if (i.id === 'o_revive' && i.active) { i.active = false; i.desc = '（已停用）提問單改為隨時可交，不再需要'; touch(i); } });
@@ -1226,6 +1230,10 @@ function itemPrice(st, it) {
   if (it.cur === 'GOLD' && it.type === 'consumable') { }
   return p;
 }
+const itemExtra = it => it && it.scope !== 'group' ? Math.max(0, int(it.extra || 0)) : 0;   // v3.75：加收另一種幣（礦石商品加收金幣、金幣商品加收礦石）
+const extraCur = it => it.cur === 'ORE' ? 'GOLD' : 'ORE';
+const curName = c => c === 'ORE' ? '礦石' : '金幣';
+const priceTxt = (st, it) => `${itemPrice(st, it)} ${curName(it.cur)}${itemExtra(it) ? ' ＋ ' + itemExtra(it) + ' ' + curName(extraCur(it)) : ''}`;
 function buyItem(sid, itemId) {
   const st = studentById(sid), it = shopItem(itemId);
   if (!shopOpen()) throw new LedgerError('SHOP', '商店目前休館維護中');
@@ -1237,8 +1245,15 @@ function buyItem(sid, itemId) {
   if ((it.type === 'passive' || it.type === 'building') && DB.inventory.some(c => c.ownerType === (grp ? 'g' : 's') && c.ownerId === ownerId && c.itemId === it.id && cardLive(c)))
     throw new LedgerError('OWN', grp ? '小組已建造過' : '你已擁有此永久道具');
   const price = itemPrice(st, it), acct = grp ? gAcct(ownerId) : sAcct(st.id);
+  const ex = itemExtra(it);
+  if (ex && bal(acct, extraCur(it)) < ex) throw new LedgerError('NEG', curName(extraCur(it)) + '餘額不足（需 ' + price + ' ' + curName(it.cur) + ' ＋ ' + ex + ' ' + curName(extraCur(it)) + '）');
   const tx = post({ acct, cur: it.cur, amt: -price, kind: 'SPEND', source: '購買：' + it.name, meta: { itemId: it.id, studentId: st.id } });
-  const card = touch({ id: uid('cd'), ownerType: grp ? 'g' : 's', ownerId, itemId: it.id, status: 'OWNED', ts: now(), txId: tx.id, buyer: st.id, history: [{ ts: now(), from: '', to: 'OWNED', op: operator() }] });
+  let tx2 = null;
+  if (ex) {
+    try { tx2 = post({ acct, cur: extraCur(it), amt: -ex, kind: 'SPEND', source: '購買：' + it.name + '（' + curName(extraCur(it)) + '）', meta: { itemId: it.id, studentId: st.id } }); }
+    catch (e) { try { reverseTx(tx.id, '另一種幣不足，自動回補'); } catch (e2) { } throw e; }
+  }
+  const card = touch({ id: uid('cd'), ownerType: grp ? 'g' : 's', ownerId, itemId: it.id, status: 'OWNED', ts: now(), txId: tx.id, txId2: tx2 ? tx2.id : '', buyer: st.id, history: [{ ts: now(), from: '', to: 'OWNED', op: operator() }] });
   DB.inventory.push(card);
   if (it.stock !== null && it.stock !== undefined) { it.stock--; touch(it); }
   return card;
@@ -1246,7 +1261,7 @@ function buyItem(sid, itemId) {
 function refundCard(card) {
   if (card.status === 'CONSUMED') throw new LedgerError('STATE', '已核銷道具不可退貨');
   cardTo(card, 'REFUNDED', '退貨');
-  if (card.txId) { try { reverseTx(card.txId, '道具退貨'); } catch (e) { if (e.code !== 'REV') throw e; } }
+  [card.txId, card.txId2].filter(Boolean).forEach(id => { try { reverseTx(id, '道具退貨'); } catch (e) { if (e.code !== 'REV') throw e; } });
   const it = shopItem(card.itemId); if (it && it.stock !== null && it.stock !== undefined) { it.stock++; touch(it); }
 }
 /* 累計取得量：只加總「入帳」（挖礦、採集、匯入、小組分發等）。花費、退款回補、已被沖銷的入帳都不算，所以花掉資源不會讓排名下降 */
@@ -2057,11 +2072,11 @@ VIEWS.student.shop = st => {
   <div class="card" style="margin-top:12px"><h3>我的預購</h3>${DB.orders.filter(o => o.studentId === st.id).reverse().map(o => `<div class="row sm"><span>${esc(DB.prizes.find(p => p.id === o.prizeId)?.name || '')}</span><span class="sp"></span><span class="chip ${o.status === 'DELIVERED' ? 'e' : o.status === 'REFUNDED' ? 'r' : 'a'}">${{ PENDING: '待發放', DELIVERED: '已發放', REFUNDED: '已退款' }[o.status]}</span></div>`).join('') || '<div class="mut sm">尚無預購</div>'}</div>` :
       `<div class="grid g2">${items.map(it => {
         const grp = it.scope === 'group'; const own = (it.type !== 'consumable') && DB.inventory.some(c => c.ownerType === (grp ? 'g' : 's') && c.ownerId === (grp ? st.groupId : st.id) && c.itemId === it.id && cardLive(c));
-        const p = itemPrice(st, it); const have = grp ? (g ? gOre(g.id) : 0) : (it.cur === 'ORE' ? ore(st.id) : gold(st.id)); const out = it.stock !== null && it.stock !== undefined && it.stock <= 0;
-        return `<div class="card" style="margin:0"><div class="row"><span class="chip ${it.cur === 'ORE' ? 'v' : 'a'}" style="${CARD_ART[it.id] ? 'padding:0;background:none' : ''}">${cardIcon(it)}</span><b class="sp">${esc(it.name)}</b></div><div class="xs mut" style="margin:6px 0">${esc(it.desc)}</div><div class="row">${grp ? '<span class="chip e">小組公庫支付</span>' : ''}${it.type === 'passive' ? '<span class="chip s">永久</span>' : ''}<span class="sp"></span>${p !== it.price ? `<s class="xs mut">${it.price}</s>` : ''}<b class="${it.cur === 'ORE' ? 'ore' : 'gold'}">${p} ${it.cur === 'ORE' ? cx('ore') : cx('coin')}</b></div><button class="btn pri" style="width:100%;margin-top:8px" data-act="buyItem" data-a="${it.id}" ${!open || own || out || have < p ? 'disabled' : ''}>${own ? '已擁有' : out ? '售完' : have < p ? '餘額不足' : grp ? '用公庫建造' : '購買'}</button></div>`; }).join('')}</div>`}`;
+        const p = itemPrice(st, it); const have = grp ? (g ? gOre(g.id) : 0) : (it.cur === 'ORE' ? ore(st.id) : gold(st.id)); const ex = itemExtra(it), exOk = !ex || (it.cur === 'ORE' ? gold(st.id) : ore(st.id)) >= ex; const out = it.stock !== null && it.stock !== undefined && it.stock <= 0;
+        return `<div class="card" style="margin:0"><div class="row"><span class="chip ${it.cur === 'ORE' ? 'v' : 'a'}" style="${CARD_ART[it.id] ? 'padding:0;background:none' : ''}">${cardIcon(it)}</span><b class="sp">${esc(it.name)}</b></div><div class="xs mut" style="margin:6px 0">${esc(it.desc)}</div><div class="row">${grp ? '<span class="chip e">小組公庫支付</span>' : ''}${it.type === 'passive' ? '<span class="chip s">永久</span>' : ''}<span class="sp"></span>${p !== it.price ? `<s class="xs mut">${it.price}</s>` : ''}<b class="${it.cur === 'ORE' ? 'ore' : 'gold'}">${p} ${it.cur === 'ORE' ? cx('ore') : cx('coin')}</b>${ex ? ` <span class="xs mut">＋</span> <b class="${it.cur === 'ORE' ? 'gold' : 'ore'}">${ex} ${it.cur === 'ORE' ? cx('coin') : cx('ore')}</b>` : ''}</div><button class="btn pri" style="width:100%;margin-top:8px" data-act="buyItem" data-a="${it.id}" ${!open || own || out || have < p || !exOk ? 'disabled' : ''}>${own ? '已擁有' : out ? '售完' : have < p || !exOk ? '餘額不足' : grp ? '用公庫建造' : '購買'}</button></div>`; }).join('')}</div>`}`;
 };
 ACT.shopTab = el => { UI.tab = el.dataset.a; render(); };
-ACT.buyItem = async el => { const st = meSt(), it = shopItem(el.dataset.a); const p = itemPrice(st, it); if (!await confirmBox(`購買「${it.name}」？\n將${it.scope === 'group' ? '由小組公庫' : ''}支付 ${p} ${it.cur === 'ORE' ? '礦石' : '金幣'}。`)) return; run(() => buyItem(st.id, it.id), '購買成功！可在「背包」查看'); };
+ACT.buyItem = async el => { const st = meSt(), it = shopItem(el.dataset.a); const p = itemPrice(st, it); if (!await confirmBox(`購買「${it.name}」？\n將${it.scope === 'group' ? '由小組公庫' : ''}支付 ${priceTxt(st, it)}${itemExtra(it) ? '（兩種一起扣）' : ''}。`)) return; run(() => buyItem(st.id, it.id), '購買成功！可在「背包」查看'); };
 ACT.buyPrize = async el => { const st = meSt(), p = DB.prizes.find(x => x.id === el.dataset.a); const pr = p.v ? vPrice(p, st) : null; if (!await confirmBox(p.v ? `預購兌換券「${p.name}」？\n立即扣款 ${pr ? vPriceTxt(pr) : ''}（礦石與金幣一起扣），每人限購 1 張，最後一節課由老師核銷。` : `預購「${p.name}」？\n立即扣款 ${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}，最後一節課由老師發放。`)) return; run(() => buyPrize(st.id, p.id), '預購成功！'); };
 
 /* ---------- 學生：背包（道具卡＋動態防偽憑證） ---------- */
@@ -4262,7 +4277,7 @@ VIEWS.teacher.shopm = () => {
   <details style="margin-top:8px"><summary class="sm mut">最近持有中的道具卡（可退貨沖銷）</summary>${owned.map(c => `<div class="row sm" style="padding:4px 0"><span class="sp">${esc(shopItem(c.itemId)?.name || '')}・${tagS(studentById(c.ownerId))}</span><button class="btn sm" data-act="refundCard" data-a="${c.id}">退貨</button></div>`).join('') || '<div class="mut sm">無</div>'}</details></div>
   <div class="card"><h3>${ic('gift')}最後一節課發放清單 <span class="chip r">${po.length}</span></h3>${Object.keys(byC).length ? Object.entries(byC).map(([cid, os]) => `<div style="margin-bottom:10px"><div class="row"><b class="sp">${esc(classById(cid)?.name || '')}（${os.length} 件）</b><button class="btn sm ok" data-act="deliverClass" data-a="${cid}">整班一鍵結案</button></div>${os.sort((a, b) => a.seat - b.seat).map(o => { const p = DB.prizes.find(x => x.id === o.prizeId); return `<div class="row sm" style="padding:4px 0;border-bottom:1px solid var(--bd)">${p?.thumb ? `<img src="${p.thumb}" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : '🎁'}<span class="sp">${o.seat} 號 ${esc(studentById(o.studentId)?.name || '')} → <b>${esc(p?.name || '')}</b></span><button class="btn sm ok" data-act="deliver" data-a="${o.id}">已發放</button><button class="btn sm" data-act="refundOrder" data-a="${o.id}">退款</button></div>`; }).join('')}</div>`).join('') : '<div class="mut sm">目前沒有待發放的預購</div>'}
   <button class="btn sm noprint" data-act="printList">${ic('print', 'sm')}列印清單</button></div>
-  <div class="card"><div class="row"><h3 class="sp" style="margin:0">虛擬道具商品</h3><button class="btn sm" data-act="editItem" data-a="">${ic('plus', 'sm')}新增</button></div><div class="scroll" style="margin-top:8px"><table><tr><th>商品</th><th>幣別</th><th>價格</th><th>庫存</th><th>上架</th><th></th></tr>${DB.shopItems.filter(i => !i.deleted).map(i => `<tr><td>${esc(i.name)}${i.scope === 'group' ? ' <span class="chip e">公庫</span>' : ''}</td><td>${i.cur === 'ORE' ? '礦石' : '金幣'}</td><td>${i.price}</td><td>${i.stock ?? '∞'}</td><td>${i.active ? '✓' : '—'}</td><td><button class="btn sm" data-act="editItem" data-a="${i.id}">編輯</button></td></tr>`).join('')}</table></div></div>
+  <div class="card"><div class="row"><h3 class="sp" style="margin:0">虛擬道具商品</h3><button class="btn sm" data-act="editItem" data-a="">${ic('plus', 'sm')}新增</button></div><div class="scroll" style="margin-top:8px"><table><tr><th>商品</th><th>幣別</th><th>價格</th><th>庫存</th><th>上架</th><th></th></tr>${DB.shopItems.filter(i => !i.deleted).map(i => `<tr><td>${esc(i.name)}${i.scope === 'group' ? ' <span class="chip e">公庫</span>' : ''}</td><td>${i.cur === 'ORE' ? '礦石' : '金幣'}</td><td>${i.price}${itemExtra(i) ? ` ＋ ${itemExtra(i)} ${i.cur === 'ORE' ? '金幣' : '礦石'}` : ''}</td><td>${i.stock ?? '∞'}</td><td>${i.active ? '✓' : '—'}</td><td><button class="btn sm" data-act="editItem" data-a="${i.id}">編輯</button></td></tr>`).join('')}</table></div></div>
   <div class="card"><div class="row"><h3 class="sp" style="margin:0">實體獎品預購店</h3><button class="btn sm" data-act="addVoucher">${ic('plus', 'sm')}新增雙幣兌換券</button><button class="btn sm pri" data-act="addPrize">${ic('camera', 'sm')}拍照智能定價上架</button></div>${DB.prizes.map(p => `<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--bd)">${p.thumb ? `<img src="${p.thumb}" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : '🎁'}<div class="sp"><b>${esc(p.name)}</b><div class="xs mut">${p.v ? '<span class="chip a">雙幣兌換券</span> ' + liveClasses().map(c => { const x = p.vp && p.vp[c.id]; return esc(c.name) + '：' + (x && (x.ore || x.gold) ? vPriceTxt(x) : '未定價') + `（${vSold(p, c.id)}/${vCap(p)}）`; }).join('；') : `${p.price} ${p.cur === 'ORE' ? '礦石' : '金幣'}・剩 ${p.stock}`}・${p.active ? '上架中' : '已下架'}</div></div><button class="btn sm" data-act="editPrize" data-a="${p.id}">編輯</button></div>`).join('') || '<div class="mut sm">尚未上架。可拍攝實體獎品照片，系統自動估價。</div>'}</div>`;
 };
 ACT.consume = el => { const c = DB.inventory.find(x => x.id === el.dataset.a); run(() => cardTo(c, 'CONSUMED', '教師核銷'), '已核銷'); };
@@ -4273,9 +4288,9 @@ ACT.refundOrder = async el => { if (await confirmBox('退款給學生並歸還�
 ACT.printList = () => window.print();
 ACT.editItem = async el => {
   const it = el.dataset.a ? shopItem(el.dataset.a) : null;
-  const f = await formBox(it ? '編輯商品' : '新增商品', [{ k: 'name', label: '名稱', value: it?.name || '' }, { k: 'desc', label: '說明', value: it?.desc || '' }, { k: 'cur', label: '幣別', type: 'select', value: it?.cur || 'GOLD', options: [['GOLD', '金幣'], ['ORE', '礦石']] }, { k: 'price', label: '價格', type: 'number', value: it?.price ?? 100, min: 1 }, { k: 'stock', label: '庫存（留空＝無限）', type: 'number', value: it?.stock ?? '' }, { k: 'active', label: '狀態', type: 'select', value: it ? (it.active ? '1' : '0') : '1', options: [['1', '上架'], ['0', '下架']] }]);
+  const f = await formBox(it ? '編輯商品' : '新增商品', [{ k: 'name', label: '名稱', value: it?.name || '' }, { k: 'desc', label: '說明', value: it?.desc || '' }, { k: 'cur', label: '幣別', type: 'select', value: it?.cur || 'GOLD', options: [['GOLD', '金幣'], ['ORE', '礦石']] }, { k: 'price', label: '價格', type: 'number', value: it?.price ?? 100, min: 1 }, { k: 'extra', label: '另加另一種幣（礦石商品加收金幣、金幣商品加收礦石；0＝不加收；小組公庫商品無效）', type: 'number', value: it?.extra ?? 0, min: 0 }, { k: 'stock', label: '庫存（留空＝無限）', type: 'number', value: it?.stock ?? '' }, { k: 'active', label: '狀態', type: 'select', value: it ? (it.active ? '1' : '0') : '1', options: [['1', '上架'], ['0', '下架']] }]);
   if (!f || !f.name.trim()) return;
-  run(() => { const o = it || { id: uid('i'), type: 'consumable', scope: 'student', icon: 'gift' }; Object.assign(o, { name: f.name.trim(), desc: f.desc, cur: f.cur, price: Math.max(1, int(f.price)), stock: f.stock === '' ? null : int(f.stock), active: f.active === '1' }); touch(o); if (!it) DB.shopItems.push(o); audit('ITEM_EDIT', o.name); }, '已儲存');
+  run(() => { const o = it || { id: uid('i'), type: 'consumable', scope: 'student', icon: 'gift' }; Object.assign(o, { name: f.name.trim(), desc: f.desc, cur: f.cur, price: Math.max(1, int(f.price)), extra: Math.max(0, int(f.extra)), stock: f.stock === '' ? null : int(f.stock), active: f.active === '1' }); touch(o); if (!it) DB.shopItems.push(o); audit('ITEM_EDIT', o.name); }, '已儲存');
 };
 /* AI 拍照智能定價：有 Gemini 金鑰且連網時用視覺辨識；否則用本地智慧估算備援 */
 const LOCAL_RULES = [[/筆|橡皮|尺|文具|貼紙|便利貼|膠帶/, '文具', 'GOLD', 220], [/糖|餅|零食|巧克力|點心|飲|果凍|泡麵/, '點心', 'GOLD', 220], [/禮包|福袋|組合|套組|大/, '大禮包', 'ORE', 300], [/書|筆記本|本子|卡|玩具|小物|鑰匙圈/, '小獎品', 'GOLD', 120]];
