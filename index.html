@@ -2178,7 +2178,7 @@ const BT_SEC = { 1: 45, 2: 70, 3: 100 };   // 依題目難度（★1／★2／�
 const btSec = q => settings()['battleSec' + (q.difficulty || 2)] ?? BT_SEC[q.difficulty || 2] ?? 70;
 VIEWS.student.arena = st => {
   const c = activeComp(st), head = `<div class="card"><h3>${ic('swords')}競技場：自由對戰</h3><div class="mut sm">挑戰同班夥伴的「影子」，單局決勝負：搶答、攻守、必殺。只得夥伴 EXP 與稱號，不會得到礦石或金幣；每天最多 ${BT_MAXDAY} 場。</div>
-  <details class="rules"><summary>對戰規則（點開看完整說明）</summary><div class="mut sm" style="margin-top:6px">同一題搶答，先答對的人取得攻擊優先權；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負；越後面傷害越高，落後時蓄力更快。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div></details>`;
+  <details class="rules"><summary>對戰規則（點開看完整說明）</summary><div class="mut sm" style="margin-top:6px">同一題搶答，先答對的人取得攻擊優先權；每答錯一次，這題的用時就加罰 ${DC.WRONG_PENALTY_MS / 1000} 秒，而且「第一次就答對」才有速答加成和連擊，亂點沒有好處；攻守雙方各自操作掃描條，判定 Perfect／Good／Weak／Miss 決定傷害與減傷；答對累積必殺蓄力，滿了可以放必殺技。能量歸零，或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到就分勝負；越後面傷害越高，落後時蓄力更快。<br>📝 桌上可以準備草稿紙演算，平板只用來選答案和操作掃描條。</div></details>`;
   if (!c) return head + '<div class="mut sm" style="margin-top:10px">你還沒有主戰夥伴，請先到「商店」孵化一隻夥伴。</div></div>';
   const s = battleStats(st.id), left = Math.max(0, BT_MAXDAY - s.today), titles = studentTitles(st.id);
   return head + `<div class="row" style="margin:10px 0"><div>${petBox(c)}</div><div class="sp"><div class="b">${compDef(c).name} ${elemChip(c)}</div><div class="xs mut">戰力 ${statLine(c)}</div><div class="xs" style="margin-top:4px">戰技：${c.kind === 'zoo' ? BATTLE[c.line].skill : esc(compDef(c).pas)}</div></div></div>
@@ -2214,7 +2214,7 @@ const GAME_CONFIG = {
   BASE_ATTACK_DAMAGE: 26, ATTACK_MULTIPLIER: { P: 1.5, G: 1, W: .6, M: 0 }, DEFENSE_REDUCTION: { P: .75, G: .3, W: .12, M: 0 },
   DEFENSE_CHARGE: { P: 10, G: 0, W: 0, M: 0 }, ATTACK_CHARGE: { P: 5, G: 2, W: 0, M: 0 }, STAR_CHARGE: { 1: 8, 2: 12, 3: 16 },
   SPECIAL_BASE_DAMAGE: 60, SPECIAL_ATTACK_MULTIPLIER: { P: 1.3, G: 1, W: .6, M: 0 }, SPECIAL_DEFENSE_REDUCTION: { P: .6, G: .4, W: .2, M: 0 },
-  SPEED_REAL_DMG: .5, SPEED_ON: true, SPEED_TIERS: [{ f: .25, dmg: .15, ch: .25 }, { f: .5, dmg: .08, ch: .12 }],   // 速答加成：答題用時占時限的比例；影子對戰＝傷害＋蓄力，真人對戰＝只加蓄力
+  WRONG_PENALTY_MS: 6000, SPEED_REAL_DMG: .5, SPEED_ON: true, SPEED_TIERS: [{ f: .25, dmg: .15, ch: .25 }, { f: .5, dmg: .08, ch: .12 }],   // 速答加成：答題用時占時限的比例；影子對戰＝傷害＋蓄力，真人對戰＝只加蓄力
   COMBO_ON: true, COMBO_P2: .35, COMBO_P3: .55, COMBO_EXTRA: .6, COMBO_SP_EXTRA: .5, COMBO_SP_STREAK: 3,   // 連擊：連續答對越多越可能多打一下（只在影子對戰）；必殺＋連續答對 3 題以上追加一下（真人、影子都有）
   FINISHER_THRESHOLD: 25, FINISHER_EFFECT: { G: .5, W: .75, M: 1 }, SPECIAL_DECISION_WINDOW_SEC: 2,
   MAX_REG_QUESTIONS: 0, ESC_START: 4, ESC_STEP: .1, ESC_MAX: 2, COMEBACK_GAP: 20, COMEBACK_MULT: 1.5, OVERTIME_MAX_QUESTIONS: 3, OVERTIME_INCLUDE_IN_TIEBREAK_STATS: true,
@@ -2232,8 +2232,12 @@ const duelNewRound = () => ({ e: [100, 100], c: [0, 0], stk: [0, 0], clock: 0, n
 
 /* 搶答階段：att[i] = [{t(ms), ok}]；回傳攻擊優先權、鎖題時間、各自有效答對 */
 function duelAnswer(att) {
-  const lim = DC.ANSWER_TIME_LIMIT_SEC * 1000, tc = [null, null], valid = [false, false];
-  [0, 1].forEach(i => { const f = (att[i] || []).filter(x => x.ok && x.t <= lim).sort((a, b) => a.t - b.t)[0]; tc[i] = f ? f.t : null; });
+  const lim = DC.ANSWER_TIME_LIMIT_SEC * 1000, tc = [null, null], valid = [false, false], clean = [false, false];
+  [0, 1].forEach(i => {   // 亂點防護：答對之前每答錯一次，這題的有效用時加罰時（亂點全部選項也得不到快答優勢）；只有「第一次就答對」才算乾淨作答
+    const L = (att[i] || []).slice().sort((a, b) => a.t - b.t), f = L.filter(x => x.ok && x.t <= lim)[0];
+    if (!f) { tc[i] = null; return; }
+    const w = L.filter(x => !x.ok && x.t < f.t).length; tc[i] = Math.min(lim, f.t + w * DC.WRONG_PENALTY_MS); clean[i] = w === 0;
+  });
   let mode = 'none', pri = -1;
   if (tc[0] !== null && tc[1] !== null) {
     const d = Math.abs(tc[0] - tc[1]);
@@ -2241,7 +2245,7 @@ function duelAnswer(att) {
     else { mode = 'single'; pri = tc[0] < tc[1] ? 0 : 1; valid[pri] = true; valid[1 - pri] = d <= DC.CATCH_UP_WINDOW_MS; }
   } else if (tc[0] !== null || tc[1] !== null) { mode = 'single'; pri = tc[0] !== null ? 0 : 1; valid[pri] = true; }
   const lockT = mode === 'none' ? lim : mode === 'dual' ? Math.max(tc[0], tc[1]) : valid[1 - pri] ? Math.max(tc[0], tc[1]) : Math.min(lim, tc[pri] + DC.CATCH_UP_WINDOW_MS);
-  return { mode, pri, tc, valid, lockT, tried: [0, 1].map(i => (att[i] || []).length > 0) };
+  return { mode, pri, tc, valid, clean, lockT, tried: [0, 1].map(i => (att[i] || []).length > 0) };
 }
 const duelSpeed = t => { if (!DC.SPEED_ON || t === null || t === undefined) return null; const lim = DC.ANSWER_TIME_LIMIT_SEC * 1000; for (const k of DC.SPEED_TIERS) if (t <= lim * k.f) return k; return null; };
 const duelMod = (a, d) => {
@@ -2342,8 +2346,8 @@ function duelSim(m, rows, opt = {}) {
       const att = [0, 1].map(i => ((ev[i][K + '.at'] || {}).l || []).map(x => ({ t: x.t, ok: !!x.ok, a: x.a })));
       const A = duelAnswer(att); S.A = A; const star = q.difficulty || 2, gain = [0, 0];
       const lockSv = Math.max(T(fn[0]), T(fn[1]));
-      R.stk = R.stk || [0, 0]; [0, 1].forEach(i => { R.stk[i] = A.valid[i] ? R.stk[i] + 1 : 0; });
-      [0, 1].forEach(i => { if (A.valid[i]) { gain[i] = dr1((DC.STAR_CHARGE[star] || 8) * (R.e[i] + DC.COMEBACK_GAP <= R.e[1 - i] ? DC.COMEBACK_MULT : 1) * (1 + (duelSpeed(A.tc[i]) || { ch: 0 }).ch)); R.c[i] = Math.min(100, R.c[i] + gain[i]); if (R.phase !== 'final') { R.nc[i]++; R.tt[i] += A.tc[i]; } } R.idle[i] = A.tried[i] ? 0 : R.idle[i] + 1; if (R.idle[i] >= DC.IDLE_WARNING_QUESTION_COUNT) S.idleWarn[i] = true; });
+      R.stk = R.stk || [0, 0]; [0, 1].forEach(i => { R.stk[i] = A.valid[i] && A.clean[i] ? R.stk[i] + 1 : 0; });
+      [0, 1].forEach(i => { if (A.valid[i]) { gain[i] = dr1((DC.STAR_CHARGE[star] || 8) * (R.e[i] + DC.COMEBACK_GAP <= R.e[1 - i] ? DC.COMEBACK_MULT : 1) * (1 + (duelSpeed(A.clean[i] ? A.tc[i] : null) || { ch: 0 }).ch)); R.c[i] = Math.min(100, R.c[i] + gain[i]); if (R.phase !== 'final') { R.nc[i]++; R.tt[i] += A.tc[i]; } } R.idle[i] = A.tried[i] ? 0 : R.idle[i] + 1; if (R.idle[i] >= DC.IDLE_WARNING_QUESTION_COUNT) S.idleWarn[i] = true; });
       let L = null;
       if (A.mode !== 'none') {
         let sp = 'n';
@@ -2355,7 +2359,7 @@ function duelSim(m, rows, opt = {}) {
         const spT = S.canSp ? T(ev[A.pri][K + '.sp']) : 0; S.scStart = Math.max(lockSv, spT) + DC.SCAN_COUNTDOWN_MS;
         const sc = have(K + '.sc'); if (!sc[0] || !sc[1]) { S.stage = 'sc'; S.wait = [0, 1].filter(i => !sc[i]).map(i => ({ who: i, key: K + '.sc', def: { z: 'M', e: 0 } })); return fin(); }
         const z = sc.map(s => DJ.includes(s.z) ? s.z : 'M');
-        L = duelCombat(R, S.f, { mode: A.mode, att: A.pri, sp, z, ghost: !!m.ghost, tc: A.tc, stk: R.stk.slice(), key: m.id + ':' + K });
+        L = duelCombat(R, S.f, { mode: A.mode, att: A.pri, sp, z, ghost: !!m.ghost, tc: A.tc.map((t, i) => A.clean[i] ? t : null), stk: R.stk.slice(), key: m.id + ':' + K });
       }
       const before = { phase: R.phase }; duelAfter(R, A.lockT);
       const at = Math.max(lockSv, ...[0, 1].map(i => T(ev[i][K + '.sc'])), T(ev[0][K + '.sp']), T(ev[1][K + '.sp'])), rec = { K, r, n, q, qi, at, A, L, gain, e: R.e.slice(), c: R.c.slice(), att, phase: before.phase, clock: R.clock, done: R.done, win: R.win, how: R.how, idle: R.idle.slice() };
