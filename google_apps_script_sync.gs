@@ -209,7 +209,7 @@ function studentRule_(ctx, maps, st, t, o, row) {
         return { ok: true };
       }
       if (['QUIZ', 'DAILY', 'EVENT', 'SPEND', 'EXP'].indexOf(k) < 0) return bad('學生不可寫入此類交易');
-      if (k === 'SPEND') { if (amt > 0) return bad('支出需為負數'); if (!((ak === 's' && aid === sid) || (ak === 'g' && aid === me.gid))) return bad('非本人帳戶'); return { ok: true }; }
+      if (k === 'SPEND') { if (amt > 0) return bad('支出需為負數'); if (!((ak === 's' && aid === sid) || (ak === 'v' && aid === sid) || (ak === 'g' && aid === me.gid))) return bad('非本人帳戶'); return { ok: true }; }
       if (amt < 0 || amt > STUDENT_CAP[k]) return bad('金額超出上限');
       if (k === 'EXP' && String(o.refKey || '').indexOf('FB:') === 0) {   // 自由對戰：每人每日最多 5 場（交易 id 含場次，後端不允許重複 id）
         const m = /^FB_(.+)_(\d{4}-\d{2}-\d{2})_([1-5])$/.exec(String(o.id || ''));
@@ -281,7 +281,7 @@ function studentRule_(ctx, maps, st, t, o, row) {
 /* ---------- 下載範圍：學生只拿自己班級；看不到他人密碼 ---------- */
 function ownerClass_(maps, t) {
   const a = String(t.acct || ''), k = a.charAt(0), id = a.slice(2);
-  if (k === 's') return (maps.sid[id] || {}).cid; if (k === 'g') return maps.gid[id]; if (k === 'c') return id;
+  if (k === 's' || k === 'v') return (maps.sid[id] || {}).cid; if (k === 'g') return maps.gid[id]; if (k === 'c') return id;
   if (k === 'x') return (maps.sid[(t.meta || {}).studentId] || {}).cid; return undefined;
 }
 function scopeOut_(ctx, maps, t, o, st) {
@@ -478,6 +478,7 @@ function writeReadable_(db) {
   function acct(a) {
     const k = a.charAt(0), id = a.slice(2);
     if (k === 's') return who(stu[id]);
+    if (k === 'v') return who(stu[id]) + '（進化金庫）';
     if (k === 'g') return '【小組公庫】' + (grp[id] ? grp[id].name : id);
     if (k === 'x') return who(comp[id]) + '（夥伴EXP）';
     return '班級系統帳';
