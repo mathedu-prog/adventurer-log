@@ -1361,10 +1361,17 @@ function addCompanion(st, comp, cost, label) {
 }
 function reverseLastSpend(st, source) { for (let i = DB.transactions.length - 1; i >= 0; i--) { const t = DB.transactions[i]; if (t.acct === sAcct(st.id) && t.source === source && !t.reversalOf && !isReversed(t.id)) { reverseTx(t.id, '金幣不足，自動回補'); return; } } }
 function canAfford(st, c) { return ore(st.id) >= c.ore && gold(st.id) >= c.gold; }
-function hatchZoo(st, line) { return addCompanion(st, { kind: 'zoo', line, stage: st.grade }, PRICE.hatch, '孵化新夥伴'); }
+/* 新夥伴價格：第 2 隻原價、第 3 隻 ×1.5；補到自己還沒有的五行屬性 8 折 */
+const TIER3 = 1.5, ELEM_DISC = .8;
+function newCompCost(st, kind, key) {
+  const base = kind === 'zodiac' ? PRICE.zodiac : PRICE.hatch, own = st.companions || [], el = kind === 'zodiac' ? ZELEM[key] : LINES[key].el[0];
+  const t = own.length >= 2 ? TIER3 : 1, d = own.some(c => compElem(c) === el) ? 1 : ELEM_DISC, f = t * d;
+  return { ore: Math.round(base.ore * f), gold: Math.round(base.gold * f), tier: t, disc: d < 1 };
+}
+function hatchZoo(st, line) { return addCompanion(st, { kind: 'zoo', line, stage: st.grade }, newCompCost(st, 'zoo', line), '孵化新夥伴'); }
 function summon(st, zid) {
   if ((st.companions || []).some(c => c.zid === zid)) throw new LedgerError('DUP', '已締結過此神獸');
-  return addCompanion(st, { kind: 'zodiac', zid, stage: 9 }, PRICE.zodiac, '召喚神獸：' + ZODIAC.find(z => z.id === zid).name);
+  return addCompanion(st, { kind: 'zodiac', zid, stage: 9 }, newCompCost(st, 'zodiac', zid), '召喚神獸：' + ZODIAC.find(z => z.id === zid).name);
 }
 function evolveCost(c) { return PRICE.evolve[c.stage]; }
 function canEvolve(st, c) {
@@ -1988,15 +1995,15 @@ VIEWS.student.pets = st => {
     ${midBtn(st, c)}${!c.shiny ? `<button class="btn sm" data-act="doShiny" data-a="${c.id}" ${sh ? 'disabled' : ''}>✨ 閃光覺醒（${PRICE.shiny.ore}${cx('ore')}+${PRICE.shiny.gold}${cx('coin')}）</button>` : ''}</div>
     ${c.kind === 'zoo' && c.stage < 9 && ev ? `<div class="xs mut">${ev}</div>` : ''}</div>`; }).join('')}</div></div>
   ${vaultCard(st)}
-  <div class="card"><h3>🥚 孵化新夥伴（${PRICE.hatch.ore}${cx('ore')} + ${PRICE.hatch.gold}${cx('coin')}）</h3>${full ? '<div class="mut sm">圖鑑已滿 3 隻。</div>' : `<div class="grid g3">${Object.entries(LINES).map(([k, L]) => `<button class="compc" data-act="doHatch" data-a="${k}"><div style="font-size:34px">🥚</div><div class="b sm">${L.name}</div><div class="xs mut">${L.sub || ''}・${L.el}</div><div class="xs mut">${L.names[clamp(st.grade - 7, 0, 2)]}</div></button>`).join('')}</div>`}</div>
-  <div class="card"><h3>🐉 十二生肖神獸殿堂（${PRICE.zodiac.ore}${cx('ore')} + ${PRICE.zodiac.gold}${cx('coin')}／尊）</h3><div class="grid g3">${ZODIAC.map(z => { const own = comps.some(c => c.zid === z.id); return `<div class="compc"><div style="font-size:40px">${z.em}</div><div class="b">${z.name}</div><div class="xs">${z.pas}</div>${own ? '<span class="chip e">已締結</span>' : `<button class="btn sm" style="margin-top:6px" data-act="doSummon" data-a="${z.id}" ${full ? 'disabled' : ''}>締結契約</button>`}</div>`; }).join('')}</div></div>`;
+  <div class="card"><h3>🥚 孵化新夥伴（${PRICE.hatch.ore * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('ore')} + ${PRICE.hatch.gold * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('coin')}，補到還沒有的屬性 8 折）</h3>${full ? '<div class="mut sm">圖鑑已滿 3 隻。</div>' : `<div class="grid g3">${Object.entries(LINES).map(([k, L]) => `<button class="compc" data-act="doHatch" data-a="${k}"><div style="font-size:34px">🥚</div><div class="b sm">${L.name}</div><div class="xs mut">${L.sub || ''}・${L.el}</div><div class="xs mut">${L.names[clamp(st.grade - 7, 0, 2)]}</div></button>`).join('')}</div>`}</div>
+  <div class="card"><h3>🐉 十二生肖神獸殿堂（${PRICE.zodiac.ore * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('ore')} + ${PRICE.zodiac.gold * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('coin')}／尊，補到還沒有的屬性 8 折）</h3><div class="grid g3">${ZODIAC.map(z => { const own = comps.some(c => c.zid === z.id); return `<div class="compc"><div style="font-size:40px">${z.em}</div><div class="b">${z.name}</div><div class="xs">${z.pas}</div>${own ? '<span class="chip e">已締結</span>' : `<button class="btn sm" style="margin-top:6px" data-act="doSummon" data-a="${z.id}" ${full ? 'disabled' : ''}>締結契約</button>`}</div>`; }).join('')}</div></div>`;
 };
 const meSt = () => studentById(SES.studentId);
 ACT.setActive = el => run(() => { const st = meSt(); st.activeId = el.dataset.a; touch(st); audit('ACTIVE', tagS(st)); }, '已更換主戰夥伴');
 ACT.doEvolve = async el => { const st = meSt(), c = compOf(st, el.dataset.a), cost = evolveCost(c); if (!await confirmBox(`將 ${compDef(c).name} 進化為 ${c.stage + 1} 年級形態？\n消耗 ${cost.ore} 礦石 + ${cost.gold} 金幣（先用進化金庫，不足再用個人庫存）`)) return; run(() => evolve(st, c), '⬆️ 進化成功！'); };
 ACT.doShiny = async el => { const st = meSt(), c = compOf(st, el.dataset.a); if (!await confirmBox(`覺醒 ${compDef(c).name} 的黃金閃光形態？\n消耗 ${PRICE.shiny.ore} 礦石 + ${PRICE.shiny.gold} 金幣`)) return; run(() => shiny(st, c), '✨ 黃金閃光覺醒！'); };
-ACT.doHatch = async el => { const st = meSt(); if (!await confirmBox(`孵化「${LINES[el.dataset.a].name}」的蛋？\n消耗 ${PRICE.hatch.ore} 礦石 + ${PRICE.hatch.gold} 金幣`)) return; run(() => hatchZoo(st, el.dataset.a), '🥚 新夥伴加入圖鑑'); };
-ACT.doSummon = async el => { const st = meSt(), z = ZODIAC.find(x => x.id === el.dataset.a); if (!await confirmBox(`與神獸「${z.name}」締結契約？\n消耗 ${PRICE.zodiac.ore} 礦石 + ${PRICE.zodiac.gold} 金幣`)) return; run(() => summon(st, z.id), '🐉 契約成立'); };
+ACT.doHatch = async el => { const st = meSt(); if (!await confirmBox(`孵化「${LINES[el.dataset.a].name}」的蛋？\n消耗 ${newCompCost(st, 'zoo', el.dataset.a).ore} 礦石 + ${newCompCost(st, 'zoo', el.dataset.a).gold} 金幣${newCompCost(st, 'zoo', el.dataset.a).disc ? '（補齊新屬性 8 折）' : ''}`)) return; run(() => hatchZoo(st, el.dataset.a), '🥚 新夥伴加入圖鑑'); };
+ACT.doSummon = async el => { const st = meSt(), z = ZODIAC.find(x => x.id === el.dataset.a); if (!await confirmBox(`與神獸「${z.name}」締結契約？\n消耗 ${newCompCost(st, 'zodiac', z.id).ore} 礦石 + ${newCompCost(st, 'zodiac', z.id).gold} 金幣${newCompCost(st, 'zodiac', z.id).disc ? '（補齊新屬性 8 折）' : ''}`)) return; run(() => summon(st, z.id), '🐉 契約成立'); };
 
 /* ---------- 學生：修煉（線上 108 課綱練習） ---------- */
 VIEWS.student.quiz = st => {
