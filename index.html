@@ -2196,9 +2196,10 @@ const ghostPool = st => classStudents(st.classId).filter(s => s.id !== st.id && 
 function pickGhost(st, targetSid) {   // targetSid：學生指定要挑戰哪位同學的影子（只借用外觀與夥伴；強度仍依挑戰者自己的程度，所以挑誰都一樣公平）
   const me = activeComp(st), my = compStars(me).star;
   const pool = ghostPool(st), pick = targetSid && pool.find(x => x.id === targetSid);
-  if (pool.length) { const s = pick || pool[Math.floor(Math.random() * pool.length)], c = s.companions.find(c => c.id === s.activeId); return { c, star: clamp(my + [-1, 0, 1][Math.floor(Math.random() * 3)], 1, 5) }; }
+  if (pool.length) { const s = pick || pool[Math.floor(Math.random() * pool.length)], c = s.companions.find(c => c.id === s.activeId), rs = () => clamp(my + [-1, 0, 1][Math.floor(Math.random() * 3)], 1, 5); return { c, star: rs(), team: (s.companions || []).slice(0, 3).map(x => ({ c: x, star: rs() })) }; }
   const line = Object.keys(LINES)[Math.floor(Math.random() * 5)];
-  return { c: { kind: 'zoo', line, stage: me.kind === 'zoo' ? me.stage : 8, id: 'dummy' }, star: my };
+  const keys = shuffle(Object.keys(LINES)).slice(0, 3), mk = l => ({ c: { kind: 'zoo', line: l, stage: me.kind === 'zoo' ? me.stage : 8, id: 'dummy' + l }, star: my });
+  return { c: mk(line).c, star: my, team: keys.map(mk) };
 }
 function ghostAcc(st) {   // 影子的正確率＝挑戰者近期練習正確率 ±10%（讓對戰勢均力敵）
   const at = DB.attempts.filter(a => a.studentId === st.id).slice(-5), n = at.reduce((s, a) => s + a.n, 0), ok = at.reduce((s, a) => s + a.correct, 0);
@@ -2259,7 +2260,7 @@ const GAME_CONFIG = {
   OPENING_DICE_MAX_REROLL: 3, OPENING_SIDE_SELECTION_WINDOW_SEC: 10, SWAP_SIDES_EACH_ROUND: true,
   RECONNECT_GRACE_SEC: 15, IDLE_WARNING_QUESTION_COUNT: 2, IDLE_FORFEIT_QUESTION_COUNT: 3,
   MIN_POOL_QUESTIONS: 20, QUESTIONS_PER_ROUND_SLOT: 24,
-  ELEM_ADV: 1.05, ELEM_DIS: .95, PARTNER_STAT_CAP: .05,
+  ELEM_ADV: 1.2, ELEM_DIS: .85, PARTNER_STAT_CAP: .05, TEAM_E0: 60, TEAM_PICK_SEC: 20,   // 隊伍賽：每局起始能量 60（縮短每局長度）、選夥伴限時
   TOURNAMENT_MIN_PLAYERS: 4, TOURNAMENT_MAX_PLAYERS: 32, DEFAULT_BEST_OF: 3
 };
 const DC = GAME_CONFIG, DJ = ['P', 'G', 'W', 'M'], DJN = { P: 'Perfect', G: 'Good', W: 'Weak', M: 'Miss' };
@@ -2346,6 +2347,12 @@ function duelJudge(pos, center) { const d = Math.abs(pos - center); return d <= 
 
 /* ---------- 整場重播 ---------- */
 const duelSides = (side0, r) => DC.SWAP_SIDES_EACH_ROUND && (r - 1) % 2 === 1 ? [side0[1], side0[0]] : side0.slice();
+function duelTeamFighters(m, r, cid) {
+  const st = studentById(m.p1), c = st && compOf(st, cid), gi = m.team.gp[(r - 1) % m.team.gp.length], g = m.team.gh[gi];
+  return [c ? mkFighter(c, st.name) : null, g ? mkFighter(g.c, '影子・' + compDef(g.c).name, g.star) : null];
+}
+const teamUsed = (m, S) => (S.rounds || []).map((x, i) => ((duelRows(m)[0] || {}).ev || {})['pk.' + (i + 1)]).filter(Boolean).map(e => e.c);
+function teamFree(m, S) { const st = studentById(m.p1), all = (st.companions || []).map(c => c.id), used = teamUsed(m, S), fr = all.filter(id => !used.includes(id)); return fr.length ? fr : all; }
 function duelFighters(m, rows) {
   const mk = i => { const sid = i ? m.p2 : m.p1, st = studentById(sid), cc = m.ghost && i === 1 ? m.gc : null; if (cc) return mkFighter(cc.c, cc.name, cc.star); const c = st && compOf(st, (((rows[i] || {}).ev || {}).pick || {}).c); return c ? mkFighter(c, st.name) : null; };
   return [mk(0), mk(1)];
@@ -2372,12 +2379,20 @@ function duelSim(m, rows, opt = {}) {
     S.side0 = S.chooser === 0 ? [sd.s, sd.s === 'L' ? 'R' : 'L'] : [sd.s === 'L' ? 'R' : 'L', sd.s];
   }
   // 選夥伴（盲選，整場一次）
+  if (!m.team) {
   const pk = have('pick'); if (!pk[0] || !pk[1]) return fin(waitFor('pick', pk, { key: 'pick', val: { c: '' } }));
   S.f = opt.f || duelFighters(m, rows); if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; return fin(); }
   if (!opt.noBalance) { balanceFighters(S.f[0], S.f[1], DC.PARTNER_STAT_CAP); }
+  }
   const nQ = m.qs.length;
   for (let r = 1; ; r++) {
     const R = duelNewRound(); S.R = R; S.r = r; S.sides = duelSides(S.side0, r);
+    if (m.team) {   // 隊伍賽（影子）：每局開始前，玩家從自己的夥伴中選 1 隻（同一隻整場只能出一次）；影子依預排的順序出場
+      const pkk = have('pk.' + r); if (!pkk[0]) return fin(waitFor('pick', [undefined, 1], { key: 'pk.' + r, val: { c: '' } }));
+      S.f = duelTeamFighters(m, r, pkk[0].c); if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; S.wait = [{ who: 0, key: 'pk.' + r, def: { c: '' } }]; return fin(); }
+      if (!opt.noBalance) balanceFighters(S.f[0], S.f[1], DC.PARTNER_STAT_CAP);
+      R.e = [DC.TEAM_E0, DC.TEAM_E0];
+    }
     for (let n = 0; ; n++) {
       const K = r + '.' + n; S.n = n; S.K = K; S.A = null; S.canSp = ''; S.hold = [false, false]; S.q = null;
       const rd = have(K + '.rd'); if (!rd[0] || !rd[1] || !T(rd[0]) || !T(rd[1])) { S.stage = S.last && S.last.r === r ? 'expl' : S.last && S.last.r < r ? 'roundEnd' : 'rd'; S.wait = [0, 1].filter(i => !rd[i]).map(i => ({ who: i, key: K + '.rd', def: {} })); S.qStart = 0; return fin(); }
@@ -2770,6 +2785,7 @@ const duelT = e => duelEvT(e, true);
 /* ---------- 自動事件（計時／確認；兩台裝置各自替自己的選手寫）---------- */
 function duelAuto(m, i, S) {
   if (m.paused || S.done) return false; let w = false; const mine = S.wait.some(x => x.who === i), ev = (duelRows(m)[i] || {}).ev || {};
+  if (S.stage === 'pick' && m.team && mine) { const key = S.wait.find(x => x.who === i).key; m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()); if (Date.now() - t0 >= DC.TEAM_PICK_SEC * 1000) return duelPut(m, i, key, { c: teamFree(m, S)[0] }); return false; }
   if (S.stage === 'dice' && mine) return duelPut(m, i, S.wait.find(x => x.who === i).key, {});
   if (S.stage === 'fate' && mine) return duelPut(m, i, S.wait.find(x => x.who === i).key, {});
   if (S.stage === 'side' && mine && dEl(m, S.tMax - DC.OPENING_SIDE_SELECTION_WINDOW_SEC * 1000) >= DC.OPENING_SIDE_SELECTION_WINDOW_SEC * 1000) return duelPut(m, i, 'side', { s: 'auto' });
@@ -3164,12 +3180,13 @@ ACT.btStart = () => {
   const st = meSt(), c = activeComp(st); if (!c) return toast('請先孵化主戰夥伴', 'err');
   if (battleStats(st.id).today >= BT_MAXDAY) return toast(`今天已打滿 ${BT_MAXDAY} 場，明天再來！`, 'err');
   if (!taughtUnits(st.classId, st.grade).length) return toast('老師還沒設定這個班的學習進度，請先請老師設定', 'err');
-  const pq = arPickQs(st.classId, st.grade, 1); if (!pq) return toast('已教單元的題目還不夠，請老師多開放幾個單元', 'err');
+  const team = (st.companions || []).length >= 2, pq = arPickQs(st.classId, st.grade, team ? 3 : 1); if (!pq) return toast('已教單元的題目還不夠，請老師多開放幾個單元', 'err');
   const g = pickGhost(st, $('#btOpp')?.value || ''), id = `GH_${st.id}_${Date.now()}`;
-  const m = { id, ghost: true, bo: 1, classId: st.classId, p1: st.id, p2: 'ghost', qs: pq.qs, keys: pq.keys, gc: { c: g.c, star: g.star, name: '影子・' + compDef(g.c).name }, pauses: [], paused: false };
+  const m = { id, ghost: true, bo: team ? 3 : 1, classId: st.classId, p1: st.id, p2: 'ghost', qs: pq.qs, keys: pq.keys, gc: { c: g.c, star: g.star, name: '影子・' + compDef(g.c).name }, pauses: [], paused: false };
+  if (team) { const gh = (g.team && g.team.length ? g.team : [{ c: g.c, star: g.star }]); m.team = { gh, gp: shuffle(gh.map((_, i) => i)) }; m.gc.name = '影子隊伍'; }
   UI.gh = { m, rows: [null, null], plan: {}, gp: ghostAcc(st), paid: false, exp: 0, title: '' };
-  duelEnsure(m, 0).ev.pick = { c: c.id, lc: svNow() }; duelEnsure(m, 1).ev.pick = { c: 'g', lc: svNow() };
-  duelEnsure(m, 0).ev['1.0.rd'] = { lc: svNow() }; arLoop(); render();
+  if (!team) { duelEnsure(m, 0).ev.pick = { c: c.id, lc: svNow() }; duelEnsure(m, 1).ev.pick = { c: 'g', lc: svNow() }; duelEnsure(m, 0).ev['1.0.rd'] = { lc: svNow() }; }
+  arLoop(); render();
 };
 function ghFinish() {
   const G = UI.gh, m = G.m, S = duelSimOf(m), st = meSt(); if (!S.done || G.paid) return; G.paid = true;
@@ -3179,9 +3196,22 @@ function ghFinish() {
   run(() => { const tx = grantExp(st, amt, `自由對戰：${win ? '勝' : '敗'}（${m.gc.name}）`, `FB:${st.id}:${date}:${n}`, { date, battle: 'free', win, n, wu: wu.join('|'), tm: tm.join('|'), ...(G.aw ? { aw: G.aw, as: G.as } : {}), ...(title ? { title } : {}) }, `FB_${st.id}_${date}_${n}`); if (tx) { G.exp = amt; G.title = title; } });
 }
 ACT.btDone = () => { UI.gh = null; render(); };
+function teamPickView(st, m, S) {
+  const r = S.wait.length ? +String(S.wait[0].key).slice(3) : S.r, free = teamFree(m, S), used = teamUsed(m, S), key = 'pk.' + r;
+  m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()), left = Math.max(0, DC.TEAM_PICK_SEC - Math.floor((Date.now() - t0) / 1000));
+  const mini = (c, star, tag) => { const d = compDef(c); return `<div class="compc" style="min-width:92px">${petBox(c)}<div class="b sm">${esc(d.name)}</div><div class="xs mut">${elemChip(c)}${c.kind === 'zoo' ? ' ' + c.stage + ' 年級' : ''}</div>${star ? `<div class="xs">${'★'.repeat(star)}</div>` : ''}${tag || ''}</div>`; };
+  const gUsed = (S.rounds || []).map((x, i) => m.team.gp[i % m.team.gp.length]);
+  return `<div class="card"><h3>🛡️ 隊伍預覽・第 ${r} 局</h3><div class="xs mut">三局兩勝，每局從你的夥伴選 1 隻出戰，<b>同一隻整場只能出一次</b>。影子也是每局換一隻，順序你看不到。限時 ${left} 秒，沒選會自動幫你選。</div>
+  <div class="xs b" style="margin-top:8px">對手：${esc(m.gc.name)}（五行相剋：被你剋的對手傷害 ×${DC.ELEM_ADV}，被對手剋你 ×${DC.ELEM_DIS}）</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">${m.team.gh.map((g, i) => mini(g.c, g.star, gUsed.includes(i) ? '<span class="chip">已出戰</span>' : '')).join('')}</div>
+  <div class="xs b" style="margin-top:10px">你的隊伍（目前 ${S.wins[0]}：${S.wins[1]}）</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">${(st.companions || []).map(c => { const u = used.includes(c.id), ok = free.includes(c.id); return `<div>${mini(c, compStars(c).star, u ? '<span class="chip">已出戰</span>' : '')}<button class="btn sm pri" data-act="btTeamPick" data-a="${c.id}" ${ok ? '' : 'disabled'}>出戰</button></div>`; }).join('')}</div></div>`;
+}
+ACT.btTeamPick = el => { const G = UI.gh; if (!G) return; const m = G.m, S = duelSimOf(m); if (S.stage !== 'pick' || !m.team) return; const w = S.wait.find(x => x.who === 0); if (!w || !teamFree(m, S).includes(el.dataset.a)) return; duelPut(m, 0, w.key, { c: el.dataset.a }); render(); };
 function ghView(st) {
   const G = UI.gh, m = G.m, S = duelSimOf(m);
   let end = '';
+  if (m.team && S.stage === 'pick' && !S.done) return teamPickView(st, m, S);
   if (S.done) { G.doneAt = G.doneAt || Date.now(); if (Date.now() - G.doneAt < RM_END_HOLD) { if (!G._t) G._t = setTimeout(() => { G._t = 0; render(); }, RM_END_HOLD - (Date.now() - G.doneAt) + 100); return arHead(m, S, 0) + (S.last ? arReveal(m, S, S.last, 0) : '') + `<div class="card" style="text-align:center"><b>🏁 對戰結束！</b><div class="xs mut">結果馬上出來…</div></div>`; } }
   if (S.done) { const win = S.winner === 0; end = `<div class="card" style="text-align:center"><div style="font-size:48px">${win ? '🏆' : '🛡️'}</div><h2 style="margin:6px 0;color:${win ? 'var(--amber)' : 'var(--sky)'}">${win ? '勝利！' : '這場惜敗，下次再來'}</h2><div class="xs mut">${arHow[S.rounds[0].how] || ''}</div>${G.exp ? `<div class="pos b" style="font-size:26px">+${G.exp} EXP</div><div class="xs mut">已灌注給主戰夥伴</div>` : `<div class="xs mut">${battleStats(st.id).today >= BT_MAXDAY ? '今天的場次已滿，這場不計 EXP' : '結算中…'}</div>`}${G.title ? `<div class="chip e" style="margin-top:8px">🎖️ 獲得稱號：${esc(G.title)}</div>` : ''}<button class="btn pri" style="width:100%;margin-top:12px" data-act="btDone">回競技場</button></div>`; }
   return arHead(m, S, 0) + (S.done ? end : arPanel(m, S, 0) + (S.stage === 'q' ? '' : AWAY_NOTE));
@@ -3255,7 +3285,7 @@ VIEWS.student.home = st => arBanner(st) + _homeS3(st);
 /* ---------- 迴圈：自動事件、計時顯示、掃描條動畫、同步 ---------- */
 let _arT = 0, _arN = 0, _arRaf = 0, _arSig = '';
 function arWanted() { if (!SES) return false; if (SES.role === 'teacher') return DB.classes.some(c => arLive(c.id)); const st = meSt(); return !!UI.gh || (!!st && (!!arMy(st) || rmLobbyOn(st))); }
-const arSig = (m, S) => [S.stage, S.K, S.hist.length, S.wins.join(), S.wait.map(x => x.who + x.key).join(), S.done, m.paused, S.dice.length, S.fate.length, S.rounds.length, S.qStart ? Math.floor(Math.max(0, dEl(m, S.qStart)) / 1000) : '', S.stage === 'q' || S.stage === 'sc' || S.stage === 'sp' || S.stage === 'side' ? Math.floor(Math.abs(dEl(m, S.stage === 'sc' ? S.scStart : S.stage === 'sp' ? S.spStart : S.qStart || 0)) / 1000) : ''].join('|');
+const arSig = (m, S) => [S.stage === 'pick' && m.team ? Math.floor(Date.now() / 1000) : '', S.stage, S.K, S.hist.length, S.wins.join(), S.wait.map(x => x.who + x.key).join(), S.done, m.paused, S.dice.length, S.fate.length, S.rounds.length, S.qStart ? Math.floor(Math.max(0, dEl(m, S.qStart)) / 1000) : '', S.stage === 'q' || S.stage === 'sc' || S.stage === 'sp' || S.stage === 'side' ? Math.floor(Math.abs(dEl(m, S.stage === 'sc' ? S.scStart : S.stage === 'sp' ? S.spStart : S.qStart || 0)) / 1000) : ''].join('|');
 function arScanAnim() {
   cancelAnimationFrame(_arRaf); const mk = document.getElementById('scMk'); if (!mk) return;
   const [mm] = arMeIdx(); if (!mm) return;
