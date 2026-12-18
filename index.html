@@ -260,7 +260,7 @@ const cx = n => `<svg class="cx" viewBox="0 0 24 24" aria-hidden="true">${CXS[n]
 
 /* ---------- 遊戲常數（全部集中，方便調整） ---------- */
 const STAR_TH = [0, 150, 380, 680, 1000];                      // 1~5 星 EXP 門檻
-const PRICE = { evolve: { 7: { ore: 140, gold: 100 }, 8: { ore: 240, gold: 180 } }, hatch: { ore: 60, gold: 50 }, shiny: { ore: 210, gold: 150 }, zodiac: { ore: 190, gold: 130 } };
+const PRICE = { evolve: { 7: { ore: 120, gold: 800 }, 8: { ore: 180, gold: 1200 } }, hatch: { ore: 45, gold: 300 }, shiny: { ore: 150, gold: 900 }, zodiac: { ore: 135, gold: 800 } };
 const MAX_COMP = 3;
 /* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
 const PET_ART = Object.fromEntries(['mine', 'collect', 'guard', 'wisdom', 'water'].map(k => [k, [1, 2, 3].map(n => `img/${k}_${n}.webp`)]));
@@ -3190,7 +3190,7 @@ ACT.btStart = () => {
 };
 function ghFinish() {
   const G = UI.gh, m = G.m, S = duelSimOf(m), st = meSt(); if (!S.done || G.paid) return; G.paid = true;
-  const win = S.winner === 0, cfg = settings(), date = today(), n = battleStats(st.id).today + 1, amt = clamp(win ? (cfg.battleWin ?? 30) : (cfg.battleLose ?? 10), 0, 60), wins = battleStats(st.id).w + (win ? 1 : 0), title = win && wins === 10 ? '常勝將軍' : '';
+  const win = S.winner === 0, cfg = settings(), date = today(), n = battleStats(st.id).today + 1, amt = clamp(Math.round((win ? (cfg.battleWin ?? 30) : (cfg.battleLose ?? 10)) * (m.team ? 1.5 : 1)), 0, 60), wins = battleStats(st.id).w + (win ? 1 : 0), title = win && wins === 10 ? '常勝將軍' : '';
   const wu = S.hist.filter(h => !h.A.valid[0] && h.att[0].length).map(h => h.q.unit), tm = S.hist.filter(h => h.A.valid[0]).map(h => `${h.q.difficulty || 2}:${Math.round(h.A.tc[0] / 1000)}`);
   if (n > BT_MAXDAY) return;
   run(() => { const tx = grantExp(st, amt, `自由對戰：${win ? '勝' : '敗'}（${m.gc.name}）`, `FB:${st.id}:${date}:${n}`, { date, battle: 'free', win, n, wu: wu.join('|'), tm: tm.join('|'), ...(G.aw ? { aw: G.aw, as: G.as } : {}), ...(title ? { title } : {}) }, `FB_${st.id}_${date}_${n}`); if (tx) { G.exp = amt; G.title = title; } });
