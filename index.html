@@ -258,7 +258,7 @@ const cx = n => `<svg class="cx" viewBox="0 0 24 24" aria-hidden="true">${CXS[n]
 
 /* ---------- 遊戲常數（全部集中，方便調整） ---------- */
 const STAR_TH = [0, 150, 380, 680, 1000];                      // 1~5 星 EXP 門檻
-const PRICE = { evolve: { 7: { ore: 140, gold: 100 }, 8: { ore: 240, gold: 180 } }, hatch: { ore: 100, gold: 80 }, shiny: { ore: 350, gold: 250 }, zodiac: { ore: 320, gold: 220 } };
+const PRICE = { evolve: { 7: { ore: 140, gold: 100 }, 8: { ore: 240, gold: 180 } }, hatch: { ore: 60, gold: 50 }, shiny: { ore: 210, gold: 150 }, zodiac: { ore: 190, gold: 130 } };
 const MAX_COMP = 3;
 /* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
 const PET_ART = Object.fromEntries(['mine', 'collect', 'guard', 'wisdom', 'water'].map(k => [k, [1, 2, 3].map(n => `img/${k}_${n}.webp`)]));
