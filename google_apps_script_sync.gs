@@ -211,8 +211,8 @@ function studentRule_(ctx, maps, st, t, o, row) {
       if (['QUIZ', 'DAILY', 'EVENT', 'SPEND', 'EXP'].indexOf(k) < 0) return bad('學生不可寫入此類交易');
       if (k === 'SPEND') { if (amt > 0) return bad('支出需為負數'); if (!((ak === 's' && aid === sid) || (ak === 'g' && aid === me.gid))) return bad('非本人帳戶'); return { ok: true }; }
       if (amt < 0 || amt > STUDENT_CAP[k]) return bad('金額超出上限');
-      if (k === 'EXP' && String(o.refKey || '').indexOf('FB:') === 0) {   // 自由對戰：每人每日最多 3 場（交易 id 含場次，後端不允許重複 id）
-        const m = /^FB_(.+)_(\d{4}-\d{2}-\d{2})_([123])$/.exec(String(o.id || ''));
+      if (k === 'EXP' && String(o.refKey || '').indexOf('FB:') === 0) {   // 自由對戰：每人每日最多 5 場（交易 id 含場次，後端不允許重複 id）
+        const m = /^FB_(.+)_(\d{4}-\d{2}-\d{2})_([1-5])$/.exec(String(o.id || ''));
         if (!m || m[1] !== sid || o.refKey !== 'FB:' + sid + ':' + m[2] + ':' + m[3]) return bad('對戰紀錄格式不符');
         const ms = 86400000, now = Date.now(), ok = [0, -1, 1].some(function (d) { return Utilities.formatDate(new Date(now + d * ms), 'Asia/Taipei', 'yyyy-MM-dd') === m[2]; });
         if (!ok) return bad('對戰日期不符');
