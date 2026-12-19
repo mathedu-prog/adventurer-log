@@ -91,6 +91,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 /* 夥伴 */
 .pet{font-size:64px;line-height:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6));display:inline-block;animation:bob 8s ease-in-out infinite}
 .pet .pimg{width:auto;display:block;max-width:100%}
+.bsMon{display:inline-block;transition:filter .3s}
+.bsMon.rage{filter:drop-shadow(0 0 10px #ef4444) drop-shadow(0 0 22px #b91c1c);animation:bsRage 1.1s ease-in-out infinite}
+@keyframes bsRage{0%,100%{transform:scale(1.25) rotate(-2deg)}50%{transform:scale(1.4) rotate(2deg)}}
+.bsMon.ko{filter:grayscale(1) brightness(.6);transform:rotate(80deg) scale(.8);opacity:.55}
+.bsRageV{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:30;box-shadow:inset 0 0 90px 24px rgba(239,68,68,.55);animation:bsVig 1.4s ease-in-out infinite}
+@keyframes bsVig{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bsMon.rage,.bsRageV{animation:none}}
 .pet.mid{filter:drop-shadow(0 0 10px #7dd3fc) drop-shadow(0 0 4px #a78bfa)}
 .pet.mid.shiny{filter:drop-shadow(0 0 12px #fbbf24) drop-shadow(0 0 8px #7dd3fc) saturate(1.4) brightness(1.1)}
 .pet.shiny{filter:drop-shadow(0 0 12px #fbbf24) saturate(1.5) hue-rotate(-10deg) brightness(1.15)}
@@ -2586,7 +2593,8 @@ function bossAutoClaim() {   // 戰鬥結束後自動領取 EXP（refKey 防重�
 const bossBar = (label, pct, col, txt) => `<div class="row xs" style="margin-top:6px"><b>${label}</b><span class="sp"></span><span>${txt}</span></div><div class="bar" style="height:14px"><i style="width:${clamp(pct, 0, 100)}%;background:${col}"></i></div>`;
 function bossHead(r, big) {
   const S = bossState(r), left = r.status === 'ended' ? 0 : bossLeft(r) / 1000, fs = big ? 'font-size:38px' : 'font-size:30px';
-  return `<div class="row" style="gap:12px"><span style="${fs}">${r.em}</span><div class="sp"><div class="b" style="${big ? 'font-size:22px' : ''}">${esc(r.name)} <span class="chip" style="border-color:${ELEM[r.elem].c};color:${ELEM[r.elem].c}">${cx(r.elem)} ${r.elem}</span> ${r.status === 'paused' ? '<span class="chip a">⏸ 暫停中</span>' : ''}${r.status === 'ended' ? `<span class="chip ${r.win ? 'e' : 'r'}">${r.win ? '已打倒' : '未能打倒'}</span>` : ''}</div>
+  const mc = (S.morale <= 0 && r.status !== 'ended' && S.hp > 0 ? ' rage' : '') + (S.hp <= 0 ? ' ko' : '');
+  return `${mc.includes('rage') ? '<div class="bsRageV"></div>' : ''}<div class="row" style="gap:12px"><span id="bsMon" class="bsMon${mc}" style="${fs}">${r.em}</span><div class="sp"><div class="b" style="${big ? 'font-size:22px' : ''}">${esc(r.name)} <span class="chip" style="border-color:${ELEM[r.elem].c};color:${ELEM[r.elem].c}">${cx(r.elem)} ${r.elem}</span> ${r.status === 'paused' ? '<span class="chip a">⏸ 暫停中</span>' : ''}${r.status === 'ended' ? `<span class="chip ${r.win ? 'e' : 'r'}">${r.win ? '已打倒' : '未能打倒'}</span>` : ''}</div>
   <div class="xs mut">${r.status === 'ended' ? '戰鬥結束' : '剩餘時間 <b id="bgT" style="font-size:' + (big ? 22 : 15) + 'px;color:var(--amber)">' + mmss(left) + '</b>'}</div></div></div>
   ${bossBar('怪物生命', S.hp / r.hpMax * 100, 'var(--red)', `${S.hp} / ${r.hpMax}`)}
   ${bossBar('全班士氣' + (S.morale <= 0 ? '（怪物狂暴，全班傷害 ×0.8）' : S.morale >= 70 ? '（士氣高昂，全班傷害 ×1.05）' : ''), S.morale, S.morale >= 70 ? 'var(--emer)' : S.morale > 30 ? 'var(--amber)' : 'var(--red)', Math.round(S.morale) + ' / 100')}`;
@@ -3457,6 +3465,42 @@ function sndBossWatch() {
   } catch (e) { }
 }
 setInterval(sndBossWatch, 1000);
+
+/* ===== 全班怪物特效：受擊抖動＋傷害數字、全班連擊、擊倒爆炸／慶祝（狂暴畫面在 bossHead 以 CSS 呈現）===== */
+const fxB = {};
+FX.bossHit = (dm, d, big) => {
+  const m = document.getElementById('bsMon'); if (!m || !FX.on()) return; const b = m.getBoundingClientRect(); if (!b.width) return;
+  try { m.animate([{ transform: 'translateX(0)', filter: 'brightness(1)' }, { transform: 'translateX(-10px) scale(1.12)', filter: 'brightness(2.4)' }, { transform: 'translateX(8px)', filter: 'brightness(1.4)' }, { transform: 'translateX(0)', filter: 'brightness(1)' }], { duration: 300, easing: 'ease-out' }); } catch (e) { }
+  const x = b.left + b.width / 2 + (Math.random() * 60 - 30), y = b.top, col = d >= 3 ? '#fbbf24' : d === 2 ? '#fb923c' : '#fff', fs = (big ? 34 : 22) + d * (big ? 6 : 3);
+  const n = FX.node(`left:${x}px;top:${y}px;font:900 ${fs}px system-ui;color:${col};text-shadow:0 0 8px #000,0 2px 0 #000;transform:translate(-50%,0)`, [{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-18px) scale(1.15)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-70px) scale(1)', opacity: 0 }], 1100); n.textContent = '−' + dm;
+};
+FX.bossCombo = (n, big) => { if (!FX.on()) return; FX.banner(`🔥 全班連擊 ×${n}！`, n >= 8 ? '#f43f5e' : '#fb923c', n >= 8 ? '火力全開' : ''); if (big) FX.flash('#fb923c', 360); };
+FX.bossKo = big => {
+  const m = document.getElementById('bsMon'); if (!FX.on()) return; const b = m && m.getBoundingClientRect(), cx = b && b.width ? b.left + b.width / 2 : innerWidth / 2, cy = b && b.width ? b.top + b.height / 2 : innerHeight / 3;
+  FX.flash('#fff', 700); FX.shake(big ? 14 : 8); FX.banner('🏆 怪物被擊倒！', '#fbbf24', '全班辛苦了');
+  const cols = ['#fbbf24', '#ef4444', '#fb923c', '#fff'];
+  for (let i = 0; i < (big ? 36 : 22); i++) { const a = Math.random() * 6.283, r = 80 + Math.random() * (big ? 260 : 150); FX.node(`left:${cx}px;top:${cy}px;width:${6 + Math.random() * 8}px;height:${6 + Math.random() * 8}px;border-radius:50%;background:${cols[i % 4]};box-shadow:0 0 10px ${cols[i % 4]}`, [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px) scale(.2)`, opacity: 0 }], 900 + Math.random() * 400); }
+  const cc = ['#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#fff'];
+  for (let i = 0; i < (big ? 50 : 30); i++) { const x = Math.random() * innerWidth, dl = Math.random() * 900; FX.node(`left:${x}px;top:-20px;width:9px;height:14px;background:${cc[i % 5]}`, [{ transform: 'translateY(0) rotate(0)', opacity: 1 }, { transform: `translateY(${innerHeight + 40}px) rotate(${360 + Math.random() * 360}deg)`, opacity: .9 }], 2200 + Math.random() * 1200, dl); }
+};
+function fxBossWatch() {
+  try {
+    if (!SES || !document.getElementById('bsMon')) return; const cid = SES.role === 'teacher' ? curCls() : (meSt() || {}).classId; if (!cid) return;
+    const big = SES.role === 'teacher' && !!UI.bigBoss, r = bossRunsOf(cid).slice().sort((a, b) => b.startAt - a.startAt)[0]; if (!r) return;
+    const w = fxB[r.id] || (fxB[r.id] = { seen: {}, init: false, hits: [], ko: false, cb: 0, cbAt: 0 }), quiet = !w.init, S = bossState(r), mine = SES.role === 'student' ? (meSt() || {}).id : '';
+    for (const h of S.rows) {
+      const ts = h.ev && h.ev.ts || 0, was = w.seen[h.studentId] || 0; if (ts <= was) continue; w.seen[h.studentId] = ts;
+      if (quiet || now() - ts > 8000) continue;
+      FX.bossHit(h.ev.dm, h.ev.d, big); w.hits.push(now());
+    }
+    w.hits = w.hits.filter(t => now() - t < 5000);
+    if (S.hp > 0 && w.hits.length >= 3 && w.hits.length > w.cb && now() - w.cbAt > 2500 && [3, 5, 8, 12, 16].includes(w.hits.length)) { w.cb = w.hits.length; w.cbAt = now(); FX.bossCombo(w.hits.length, big); }
+    if (!w.hits.length) w.cb = 0;
+    if (!w.ko && S.hp <= 0) { w.ko = true; if (!quiet && now() - (r.endedAt || now()) < 60000) FX.bossKo(big); }
+    w.init = true;
+  } catch (e) { }
+}
+setInterval(fxBossWatch, 700);
 
 /* ---------- 音效控制介面 ---------- */
 ACT.sndTog = () => { const p = Snd.prefs(); p.on = !p.on; Snd.savePrefs(p); Snd.unlock(); if (p.on) Snd.play('S08', { force: false, mode: 'duel', big: SES && SES.role === 'teacher' }); render(); };
