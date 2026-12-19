@@ -22,11 +22,12 @@
   }
   function tile(name, fn) {
     if (TILES[name] !== undefined) return TILES[name];
-    atlas(); const i = tcount++; TILES[name] = i; const ox = (i % AC) * TS, oy = Math.floor(i / AC) * TS, id = atlasCx.createImageData(TS, TS);
+    TILEFN[name] = fn; atlas(); const i = tcount++; TILES[name] = i; const ox = (i % AC) * TS, oy = Math.floor(i / AC) * TS, id = atlasCx.createImageData(TS, TS);
     for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = fn(x, y), o = (y * TS + x) * 4; id.data[o] = c[0]; id.data[o + 1] = c[1]; id.data[o + 2] = c[2]; id.data[o + 3] = c.length > 3 ? c[3] : 255; }
     atlasCx.putImageData(id, ox, oy); if (ATLAS) ATLAS.needsUpdate = true; return i;
   }
-  const BL = [null], BID = {};
+  const BL = [null], BID = {}, TILEFN = {};
+  const tilePx = (n, x, y) => TILEFN[n](x, y);
   function def(n, t, s, b, o) { BID[n] = BL.length; BL.push(Object.assign({ n, t: TILES[t], s: TILES[s || t], b: TILES[b || s || t] }, o || {})); }
   let built = false;
   function build() {
@@ -58,6 +59,8 @@
       tile('roof' + i, (x, y) => { const row = y >> 2, off = (row % 2) * 4; let f = 1 + (hh(x, y, 30 + i) - .5) * .1; if (y % 4 === 3) f *= .72; else if ((x + off) % 8 === 0) f *= .86; return sh(rgb(c), f); });
       tile('wool' + i, NZ(c, .07, 40 + i));
     });
+    tile('snow', (x, y) => { const h = hh(x, y, 70); return h > .93 ? [255, 255, 255] : sh(rgb('#eef4fb'), .94 + h * .08 + (hh(x >> 1, y >> 1, 71) > .75 ? -.04 : 0)); });
+    tile('grass_snow_side', (x, y) => { const t = 5 + (hh(x, 0, 72) > .5 ? 1 : 0) + (hh(x, 1, 73) > .8 ? 1 : 0); return y < t ? tilePx('snow', x, y) : NZ('#8b5a3a', .3, 1)(x, y); });
     tile('woolw', NZ('#f4f4f2', .05, 50)); tile('woolk', NZ('#2d2f36', .1, 51));
     ['grass_top', 'grass_side', 'dirt', 'stone', 'sand', 'cobble', 'brick', 'plaster', 'quartz', 'planks'].forEach(n => def(n, n === 'grass_side' ? 'grass_top' : n, n === 'grass_top' ? 'grass_side' : n, n === 'grass_top' ? 'dirt' : n));
     BID.grass = BID.grass_top; delete BID.grass_top; delete BID.grass_side;
@@ -79,6 +82,21 @@
   const FD = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
   const FV = [[[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]];
   const FS = [1, .58, .86, .72, .93, .78];
+  /* 積雪：只改「畫出來的」方塊（碰撞、樹位置仍用原資料）；上方是空氣的方塊頂面換成雪 */
+  const SNV = {};
+  function snowCopy(G) {
+    const C = new Grid(); build();
+    const snowable = id => { const b = BL[id]; return b && !b.tr && !b.emit && !/^(door|wool[wk]$)/.test(b.n) && b.n !== 'quartz'; };
+    G.m.forEach((id, k) => {
+      let o = id;
+      if (snowable(id)) {
+        const x = (k & 511) - 256, z = ((k >> 9) & 511) - 256, y = (k >> 18) - 64, up = G.get(x, y + 1, z);
+        if (!up && !(/^leaves/.test(BL[id].n) && hh(x, z, 77) > .82)) { o = SNV[id] || (SNV[id] = (() => { const b = Object.assign({}, BL[id], { n: BL[id].n + '_sn', t: TILES.snow }); if (BL[id].n === 'grass_top' || id === BID.grass) b.s = TILES.grass_snow_side; BL.push(b); return BL.length - 1; })()); }
+      }
+      C.m.set(k, o);
+    });
+    return C;
+  }
   function meshOf(g, shadows) {
     const A = { p: [], u: [], c: [], i: [] }, Gl = { p: [], u: [], c: [], i: [] }, E = { p: [], u: [], c: [], i: [] };
     const W = TS * AC, e = .0004;
@@ -194,8 +212,10 @@
   const WXV = { sunny: { h: 1, s: 1, c: '#bfe3ee', a: 0, f: [170, 460] }, cloudy: { h: .92, s: .7, c: '#a9b4bc', a: .45, f: [140, 420] }, drizzle: { h: .85, s: .5, c: '#8e9ba6', a: .6, f: [110, 340] }, fog: { h: .95, s: .5, c: '#d0d7db', a: .75, f: [70, 250] }, storm: { h: .62, s: .3, c: '#566170', a: .75, f: [100, 320] }, wind: { h: 1, s: .95, c: '#b8d6df', a: .1, f: [170, 460] }, snow: { h: .98, s: .6, c: '#dde3e8', a: .6, f: [100, 330] } };
   const WX = { ver: 0, pick: 'auto', season: '', weather: '' };
   try { WX.pick = MS.getItem('mathIsles.season') || 'auto'; } catch (e) { }
+  const xmasWin = () => { try { const f = MS.getItem('mathIsles.xmas'); if (f === '0') return false; if (f === '1') return true; } catch (e) { } const d = new Date(), m = d.getMonth(), dd = d.getDate(); return (m === 11 && dd >= 19) || (m === 0 && dd <= 10); };   // 聖誕歌與大雪積雪期間 12/19–1/10
+  if (xmasWin()) WXV.snow = { h: .96, s: .5, c: '#dfe6ee', a: .7, f: [70, 260] };
   const autoSeason = () => { const m = new Date().getMonth() + 1; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; };
-  const rollWx = () => { const L = WXLIST[WX.season], w = WXW[WX.season]; let n = Math.random() * w.reduce((a, b) => a + b), i = 0; while (i < w.length - 1 && n > w[i]) { n -= w[i]; i++; } return L[i]; };
+  const rollWx = () => { if (xmasWin() && WX.season === 'winter' && Math.random() < .8) return 'snow'; const L = WXLIST[WX.season], w = WXW[WX.season]; let n = Math.random() * w.reduce((a, b) => a + b), i = 0; while (i < w.length - 1 && n > w[i]) { n -= w[i]; i++; } return L[i]; };
   WX.season = WX.pick === 'auto' ? autoSeason() : WX.pick; WX.weather = rollWx();
   let _glow; const glowTexture = () => { if (_glow) return _glow; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,225,150,.6)'); g.addColorStop(1, 'rgba(255,200,110,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return _glow = new T.CanvasTexture(c); };
   let _dot; const dotTexture = () => { if (_dot) return _dot; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.6, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill(); return _dot = new T.CanvasTexture(c); };
@@ -265,7 +285,7 @@
     { n: 'Silent Night', bl: 6, ch: [0, 0, 0, 0, 7, 7, 0, 0, 5, 5, 0, 0, 5, 5, 0, 0, 7, 7, 0, 0, 0, 7, 0, 0], m: [[[7,3],[9,1],[7,2]],[[4,6]],[[7,3],[9,1],[7,2]],[[4,6]],[[14,4],[14,2]],[[11,6]],[[12,4],[12,2]],[[7,6]],[[9,4],[9,2]],[[12,3],[11,1],[9,2]],[[7,3],[9,1],[7,2]],[[4,6]],[[9,4],[9,2]],[[12,3],[11,1],[9,2]],[[7,3],[9,1],[7,2]],[[4,6]],[[14,4],[14,2]],[[17,3],[14,1],[11,2]],[[12,6]],[[16,6]],[[12,2],[7,2],[4,2]],[[7,3],[5,1],[2,2]],[[0,6]],[[0,6]]] },
     { n: 'Joy to the World', bl: 16, dt: .15, pk: 4, ch: [0, 0, 7, 0, 0, 0, 7, 5, 7, 0], m: [[[12,4],[11,3],[9,1],[7,6],[5,2]],[[4,4],[2,4],[0,6],[7,2]],[[9,6],[9,2],[11,6],[11,2]],[[12,6],[12,2],[12,2],[11,2],[9,2],[7,2]],[[7,3],[5,1],[4,2],[12,2],[12,2],[11,2],[9,2],[7,2]],[[7,3],[5,1],[4,2],[4,2],[4,2],[4,2],[4,2],[4,1],[5,1]],[[7,6],[5,1],[4,1],[2,2],[2,2],[2,2],[2,1],[4,1]],[[5,6],[4,1],[2,1],[0,2],[12,4],[9,2]],[[7,3],[5,1],[4,2],[5,2],[4,4],[2,4]],[[0,8]]] }
   ];
-  AU.xmasSeason = function () { try { const f = MS.getItem('mathIsles.xmas'); if (f === '0') return false; if (f === '1') return true; } catch (e) { } const d = new Date(), m = d.getMonth(), dd = d.getDate(); return (m === 11 && dd >= 19) || (m === 0 && dd <= 10); };
+  AU.xmasSeason = xmasWin;
   AU.xmasOn = function () { let off = false; try { off = MS.getItem('mathIsles.xmasSong') === '0'; } catch (e) { } return !off && AU.xmasSeason(); };
   AU.xi = 0; AU.xst = 0;
   AU.xplay = function (t) {
@@ -339,7 +359,7 @@
         pa.needsUpdate = true; m.geometry.attributes.color.needsUpdate = true; });
     }
     /* 雨與飄落物 */
-    const RN = 900, FN = 650, rpos = new Float32Array(RN * 6), fpos = new Float32Array(FN * 3), fcol = new Float32Array(FN * 3), rs = [], fs = [], r2 = rng(33);
+    const RN = 900, FN = xmasWin() ? 1500 : 650, rpos = new Float32Array(RN * 6), fpos = new Float32Array(FN * 3), fcol = new Float32Array(FN * 3), rs = [], fs = [], r2 = rng(33);
     for (let i = 0; i < RN; i++) rs.push({ u: r2(), v: r2(), w: r2(), s: .8 + r2() * .4 });
     for (let i = 0; i < FN; i++) fs.push({ u: r2(), v: r2(), w: r2(), s: .7 + r2() * .6, ph: r2() * 6 });
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rpos, 3)); const rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: '#8fb4d6', transparent: true, opacity: .6, fog: false })); rain.frustumCulled = false; rain.visible = false; B.scene.add(rain);
@@ -486,7 +506,7 @@
       const tn = Math.round(({ A: 7, B: 6, C: 5, D: 4, E: 9, F: 5, T: 4 }[k] || 5) * Math.max(.8, R / 7.5)); let placed = 0, guard = 0;
       while (placed < tn && guard++ < 120) { const an = r() * PI * 2, d = 3 + r() * (R - 4), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (!inHex(x, z, R - 2) || hasOcc(occ, x, z, 2, 2)) continue; tree(G, x, z, r, k === 'E'); markOcc(occ, x, z, 2, 2, 0); placed++; }
       for (let q = 0; q < 2; q++) { let tries = 0, hx, hz; do { const an = r() * PI * 2, d = 3 + r() * (R - 5); hx = Math.round(Math.cos(an) * d); hz = Math.round(Math.sin(an) * d); } while ((!inHex(hx, hz, R - 3) || hasOcc(occ, hx, hz, 3, 3)) && tries++ < 30); if (tries < 30) { const c = cottage(3, ['plaster', 'planks'][q], ci === undefined ? 0 : ci); place(G, c.s, hx, hz, cardinal(-hx, -hz)); markOcc(occ, hx, hz, 3, 3, 0); } }
-      const mesh = meshOf(G, false); const g = new T.Group(); g.add(mesh); g.position.set(pos[o][0], 0, pos[o][1]); g.userData.ph = o * .9;
+      const mesh = meshOf(xmasWin() && MS.getItem('mathIsles.snowcover') !== '0' ? snowCopy(G) : G, false); const g = new T.Group(); g.add(mesh); g.position.set(pos[o][0], 0, pos[o][1]); g.userData.ph = o * .9;
       const pk = new T.Mesh(new T.CylinderGeometry(R + 1, R + 1, 10, 6), new T.MeshBasicMaterial({ visible: false })); pk.position.y = 2; pk.userData.id = o; g.add(pk); B.pick.push(pk);
       { const br = Math.max(0, 3.4 - SI.m), H = 3 + br * 6, cr = .8 + br * .4, col = t.ready ? '#fff3c0' : '#9aa6b2';
         const beam = new T.Mesh(new T.CylinderGeometry(.22 + br * .06, .5 + br * .12, H, 10, 1, true), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .3 + br * .08, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
@@ -620,7 +640,7 @@
       if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 2, 2)) continue; tree(G, x, z, r, opt.pink); markOcc(occ, x, z, 1, 1, 0); treeSpots.push([x, z]); tn++;
     }
     for (let q = 0; q < 16; q++) { const an = r() * PI * 2, d = 5 + r() * (RAD - 8), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 0, 0)) continue; G.set(x, 0, z, q % 3 ? BID.cobble : BID.hay); occ.add(x + ',' + z); }
-    const world = meshOf(G, true); B.scene.add(world); B.addGlows(G);
+    const world = meshOf(xmasWin() && MS.getItem('mathIsles.snowcover') !== '0' ? snowCopy(G) : G, true); B.scene.add(world); B.addGlows(G);
     /* 方塊聖誕樹獨立成一個網格，才能和擬真樹切換；碰撞仍用同一份方塊資料 */
     const wg = B.glows || [], tvp = new T.Group(); let tg = [];
     if (Gt.m.size) { B.addGlows(Gt); tg = B.glows || []; B.glows = wg.concat(tg); Gt.m.forEach((id, k) => G.m.set(k, id)); const tvi = meshOf(Gt, true); tvp.add(tvi); if (B.xmasAt) { tvp.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5); tvi.position.set(-B.xmasAt[0] - .5, 0, -B.xmasAt[1] - .5); } B.scene.add(tvp); }
