@@ -320,9 +320,10 @@
     }
   };
   /* 腳步聲：依腳下材質合成（草地沙沙、泥土悶悶、沙地細沙、石頭喀喀、木頭叩叩、水面啪沙） */
-  AU.FOOT = { grass: [1500, 'lowpass', .06, .10, 0], dirt: [650, 'lowpass', .08, .16, 95], sand: [3200, 'bandpass', .10, .08, 0], stone: [2600, 'highpass', .04, .13, 210], wood: [900, 'bandpass', .06, .13, 150], water: [1400, 'bandpass', .16, .11, 0] };
-  AU.foot = function (kind, vol) {
-    const x = AU.ctx; if (!x || !AU.want || !AU.noise) return; const P = AU.FOOT[kind] || AU.FOOT.grass, t = x.currentTime, v = vol || 1;
+  AU.FOOT = { snow: [2300, 'bandpass', .12, .13, 0], snow2: [4600, 'highpass', .06, .06, 0], grass: [1500, 'lowpass', .06, .10, 0], dirt: [650, 'lowpass', .08, .16, 95], sand: [3200, 'bandpass', .10, .08, 0], stone: [2600, 'highpass', .04, .13, 210], wood: [900, 'bandpass', .06, .13, 150], water: [1400, 'bandpass', .16, .11, 0] };
+  AU.foot = function (kind, vol, dly) {
+    const x = AU.ctx; if (!x || !AU.want || !AU.noise) return; const P = AU.FOOT[kind] || AU.FOOT.grass, t = x.currentTime + (dly || 0), v = vol || 1;
+    if (kind === 'snow' && !dly) AU.foot('snow2', v, .045);   // 踩雪：咯吱兩粒
     const s = x.createBufferSource(), f = x.createBiquadFilter(), g = x.createGain(); s.buffer = AU.noise; f.type = P[1]; f.frequency.value = P[0] * (.88 + Math.random() * .24); f.Q.value = P[1] === 'bandpass' ? 1.1 : .7;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(P[3] * v, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + P[2] + .05); s.connect(f); f.connect(g); g.connect(AU.master); s.start(t, Math.random() * 1.5); s.stop(t + P[2] + .12);
     if (P[4]) { const o = x.createOscillator(), og = x.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(P[4] * (.92 + Math.random() * .16), t); o.frequency.exponentialRampToValueAtTime(P[4] * .55, t + .08); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.12 * v, t + .005); og.gain.exponentialRampToValueAtTime(.0008, t + .1); o.connect(og); og.connect(AU.master); o.start(t); o.stop(t + .12); }
@@ -541,17 +542,19 @@
   /* =========================================================
      方塊學期島
      ========================================================= */
+  const ISLE_SCALE = { A: 1.2 };   // 島的半徑倍率（建築、樹大小不變，只拉開間距）
   function vlayout(cfg) {
+    const SC = ISLE_SCALE[cfg.K] || 1;
     const U = cfg.units, nc = cfg.chapters.length, W = 360 / nc, d2r = PI / 180, out = { units: [], sectors: [] };
     const bnd = []; for (let i = 0; i < nc; i++) bnd.push(i * W);
     const near = a => { let best = bnd[0], bd = 1e9; bnd.forEach(b => { const dd = Math.abs(((b - a + 540) % 360) - 180); if (dd < bd) { bd = dd; best = b; } }); return best; };
     const aT = near(270), aL = near(90);
-    out.tower = { x: Math.round(Math.cos(aT * d2r) * 7), z: Math.round(Math.sin(aT * d2r) * 7) }; out.lab = { x: Math.round(Math.cos(aL * d2r) * 7), z: Math.round(Math.sin(aL * d2r) * 7) };
+    out.tower = { x: Math.round(Math.cos(aT * d2r) * 7 * SC), z: Math.round(Math.sin(aT * d2r) * 7 * SC) }; out.lab = { x: Math.round(Math.cos(aL * d2r) * 7 * SC), z: Math.round(Math.sin(aL * d2r) * 7 * SC) };
     let gi = 0;
     for (let c = 0; c < nc; c++) {
       const idx = []; U.forEach((u, i) => { if (u.ch === c) idx.push(i); });
       const a0 = c * W, m = Math.min(9, W * .15), span = W - 2 * m, n = idx.length; out.sectors.push((a0 + W / 2) * d2r);
-      idx.forEach((ui, k) => { const an = (a0 + m + (k + .5) * span / n) * d2r, rr = (gi++ % 2) ? 16 : 11.5; out.units[ui] = { an, rr, ch: c }; });
+      idx.forEach((ui, k) => { const an = (a0 + m + (k + .5) * span / n) * d2r, rr = ((gi++ % 2) ? 16 : 11.5) * SC; out.units[ui] = { an, rr, ch: c }; });
     }
     return out;
   }
@@ -582,13 +585,14 @@
   }
   function visland(opt) {
     build();
-    const cfg = opt.cfg, U = U0(cfg), N = U.length, LAY = vlayout(cfg), r = rng(77), RAD = 21, isleCol = opt.col;
+    const cfg = opt.cfg, U = U0(cfg), N = U.length, LAY = vlayout(cfg), r = rng(77), SC = ISLE_SCALE[cfg.K] || 1, RAD = Math.round(21 * SC), isleCol = opt.col;
     function U0(c) { return c.units; }
     const B = new Base({ cls: 's3-isl', aria: cfg.name + ' 方塊島嶼', shadows: true, th: .55, ph: 1.0, d: 56, dMin: 18, dMax: 90, phMin: .4, phMax: 1.3, tg: [0, 0, 0], hintFull: '拖曳旋轉・雙指縮放・點建築看單元', fov: 40 });
     addWorld(B);
     { const pT = B.onTod; B.onTod = P => { if (pT) pT(P); if (B.skyNight) { B.scene.background.set('#0F172A'); B.scene.fog.color.set('#0F172A'); } }; }   // 夜空模式：不管天氣，天空都是深藍 #0F172A
-    B.onResize = function () { const vf = Math.tan(B.camera.fov * PI / 360), asp = B.w / B.h, d = Math.max(46 / (2 * vf * asp), 46 / (2 * vf)) * 1.22 + 4; if (!B._fit || Math.abs(B.rig.d - B.rig.home.d) < .05) B.rig.d = d; B._fit = 1; B.rig.home.d = d; B.rig.dMax = d * 1.5; B.rig.dMin = Math.min(16, d * .5); };
-    B.sun.shadow.camera.left = -34; B.sun.shadow.camera.right = 34; B.sun.shadow.camera.top = 34; B.sun.shadow.camera.bottom = -34; B.sun.shadow.mapSize.set(2048, 2048); B.sun.shadow.camera.updateProjectionMatrix(); B.setQuality(B.quality);
+    B.onResize = function () { const vf = Math.tan(B.camera.fov * PI / 360), asp = B.w / B.h, d = Math.max(46 * SC / (2 * vf * asp), 46 * SC / (2 * vf)) * 1.22 + 4; if (!B._fit || Math.abs(B.rig.d - B.rig.home.d) < .05) B.rig.d = d; B._fit = 1; B.rig.home.d = d; B.rig.dMax = d * 1.5; B.rig.dMin = Math.min(16, d * .5); };
+    B.sun.shadow.camera.left = -34 * SC; B.sun.shadow.camera.right = 34 * SC; B.sun.shadow.camera.top = 34 * SC; B.sun.shadow.camera.bottom = -34 * SC; B.sun.shadow.mapSize.set(2048, 2048); B.sun.shadow.camera.updateProjectionMatrix(); B.setQuality(B.quality);
+    const snowCover = xmasWin() && MS.getItem('mathIsles.snowcover') !== '0';
     const G = new Grid(), Gt = new Grid(), occ = new Set();
     /* 地形 */
     for (let i = -RAD - 3; i <= RAD + 3; i++) for (let j = -RAD - 3; j <= RAD + 3; j++) {
@@ -605,7 +609,7 @@
     for (let y = 0; y < 3; y++) G.set(0, y, 0, BID.quartz); G.set(0, 3, 0, BID.lamp);
     markOcc(occ, 0, 0, 4, 4, 0);
     /* 小徑 */
-    LAY.sectors.forEach(an => { for (let t = 4; t < 14; t += .5) { const x = Math.round(Math.cos(an) * t), z = Math.round(Math.sin(an) * t); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (Math.abs(i) + Math.abs(j) <= 1 && G.get(x + i, -1, z + j) === BID.grass) G.set(x + i, -1, z + j, BID.path); } });
+    LAY.sectors.forEach(an => { for (let t = 4; t < 14 * SC; t += .5) { const x = Math.round(Math.cos(an) * t), z = Math.round(Math.sin(an) * t); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (Math.abs(i) + Math.abs(j) <= 1 && G.get(x + i, -1, z + j) === BID.grass) G.set(x + i, -1, z + j, BID.path); } });
     /* 單元建築 */
     const tb = towerBig(Math.max(3, (cfg.floors || [1, 2, 3, 4, 5]).length), [0, 1, 2, 3, 4, 5]), lh = labHut();
     const tF = cardinal(-LAY.tower.x, -LAY.tower.z), lF = cardinal(-LAY.lab.x, -LAY.lab.z);
@@ -628,19 +632,19 @@
     });
     /* 主題地標 */
     if (cfg.K !== 'T') { const lm = landmark(cfg.K, false), hw = lm.res[2] + 1, hd = lm.res[3] + 1; let done = false;
-      for (let rr = 15; rr >= 12 && !done; rr--) for (let a = 0; a < 36 && !done; a++) { const an = a * PI / 18 + .3, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (hasOcc(occ, x, z, hw, hd) || Math.hypot(x, z) + Math.max(hw, hd) > RAD - 4) continue; place(G, lm.S, x, z, cardinal(-x, -z)); markOcc(occ, x, z, hw, hd, 0); done = true; } }
+      for (let rr = Math.round(15 * SC); rr >= Math.round(12 * SC) && !done; rr--) for (let a = 0; a < 36 && !done; a++) { const an = a * PI / 18 + .3, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (hasOcc(occ, x, z, hw, hd) || Math.hypot(x, z) + Math.max(hw, hd) > RAD - 4) continue; place(G, lm.S, x, z, cardinal(-x, -z)); markOcc(occ, x, z, hw, hd, 0); done = true; } }
     let xmasSlots = [];
     /* 海岸路燈與聖誕樹 */
-    { const nL = 20; for (let q = 0; q < nL; q++) { const an = q / nL * PI * 2 + .17, rr = RAD - 6.4, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 1, 1)) continue; G.set(x, 0, z, BID.fence); G.set(x, 1, z, BID.fence); G.set(x, 2, z, BID.lamp); markOcc(occ, x, z, 1, 1, 0); }
-      let done = !opt.xmas; for (const gap of [3, 2, 1]) for (let rr = 5; rr <= 17 && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, gap, gap)) continue; xmasSlots = xmasTree(Gt, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
+    { const nL = Math.round(20 * SC); for (let q = 0; q < nL; q++) { const an = q / nL * PI * 2 + .17, rr = RAD - 6.4, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 1, 1)) continue; G.set(x, 0, z, BID.fence); G.set(x, 1, z, BID.fence); G.set(x, 2, z, BID.lamp); markOcc(occ, x, z, 1, 1, 0); }
+      let done = !opt.xmas; for (const gap of [3, 2, 1]) for (let rr = 5; rr <= Math.round(17 * SC) && !done; rr++) for (let a = 0; a < 72 && !done; a++) { const an = a * PI / 36 + .5, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, gap, gap)) continue; xmasSlots = xmasTree(Gt, x, z, cfg.K); markOcc(occ, x, z, 3, 3, 1); done = true; B.xmasAt = [x, z]; } }
     /* 樹與裝飾 */
     let tn = 0, guard = 0; const treeSpots = [];
-    while (tn < 48 && guard++ < 900) {
+    while (tn < Math.round(48 * SC) && guard++ < 1400) {
       const an = r() * PI * 2, d = 5 + Math.sqrt(r()) * (RAD - 8.5), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d);
       if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 2, 2)) continue; tree(G, x, z, r, opt.pink); markOcc(occ, x, z, 1, 1, 0); treeSpots.push([x, z]); tn++;
     }
-    for (let q = 0; q < 16; q++) { const an = r() * PI * 2, d = 5 + r() * (RAD - 8), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 0, 0)) continue; G.set(x, 0, z, q % 3 ? BID.cobble : BID.hay); occ.add(x + ',' + z); }
-    const world = meshOf(xmasWin() && MS.getItem('mathIsles.snowcover') !== '0' ? snowCopy(G) : G, true); B.scene.add(world); B.addGlows(G);
+    for (let q = 0; q < Math.round(16 * SC); q++) { const an = r() * PI * 2, d = 5 + r() * (RAD - 8), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 0, 0)) continue; G.set(x, 0, z, q % 3 ? BID.cobble : BID.hay); occ.add(x + ',' + z); }
+    const world = meshOf(snowCover ? snowCopy(G) : G, true); B.scene.add(world); B.addGlows(G);
     /* 方塊聖誕樹獨立成一個網格，才能和擬真樹切換；碰撞仍用同一份方塊資料 */
     const wg = B.glows || [], tvp = new T.Group(); let tg = [];
     if (Gt.m.size) { B.addGlows(Gt); tg = B.glows || []; B.glows = wg.concat(tg); Gt.m.forEach((id, k) => G.m.set(k, id)); const tvi = meshOf(Gt, true); tvp.add(tvi); if (B.xmasAt) { tvp.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5); tvi.position.set(-B.xmasAt[0] - .5, 0, -B.xmasAt[1] - .5); } B.scene.add(tvp); }
@@ -922,7 +926,7 @@
     function groundAt(x, z, yf) { let g = -99; corners(x, z).forEach(c => { g = Math.max(g, topAt(c[0], c[1], yf)); }); return g; }
 
     /* 步行小地圖：島的俯視圖（地圖上方＝你面對的方向），金色星星是聖誕樹 */
-    const MAPR = 26, mOff = document.createElement('canvas'); mOff.width = mOff.height = MAPR * 2; let mBuilt = false, mT = 0, mMin = false;
+    const MAPR = Math.ceil(26 * SC), mOff = document.createElement('canvas'); mOff.width = mOff.height = MAPR * 2; let mBuilt = false, mT = 0, mMin = false;
     function mapBuild() {
       const c = mOff.getContext('2d'); c.clearRect(0, 0, MAPR * 2, MAPR * 2); const colOf = id => { const n = (BL[id] && BL[id].n) || ''; if (/^grass/.test(n)) return '#5fa843'; if (n === 'sand' || n === 'sandstone') return '#e3d3a0'; if (n === 'path') return '#b99b62'; if (/^(stone|cobble|iron)/.test(n)) return '#8c8f93'; if (/^leaves/.test(n)) return n === 'leaves2' ? '#e8a0bc' : '#3f8f3a'; if (/^roof|^wool/.test(n)) return '#c9645a'; if (/^log/.test(n)) return '#6b4f2e'; if (n === 'glass') return '#a9d6e8'; if (n === 'lamp' || n === 'gold') return '#f2c53d'; return '#cdbd9d'; };
       for (let x = -MAPR; x < MAPR; x++) for (let z = -MAPR; z < MAPR; z++) { let id = 0; for (let y = 22; y >= -3; y--) { const v = G.get(x, y, z); if (v) { id = v; break; } } if (!id) continue; c.fillStyle = colOf(id); c.fillRect(x + MAPR, z + MAPR, 1, 1); }
@@ -968,8 +972,9 @@
       pl.vy -= 26 * dt; pl.y += pl.vy * dt; if (pl.y <= gh && pl.vy <= 0) { pl.y = gh; pl.vy = 0; pl.ground = true; } else if (pl.y > gh + .02) pl.ground = false;
       if (pl.y < -6) { pl.y = 0; pl.vy = 0; }
       { const surf = () => { const ix = Math.floor(pl.x), iz = Math.floor(pl.z), iy = Math.floor(pl.y + .05) - 1; let id = G.get(ix, iy, iz) || G.get(ix, iy - 1, iz); const n = (id && BL[id] && BL[id].n) || ''; if (id === WID) return 'water'; if (/^sand/.test(n)) return 'sand'; if (/^(stone|cobble|brick|iron|gold|glass|roof|lamp)/.test(n)) return 'stone'; if (/^(log|door)/.test(n)) return 'wood'; if (n === 'path' || n === 'dirt') return 'dirt'; return 'grass'; };
-        if (pl.ground && wasGround === false) AU.foot(surf(), 1.1);   // 落地
-        else if (pl.ground && pl.moving) { const sn = Math.floor(pl.ph / PI); if (sn !== pl.sn) { pl.sn = sn; AU.foot(surf(), .8); } } }
+      const surfS = () => { const k = surf(); if (!snowCover || k === 'water' || k === 'wood') return k; const ix = Math.floor(pl.x), iz = Math.floor(pl.z), iy = Math.floor(pl.y + .05); for (let y = iy + 1; y <= iy + 8; y++) if (G.solid(ix, y, iz)) return k; return 'snow'; };   // 戶外且有積雪 → 踩雪聲
+        if (pl.ground && wasGround === false) AU.foot(surfS(), 1.1);   // 落地
+        else if (pl.ground && pl.moving) { const sn = Math.floor(pl.ph / PI); if (sn !== pl.sn) { pl.sn = sn; AU.foot(surfS(), .8); } } }
       const sw = Math.sin(pl.ph) * (pl.moving ? .8 : 0); pl.parts.ll.rotation.x = sw; pl.parts.lr.rotation.x = -sw; pl.parts.al.rotation.x = -sw * .8; pl.parts.ar.rotation.x = sw * .8;
       player.position.set(pl.x, pl.y, pl.z); player.rotation.y = pl.ry;
       const zm = pl.zoom || 1.75, base = 13 * zm, ch0 = pl.y + 4 + 2.5 * zm + (pl.pitch || 0) * 6 * zm, hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
