@@ -927,10 +927,14 @@
         else if (pl.ground && pl.moving) { const sn = Math.floor(pl.ph / PI); if (sn !== pl.sn) { pl.sn = sn; AU.foot(surf(), .8); } } }
       const sw = Math.sin(pl.ph) * (pl.moving ? .8 : 0); pl.parts.ll.rotation.x = sw; pl.parts.lr.rotation.x = -sw; pl.parts.al.rotation.x = -sw * .8; pl.parts.ar.rotation.x = sw * .8;
       player.position.set(pl.x, pl.y, pl.z); player.rotation.y = pl.ry;
-      const zm = pl.zoom || 1.75, base = 13 * zm; let cd = base, ch = pl.y + 4 + 2.5 * zm + (pl.pitch || 0) * 6 * zm; const hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
-      for (let s2 = 1.5; s2 <= cd; s2 += .5) { const f = s2 / base, yy = hy + (ch - hy) * f; const bx = Math.floor(hx + ddx * s2), by = Math.floor(yy), bz = Math.floor(hz + ddz * s2), bid = G.get(bx, by, bz); if (G.solid(bx, by, bz) && !(BL[bid] && /^leaves|^glass/.test(BL[bid].n))) { cd = Math.max(6, s2 - 1.2); ch = hy + (ch - hy) * Math.min(1, cd / base) + 3; break; } }
-      const tx = pl.x + ddx * cd, tz = pl.z + ddz * cd, cp = B.camera.position;
-      if (pl.snap) { cp.set(tx, ch, tz); pl.snap = false; } cp.x += (tx - cp.x) * Math.min(1, dt * 6); cp.y += (ch - cp.y) * Math.min(1, dt * 6); cp.z += (tz - cp.z) * Math.min(1, dt * 6); B.camera.lookAt(pl.x, pl.y + 1.3, pl.z); mapDraw();
+      const zm = pl.zoom || 1.75, base = 13 * zm, ch0 = pl.y + 4 + 2.5 * zm + (pl.pitch || 0) * 6 * zm, hx = pl.x, hy = pl.y + 1.6, hz = pl.z, ddx = -Math.sin(pl.yaw), ddz = -Math.cos(pl.yaw);
+      B._solid = (x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); const id = G.get(x, y, z); return G.solid(x, y, z) && !(BL[id] && /^leaves|^glass/.test(BL[id].n)); };   // 測試用（樹葉、玻璃不算擋）
+      // 鏡頭防穿牆：從頭部往鏡頭位置取樣，被方塊擋住（樹葉、玻璃除外）就把鏡頭拉近並抬高，最近到 0.5 格
+      const chAt = d => hy + (ch0 - hy) * Math.min(1, d / base) + 1.2 * (1 - Math.min(1, d / base));
+      const clear = d => { const cx = hx + ddx * d, cy = chAt(d), cz = hz + ddz * d, n = Math.ceil(d / .35); for (let k = 1; k <= n; k++) { const f = k / n, x = Math.floor(hx + (cx - hx) * f), y = Math.floor(hy + (cy - hy) * f), z = Math.floor(hz + (cz - hz) * f), id = G.get(x, y, z); if (G.solid(x, y, z) && !(BL[id] && /^leaves|^glass/.test(BL[id].n))) return false; } return true; };
+      let cd = base; while (cd > .5 && !clear(cd)) cd -= .4; cd = Math.max(.5, cd);
+      const ch = chAt(cd), tx = pl.x + ddx * cd, tz = pl.z + ddz * cd, cp = B.camera.position, near = Math.hypot(cp.x - pl.x, cp.z - pl.z) > cd + .3, kk = Math.min(1, dt * (near ? 16 : 6));
+      if (pl.snap) { cp.set(tx, ch, tz); pl.snap = false; } cp.x += (tx - cp.x) * kk; cp.y += (ch - cp.y) * kk; cp.z += (tz - cp.z) * kk; B.camera.lookAt(pl.x, pl.y + 1.3, pl.z); mapDraw();
       let bn = -1, bd = 3.6, bu = -1, bud = 5.2;
       npcs.forEach(n => { if (!n) return; const d = Math.hypot(n.x - pl.x, n.z - pl.z); if (d < bd) { bd = d; bn = n.i; } });
       info.forEach((f, i) => { if (!f) return; const d = Math.hypot(f.x + .5 - pl.x, f.z + .5 - pl.z) - f.hw; if (d < bud) { bud = d; bu = i; } });
