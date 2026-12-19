@@ -18,7 +18,7 @@ const SYNC_KEY_DEFAULT = 'change-me';   // 預設值；建議改在「專案設�
 const VER = '3.12.0';
 const STORE = '_Store';                 // 逐筆儲存分頁：key | table | id | rev | json
 const APPEND_ONLY = ['transactions', 'auditLogs', 'harvests', 'attempts', 'learnLogs', 'imports'];
-const LWW_TABLES = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'arenaMatches', 'arenaMoves', 'arenaKeys', 'scoreDrafts'];
+const LWW_TABLES = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'tournaments', 'arenaMatches', 'arenaMoves', 'arenaKeys', 'scoreDrafts'];
 const SINGLE = ['meta', 'qState'];
 const ALL_T = APPEND_ONLY.concat(LWW_TABLES, SINGLE);
 const TOKEN_TTL = 21600;                // 憑證有效秒數（快取服務上限 6 小時）
@@ -292,7 +292,7 @@ function scopeOut_(ctx, maps, t, o, st) {
     case 'students': { if (o.classId !== cid) return null; if (o.id === ctx.sid) return o; const c = copy_(o); delete c.pin; return c; }
     case 'groups': return o.classId === cid ? o : null;
     case 'scoreDrafts': return (o.classId === cid && o.by === ctx.sid) ? o : null;
-    case 'bossRuns': case 'bossHits': return o.classId === cid ? o : null;
+    case 'bossRuns': case 'bossHits': case 'tournaments': return o.classId === cid ? o : null;
     case 'arenaMatches': return o.classId === cid ? o : null;
     case 'arenaMoves': return duelScope_(ctx, cid, o, st);
     case 'tasks': case 'shopItems': case 'prizes': case 'customQuestions': case 'qState': return o;
@@ -309,7 +309,7 @@ function scopeOut_(ctx, maps, t, o, st) {
 
 /* ---------- DUEL ARENA：事件列的驗證、蓋章、遮蔽與合併 ---------- */
 const DUEL_QPR = 24, DUEL_START_MS = 2000, DUEL_GRACE_MS = 5000, DUEL_ANS_MS = 20000;
-const DUEL_KEY_RE = /^(dice\.[0-3]|fd\.\d{1,2}|side|pick|[1-3]\.\d{1,2}\.(rd|fin|sp|sc|at))$/;
+const DUEL_KEY_RE = /^(dice\.[0-3]|fd\.\d{1,2}|side|pick|pk\.[1-3]|[1-3]\.\d{1,2}\.(rd|fin|sp|sc|at))$/;
 function rnd6_() { let h = parseInt(String(Utilities.getUuid()).replace(/[^0-9a-f]/gi, '').slice(0, 8), 16); if (!isFinite(h)) h = Math.floor(Math.random() * 4294967296); return (h % 6) + 1; }
 function duelKeyQ_(mt, K) { const m = /^(\d)\.(\d+)/.exec(K); if (!m) return -1; return ((Number(m[1]) - 1) * (mt.qpr || DUEL_QPR) + Number(m[2])) % Math.max(1, (mt.qs || []).length); }
 function duelPaused_(mt, from, to) { let s = 0; (mt.pauses || []).forEach(function (p) { s += Math.max(0, Math.min(p.b || to, to) - Math.max(p.a, from)); }); return s; }
@@ -360,7 +360,7 @@ function duelRule_(ctx, maps, st, o, row, bad) {
       if (n > 0) { const pa = (exEv[k.split('.')[0] + '.' + (n - 1)] || ev[k.split('.')[0] + '.' + (n - 1)] || {}).v, pb = (oev[k.split('.')[0] + '.' + (n - 1)] || {}).v; if (!pa || !pb || pa !== pb) return bad('沒有同點，不能重擲'); }
       e.v = rnd6_();
     } else if (k === 'side') { if (v.s === 'auto') e.s = Math.random() < 0.5 ? 'L' : 'R'; else if (v.s === 'L' || v.s === 'R') e.s = v.s; else return bad('場地不合'); }
-    else if (k === 'pick') { e.c = String(v.c || '').slice(0, 40); }
+    else if (k === 'pick' || /^pk\.[1-3]$/.test(k)) { e.c = String(v.c || '').slice(0, 40); }
     else if (/\.sp$/.test(k)) { if (['n', 's', 'f'].indexOf(v.m) < 0) return bad('必殺選擇不合'); e.m = v.m; }
     else if (/\.sc$/.test(k)) { if (['P', 'G', 'W', 'M'].indexOf(v.z) < 0) return bad('判定不合'); e.z = v.z; e.e = Math.max(-1, Math.min(10000, Math.round(Number(v.e) || 0))); }
     else if (/\.fin$/.test(k)) { if (!exEv[K + '.rd'] && !ev[K + '.rd']) return bad('題目尚未開始'); }
@@ -379,7 +379,7 @@ function duelScope_(ctx, cid, o, st) {
   }
   Object.keys(o.ev || {}).forEach(function (k) {
     const v = o.ev[k];
-    if (k === 'pick' || /\.sc$/.test(k) || /^(dice|fd)\./.test(k)) { if (mev[k]) c.ev[k] = v; }
+    if (k === 'pick' || /^pk\./.test(k) || /\.sc$/.test(k) || /^(dice|fd)\./.test(k)) { if (mev[k]) c.ev[k] = v; }
     else if (/\.at$/.test(k)) { const fin = mev[k.slice(0, -3) + '.fin']; c.ev[k] = { l: (v.l || []).map(function (x) { const y = { t: x.t, ok: x.ok, sv: x.sv }; if (fin) y.a = x.a; return y; }) }; }
     else c.ev[k] = v;
   });
@@ -566,7 +566,7 @@ function room_(ctx, body) {
     const host = T.students.filter(function (x) { return x.o.id === r.o.p1; })[0], grade = Number(host && host.o.grade) || Number((T.students.filter(function (x) { return x.o.id === ctx.sid; })[0] || { o: {} }).o.grade) || 7;
     const meta = (T.meta[0] && T.meta[0].o) || {}, off = ((T.qState[0] && T.qState[0].o) || {}).off || {};
     const pq = roomPick_(cid, grade, meta, off); if (!pq) throw err_('POOL', '老師開放的單元題目不夠，無法開打');
-    r.o.p2 = ctx.sid; r.o.status = 'live'; r.o.qs = pq.qs; r.o.ts = now; r.o._u = now;
+    r.o.p2 = ctx.sid; r.o.team = 1; r.o.status = 'live'; r.o.qs = pq.qs; r.o.ts = now; r.o._u = now;
     roomPut_(st, 'arenaKeys', 'AK_' + r.o.id, R, { id: 'AK_' + r.o.id, matchId: r.o.id, classId: cid, c: pq.c, x: pq.x, _u: now });
     roomPut_(st, 'arenaMatches', r.o.id, R, r.o); P_().setProperty('rev', String(R)); return { ok: true, id: r.o.id };
   }

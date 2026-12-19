@@ -368,7 +368,7 @@ function newDB() {
   return {
     schema: 35, meta: { shopOpen: false, teacherPin: hash('1234'), pinChanged: false, _u: 0, cfg: { ...CFG_DEFAULT }, term: 1 },
     classes: [], students: [], groups: [], tasks: TASK_DEFAULT.map(t => ({ ...t, _u: 0 })),
-    transactions: [], auditLogs: [], harvests: [], monsterLog: [], inventory: [], bossRuns: [], bossHits: [], arenaMatches: [], arenaMoves: [], arenaKeys: [], scoreDrafts: [],
+    transactions: [], auditLogs: [], harvests: [], monsterLog: [], inventory: [], bossRuns: [], bossHits: [], tournaments: [], arenaMatches: [], arenaMoves: [], arenaKeys: [], scoreDrafts: [],
     shopItems: SHOP_DEFAULT.map(s => ({ ...s, stock: null, _u: 0 })),
     prizes: [], orders: [], customQuestions: [], qState: { off: {}, _u: 0 }, attempts: [], learnLogs: [], imports: [],
   };
@@ -2382,8 +2382,8 @@ function duelTeamFighters(m, r, cid) {
   const st = studentById(m.p1), c = st && compOf(st, cid), gi = m.team.gp[(r - 1) % m.team.gp.length], g = m.team.gh[gi];
   return [c ? mkFighter(c, st.name) : null, g ? mkFighter(g.c, '影子・' + compDef(g.c).name, g.star) : null];
 }
-const teamUsed = (m, S) => (S.rounds || []).map((x, i) => ((duelRows(m)[0] || {}).ev || {})['pk.' + (i + 1)]).filter(Boolean).map(e => e.c);
-function teamFree(m, S) { const st = studentById(m.p1), all = (st.companions || []).map(c => c.id), used = teamUsed(m, S), fr = all.filter(id => !used.includes(id)); return fr.length ? fr : all; }
+const teamUsed = (m, S, i = 0) => (S.rounds || []).map((x, k) => ((duelRows(m)[i] || {}).ev || {})['pk.' + (k + 1)]).filter(Boolean).map(e => e.c);
+function teamFree(m, S, i = 0) { const st = studentById(i ? m.p2 : m.p1), all = ((st && st.companions) || []).map(c => c.id), used = teamUsed(m, S, i), fr = all.filter(id => !used.includes(id)); return fr.length ? fr : all; }
 function duelFighters(m, rows) {
   const mk = i => { const sid = i ? m.p2 : m.p1, st = studentById(sid), cc = m.ghost && i === 1 ? m.gc : null; if (cc) return mkFighter(cc.c, cc.name, cc.star); const c = st && compOf(st, (((rows[i] || {}).ev || {}).pick || {}).c); return c ? mkFighter(c, st.name) : null; };
   return [mk(0), mk(1)];
@@ -2419,10 +2419,17 @@ function duelSim(m, rows, opt = {}) {
   for (let r = 1; ; r++) {
     const R = duelNewRound(); S.R = R; S.r = r; S.sides = duelSides(S.side0, r);
     if (m.team) {   // 隊伍賽（影子）：每局開始前，玩家從自己的夥伴中選 1 隻（同一隻整場只能出一次）；影子依預排的順序出場
-      const pkk = have('pk.' + r); if (!pkk[0]) return fin(waitFor('pick', [undefined, 1], { key: 'pk.' + r, val: { c: '' } }));
-      S.f = duelTeamFighters(m, r, pkk[0].c); if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; S.wait = [{ who: 0, key: 'pk.' + r, def: { c: '' } }]; return fin(); }
+      const pkk = have('pk.' + r);
+      if (m.ghost) {
+        if (!pkk[0]) return fin(waitFor('pick', [undefined, 1], { key: 'pk.' + r, val: { c: '' } }));
+        S.f = duelTeamFighters(m, r, pkk[0].c); if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; S.wait = [{ who: 0, key: 'pk.' + r, def: { c: '' } }]; return fin(); }
+        R.e = [DC.TEAM_E0, DC.TEAM_E0];
+      } else {   // 真人（擂臺／大廳／錦標賽）：每局雙方盲選，同時亮牌；每局能量與原本相同
+        if (!pkk[0] || !pkk[1]) return fin(waitFor('pick', pkk, { key: 'pk.' + r, val: { c: '' } }));
+        S.f = [0, 1].map(i => { const st = studentById(i ? m.p2 : m.p1), c = st && compOf(st, pkk[i].c); return c ? mkFighter(c, st.name) : null; });
+        if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; S.wait = [0, 1].filter(i => !S.f[i]).map(i => ({ who: i, key: 'pk.' + r, def: { c: '' } })); S.wait.forEach(w => { const e = pkk[w.who]; }); return fin(); }
+      }
       if (!opt.noBalance) balanceFighters(S.f[0], S.f[1], DC.PARTNER_STAT_CAP);
-      R.e = [DC.TEAM_E0, DC.TEAM_E0];
     }
     for (let n = 0; ; n++) {
       const K = r + '.' + n; S.n = n; S.K = K; S.A = null; S.canSp = ''; S.hold = [false, false]; S.q = null;
@@ -2755,7 +2762,7 @@ function bossLoop() {
 
 /* ---------- 掛上畫面 ---------- */
 const _arenaS = VIEWS.student.arena, _arenaT = VIEWS.teacher.arena, _homeS = VIEWS.student.home;
-VIEWS.student.arena = st => { const b = bossStudentView(st); return (UI.bs && UI.bs.sid === st.id && bossOpen(bossActive(st.classId)) ? b : b + _arenaS(st)); };
+VIEWS.student.arena = st => { const b = bossStudentView(st); return (UI.bs && UI.bs.sid === st.id && bossOpen(bossActive(st.classId)) ? b : b + tourView(st.classId, false) + _arenaS(st)); };
 function practiceAway() {
   const cid = curCls(), ids = new Set(classStudents(cid).map(s => s.id)), since = now() - 7 * 86400000, m = {};
   DB.attempts.filter(a => ids.has(a.studentId) && a.aw && a.ts >= since).forEach(a => { const x = m[a.studentId] || (m[a.studentId] = { aw: 0, as: 0, n: 0 }); x.aw += a.aw; x.as += a.as || 0; x.n++; });
@@ -2768,7 +2775,7 @@ function previewLog() {
   const l = Object.values(m).sort((a, b) => b.n - a.n), on = int((DB.meta.preview || {})[cid] || 0);
   return `<div class="card"><h3>🔭 預習挑戰紀錄</h3><div class="xs mut">${on ? '目前開放教學進度之後的下 ' + on + ' 個單元。' : '目前關閉（到「設定 → 學習進度」開啟）。'}看得出誰在課前自己挑戰了哪個單元。</div>${l.map(x => `<div class="row xs" style="margin:3px 0"><span>${esc(studentById(x.sid)?.name || '?')}</span><span class="chip s">${esc(x.u)}</span><span class="sp"></span><span class="chip">${x.c}/${x.n} 題（${Math.round(x.c / x.n * 100)}%）</span></div>`).join('') || '<div class="xs mut" style="margin-top:4px">還沒有預習紀錄。</div>'}</div>`;
 }
-VIEWS.teacher.arena = () => bossTeacherCard() + (UI.bigBoss ? '' : _arenaT() + practiceAway() + previewLog());
+VIEWS.teacher.arena = () => bossTeacherCard() + (UI.bigBoss ? '' : tourView(curCls(), true) + _arenaT() + practiceAway() + previewLog());
 VIEWS.student.home = st => bossBanner(st) + _homeS(st);
 const _renderB = render;
 render = function () { _renderB(); try { if (UI.bs && SES && SES.role === 'student' && UI.bs.stage === 'q') bsRun(); bossLoop(); if (SES && SES.role === 'student') setTimeout(bossAutoClaim, 0); } catch (e) { console.error(e); } };
@@ -2828,7 +2835,7 @@ const duelT = e => duelEvT(e, true);
 /* ---------- 自動事件（計時／確認；兩台裝置各自替自己的選手寫）---------- */
 function duelAuto(m, i, S) {
   if (m.paused || S.done) return false; let w = false; const mine = S.wait.some(x => x.who === i), ev = (duelRows(m)[i] || {}).ev || {};
-  if (S.stage === 'pick' && m.team && mine) { const key = S.wait.find(x => x.who === i).key; m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()); if (Date.now() - t0 >= DC.TEAM_PICK_SEC * 1000) return duelPut(m, i, key, { c: teamFree(m, S)[0] }); return false; }
+  if (S.stage === 'pick' && m.team && mine) { const key = S.wait.find(x => x.who === i).key; m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()); if (Date.now() - t0 >= DC.TEAM_PICK_SEC * 1000) { const fr = teamFree(m, S, i), sel = UI.ar && UI.ar.selC; return duelPut(m, i, key, { c: sel && fr.includes(sel) ? sel : fr[0] }); } return false; }
   if (S.stage === 'dice' && mine) return duelPut(m, i, S.wait.find(x => x.who === i).key, {});
   if (S.stage === 'fate' && mine) return duelPut(m, i, S.wait.find(x => x.who === i).key, {});
   if (S.stage === 'side' && mine && dEl(m, S.tMax - DC.OPENING_SIDE_SELECTION_WINDOW_SEC * 1000) >= DC.OPENING_SIDE_SELECTION_WINDOW_SEC * 1000) return duelPut(m, i, 'side', { s: 'auto' });
@@ -2886,16 +2893,81 @@ function arPickQs(cid, grade, bo) {
   return { qs, keys: { c, x }, pool: pool.length };
 }
 const arEligible = cid => classStudents(cid).filter(s => activeComp(s) && !isLeave(today(), s));
-function arCreate(cid, p1, p2, mode, bo) {
+function arCreate(cid, p1, p2, mode, bo, extra) {
   const a = studentById(p1), b = studentById(p2); if (!a || !b || p1 === p2) throw new Error('請選兩位不同的同學');
   if (arLive(cid)) throw new Error('目前已有進行中的對決');
   if (!(a.companions || []).length || !(b.companions || []).length) throw new Error('選手需要至少一隻夥伴');
   const pq = arPickQs(cid, a.grade, bo); if (!pq) throw new Error('已教單元的題目不夠，請先到「設定 → 學習進度」開放更多單元');
   const n = arMatchesOf(cid).filter(m => m.date === today()).length + 1, id = `AR_${cid}_${today()}_${n}`;
   DB.arenaKeys.push(touch({ id: 'AK_' + id, matchId: id, classId: cid, c: pq.keys.c, x: pq.keys.x }));
-  DB.arenaMatches.push(touch({ id, classId: cid, date: today(), ts: now(), status: 'live', mode, p1, p2, bo, qs: pq.qs, qpr: DC.QUESTIONS_PER_ROUND_SLOT, v: DC.VER, pauses: [], paused: false }));
-  audit('ARENA', `${classById(cid).name} 對決：${a.name} vs ${b.name}（${mode === 'keep' ? '守擂' : mode === 'rand' ? '隨機' : '點名'}・${bo === 1 ? '單局' : '三局兩勝'}）`);
+  DB.arenaMatches.push(touch({ id, classId: cid, date: today(), ts: now(), status: 'live', mode, p1, p2, bo, team: 1, qs: pq.qs, qpr: DC.QUESTIONS_PER_ROUND_SLOT, v: DC.VER, pauses: [], paused: false, ...(extra || {}) }));
+  audit('ARENA', `${classById(cid).name} 對決：${a.name} vs ${b.name}（${mode === 'keep' ? '守擂' : mode === 'rand' ? '隨機' : mode === 'tour' ? '錦標賽' : '點名'}・${bo === 1 ? '單局' : '三局兩勝'}）`);
   return pq;
+}
+
+/* ===== 錦標賽：單淘汰（4～32 人）。老師建立 → 對戰表自動晉級 → 每一場用擂臺戰（每局盲選夥伴）開打；
+   冠軍／亞軍／四強：稱號＋夥伴 EXP（老師發放，不受每日 EXP 總上限限制）。學生只能看對戰表，不能改 ===== */
+const tourList = cid => (DB.tournaments || []).filter(t => t.classId === cid && t.status !== 'cancel').sort((a, b) => b.ts - a.ts);
+const tourName = sid => sid ? (studentById(sid)?.name || '?') : '';
+const tourRoundName = (t, r) => { const left = t.rounds.length - 1 - r; return left === 0 ? '決賽' : left === 1 ? '準決賽' : left === 2 ? '八強' : `第 ${r + 1} 輪`; };
+function tourBuild(sids, bo) {
+  const n = sids.length; let size = 4; while (size < n) size *= 2; const byes = size - n, order = shuffle(sids.slice()), r0 = [];
+  const bye = order.slice(0, byes).map(a => ({ a, b: '', w: a, bye: true })), rest = order.slice(byes), pairs = [];
+  for (let i = 0; i < rest.length; i += 2) pairs.push({ a: rest[i], b: rest[i + 1], w: '' });
+  const q = shuffle(bye.concat(pairs)); q.forEach(x => r0.push(x));
+  const rounds = [r0]; for (let m = size / 4; m >= 1; m /= 2) rounds.push(Array.from({ length: m }, () => ({ a: '', b: '', w: '' })));
+  return rounds;
+}
+function tourAdvance(t, r, j) {
+  const w = t.rounds[r][j].w; if (!w || r >= t.rounds.length - 1) return;
+  const nx = t.rounds[r + 1][j >> 1]; if (j % 2 === 0) nx.a = w; else nx.b = w;
+}
+function tourMake(cid, sids, bo) {
+  if (tourList(cid).some(t => t.status === 'live')) throw new Error('目前已有進行中的錦標賽');
+  if (sids.length < DC.TOURNAMENT_MIN_PLAYERS || sids.length > DC.TOURNAMENT_MAX_PLAYERS) throw new Error(`參賽人數需 ${DC.TOURNAMENT_MIN_PLAYERS}～${DC.TOURNAMENT_MAX_PLAYERS} 人`);
+  const t = touch({ id: `TN_${cid}_${today()}_${(DB.tournaments || []).filter(x => x.classId === cid && x.date === today()).length + 1}`, classId: cid, name: `${classById(cid)?.name || ''} 錦標賽`, date: today(), ts: now(), status: 'live', bo, players: sids.slice(), champion: '', rounds: tourBuild(sids, bo) });
+  t.rounds[0].forEach((x, j) => { if (x.bye) tourAdvance(t, 0, j); }); (DB.tournaments = DB.tournaments || []).push(t);
+  audit('TOURNAMENT', `${t.name} 開賽：${sids.length} 人（${bo === 1 ? '每場單局' : '每場三局兩勝'}，決賽三局兩勝）`); return t;
+}
+function tourReport(m) {
+  const t = (DB.tournaments || []).find(x => x.id === m.tid); if (!t || t.status !== 'live') return '';
+  const [r, j] = String(m.slot).split('.').map(Number), sl = t.rounds[r] && t.rounds[r][j]; if (!sl || sl.w) return '';
+  sl.w = m.winnerSid; sl.mid = m.id; tourAdvance(t, r, j); touch(t); const note = [];
+  if (r === t.rounds.length - 1) {
+    t.status = 'done'; t.champion = sl.w; const runner = sl.a === sl.w ? sl.b : sl.a, semis = (t.rounds[r - 1] || []).filter(x => !x.bye).map(x => x.a === x.w ? x.b : x.a).filter(Boolean);
+    const give = (sid, amt, title) => { const st = studentById(sid); try { if (st && activeComp(st) && grantExp(st, amt, `錦標賽：${title}`, `TN:${t.id}:${sid}`, { date: today(), tournament: t.id, title: '錦標賽' + title })) note.push(`${st.name}「${title}」+${amt} EXP`); } catch (e) { console.error(e); } };
+    give(t.champion, 40, '冠軍'); give(runner, 25, '亞軍'); semis.forEach(s => give(s, 15, '四強'));
+    audit('TOURNAMENT_END', `${t.name} 結束：冠軍 ${tourName(t.champion)}`);
+  }
+  return note.join('；');
+}
+ACT.tourMake = () => run(() => { const cid = curCls(), sids = [...document.querySelectorAll('.tourP:checked')].map(e => e.value), bo = int(($('#tourBo') || {}).value) === 1 ? 1 : 3; const t = tourMake(cid, sids, bo); UI.tourNew = false; }, '錦標賽建立完成');
+ACT.tourNew = () => { UI.tourNew = !UI.tourNew; render(); };
+ACT.tourCancel = async el => { const t = (DB.tournaments || []).find(x => x.id === el.dataset.a); if (!t || !await confirmBox('取消這場錦標賽？對戰表會作廢（已發的 EXP 不會收回）。', { ok: '取消錦標賽' })) return; run(() => { t.status = 'cancel'; touch(t); audit('TOURNAMENT_CANCEL', t.name); }); };
+ACT.tourPlay = el => run(() => {
+  const cid = curCls(), t = tourList(cid).find(x => x.status === 'live'), [r, j] = String(el.dataset.a).split('.').map(Number), sl = t && t.rounds[r] && t.rounds[r][j];
+  if (!sl || sl.w || !sl.a || !sl.b) throw new Error('這一場還不能開打');
+  const last = r === t.rounds.length - 1; arCreate(cid, sl.a, sl.b, 'tour', last ? 3 : t.bo, { tid: t.id, slot: r + '.' + j }); UI.arRes = '';
+}, '對決開始！請兩位選手拿小平板');
+function tourBracket(t, teacher) {
+  const live = teacher && !arLive(t.classId) && t.status === 'live';
+  const box = (x, r, j) => { const nm = (sid, w) => `<div class="row" style="gap:6px;padding:3px 6px;border-radius:6px;${w ? 'background:rgba(251,191,36,.18);font-weight:700' : ''}"><span class="sp">${sid ? esc(tourName(sid)) : '<span class="mut">待定</span>'}</span>${w ? '🏆' : ''}</div>`;
+    return `<div style="border:1px solid var(--bd);border-radius:8px;padding:4px;margin:6px 0;min-width:130px">${nm(x.a, x.w && x.w === x.a)}${x.bye ? '<div class="xs mut" style="padding:2px 6px">輪空晉級</div>' : nm(x.b, x.w && x.w === x.b)}${live && !x.w && x.a && x.b ? `<button class="btn sm pri" style="width:100%;margin-top:4px" data-act="tourPlay" data-a="${r}.${j}">▶ 開打</button>` : ''}</div>`; };
+  return `<div style="display:flex;gap:10px;overflow-x:auto;padding-bottom:4px">${t.rounds.map((rd, r) => `<div style="flex:1;min-width:140px"><div class="xs b" style="text-align:center">${tourRoundName(t, r)}</div><div style="display:flex;flex-direction:column;justify-content:space-around;height:calc(100% - 18px)">${rd.map((x, j) => box(x, r, j)).join('')}</div></div>`).join('')}</div>`;
+}
+function tourView(cid, teacher) {
+  if (!cid) return ''; const ts = tourList(cid), t = ts.find(x => x.status === 'live') || (ts[0] && now() - ts[0].ts < 86400000 ? ts[0] : null);
+  if (!t) {
+    if (!teacher) return '';
+    const el = arEligible(cid);
+    return `<div class="card"><div class="row"><h3 style="margin:0">🏆 錦標賽</h3><span class="sp"></span><button class="btn sm" data-act="tourNew">${UI.tourNew ? '收起' : '建立錦標賽'}</button></div>
+    ${UI.tourNew ? `<div class="xs mut" style="margin-top:6px">單淘汰，4～32 人；每場用擂臺戰（每局盲選夥伴），決賽固定三局兩勝。勾選今天要參賽的同學（只列出席且有夥伴的人）。</div>
+    <div class="grid g3" style="margin-top:8px">${el.map(s => `<label class="chip" style="gap:6px"><input type="checkbox" class="tourP" value="${s.id}" checked> ${esc(s.name)}</label>`).join('')}</div>
+    <div class="row" style="margin-top:8px;gap:8px"><label class="xs">每場局數</label><select id="tourBo"><option value="3">三局兩勝</option><option value="1">單局</option></select><span class="sp"></span><button class="btn pri" data-act="tourMake">開賽</button></div>` : '<div class="xs mut" style="margin-top:4px">尚未建立。人數與出席同學確認後再開賽。</div>'}</div>`;
+  }
+  const champ = t.status === 'done' ? `<div class="chip e" style="margin:6px 0">🏆 冠軍：${esc(tourName(t.champion))}</div>` : '';
+  return `<div class="card" style="border-color:#fbbf24"><div class="row"><h3 style="margin:0">🏆 ${esc(t.name)}</h3><span class="sp"></span><span class="chip">${t.status === 'live' ? '進行中' : '已結束'}</span>${teacher && t.status === 'live' ? `<button class="btn sm" style="color:var(--red)" data-act="tourCancel" data-a="${t.id}">取消</button>` : ''}</div>${champ}
+  ${teacher && t.status === 'live' && arLive(cid) ? '<div class="xs mut" style="margin:6px 0">目前有一場對決進行中，結束並「發放」後對戰表才會晉級。</div>' : ''}${tourBracket(t, teacher)}</div>`;
 }
 
 /* ---------- 老師：開場、暫停、強制、裁決、發放 ---------- */
@@ -2914,7 +2986,8 @@ ACT.arForce = () => run(() => {   // 替卡住的選手送出「預設事件」�
   const m = arTarget(), S = duelSimOf(m); if (!S.wait.length) return; let n = 0;
   S.wait.forEach(w => { const sid = w.who ? m.p2 : m.p1, st = studentById(sid); let v = w.def;
     if (w.key === 'pick') v = { c: st.activeId || (st.companions[0] || {}).id };
-    if (/\.fin$/.test(w.key) || /\.rd$/.test(w.key) || /^dice\./.test(w.key) || /^fd\./.test(w.key) || w.key === 'side' || /\.sp$/.test(w.key) || /\.sc$/.test(w.key) || w.key === 'pick') { const row = duelEnsure(m, w.who); if (!row.ev[w.key]) { row.ev[w.key] = { ...v, lc: svNow(), sv: svNow(), by: 'T' }; if (duelLocal(m) && (/^(dice|fd)\./.test(w.key))) row.ev[w.key].v = 1 + Math.floor(Math.random() * 6); if (duelLocal(m) && w.key === 'side') row.ev.side.s = Math.random() < .5 ? 'L' : 'R'; touch(row); n++; } } });
+    if (/^pk\./.test(w.key)) v = { c: teamFree(m, S, w.who)[0] };
+    if (/\.fin$/.test(w.key) || /\.rd$/.test(w.key) || /^dice\./.test(w.key) || /^fd\./.test(w.key) || w.key === 'side' || /\.sp$/.test(w.key) || /\.sc$/.test(w.key) || w.key === 'pick' || /^pk\./.test(w.key)) { const row = duelEnsure(m, w.who); if (!row.ev[w.key]) { row.ev[w.key] = { ...v, lc: svNow(), sv: svNow(), by: 'T' }; if (duelLocal(m) && (/^(dice|fd)\./.test(w.key))) row.ev[w.key].v = 1 + Math.floor(Math.random() * 6); if (duelLocal(m) && w.key === 'side') row.ev.side.s = Math.random() < .5 ? 'L' : 'R'; touch(row); n++; } } });
   audit('ARENA_FORCE', `${arName(m.p1)} vs ${arName(m.p2)}：替未操作者送出 ${n} 項`); toast(`已替未操作的選手送出 ${n} 項（視為逾時／Miss）`, 'ok');
 });
 ACT.arRule = async el => {   // 強制裁決：指定勝者與原因（留稽核紀錄）
@@ -2940,6 +3013,7 @@ function arPay(m, S) {
     if (title && !refLive(`ART:${sid}:${title}`) && grantExp(st, 5, `擂台稱號：${title}`, `ART:${sid}:${title}`, { date: today(), title })) note.push(`${st.name} 獲得稱號「${title}」（+5 EXP）`);
   });
   audit('ARENA_PAY', `${arName(m.p1)} vs ${arName(m.p2)}：${arName(ws)} 勝`); UI.arRes = note.join('；');
+  if (m.tid) { try { const n2 = tourReport(m); if (n2) UI.arRes += '；' + n2; } catch (e) { console.error(e); } }
 }
 ACT.arPay = () => run(() => { const m = arTarget(), S = duelSimOf(m); if (!S.done) throw new Error('對決尚未結束'); arPay(m, S); }, '已確認並發放 EXP');
 ACT.arSwap = () => run(() => { const m = arTarget(); m.override = m.override ? '' : 'swap'; touch(m); });
@@ -3121,6 +3195,7 @@ function arPanel(m, S, me) {
       const dice = arDiceHtml(S.dice, nm, '同點，重擲！');
       if (i === ch) return dice + `<div class="card" style="text-align:center"><b>你的點數較高，選擇首局場地</b><div class="xs mut">場地只是畫面位置，不影響任何數值　⏱ <span id="arSideT">${left}</span> 秒</div><div class="row" style="gap:10px;margin-top:10px"><button class="btn pri" style="flex:1;min-height:56px" data-act="arSide" data-a="L">選擇左側</button><button class="btn pri" style="flex:1;min-height:56px" data-act="arSide" data-a="R">選擇右側</button></div></div>`;
       return dice + box(i < 0 ? `等待 ${esc(nm[ch])} 選擇場地…` : `${esc(nm[ch])} 點數較高，正在選擇場地…`, S.randSide ? '連續同點，由系統隨機指派' : ''); }
+    case 'pick': if (m.team && !m.ghost && i >= 0 && mineWait) return arTeamPick(m, S, i, nm);
     case 'pick': { if (i < 0) return box('選夥伴中…', `${esc(nm[0])} ${S.wait.some(x => x.who === 0) ? '⏳' : '✅'}　${esc(nm[1])} ${S.wait.some(x => x.who === 1) ? '⏳' : '✅'}`);
       if (!mineWait) return box('已選好夥伴', `等待 ${esc(nm[1 - i])} 選擇…（雙方選好後同時亮牌，整場不換）`);
       const st = studentById(i ? m.p2 : m.p1), A = UI.ar || {};
@@ -3198,7 +3273,7 @@ function arStudentView(st) {
 }
 ACT.arSelC = el => { if (UI.ar) { UI.ar.selC = el.dataset.a; render(); } };
 const arMeIdx = () => { const st = meSt(); if (UI.gh) return [UI.gh.m, 0, st]; const m = st && arMy(st); return m ? [m, m.p1 === st.id ? 0 : 1, st] : [null, -1, st]; };
-ACT.arLock = () => { const [m, i, st] = arMeIdx(); if (!m || !UI.ar || !UI.ar.selC || !compOf(st, UI.ar.selC)) return; if (duelPut(m, i, 'pick', { c: UI.ar.selC })) { UI.ar.selC = null; render(); } };
+ACT.arLock = () => { const [m, i, st] = arMeIdx(); if (!m || !UI.ar || !UI.ar.selC || !compOf(st, UI.ar.selC)) return; { const S = duelSimOf(m), w = S.wait.find(x => x.who === i), key = m.team && !m.ghost ? (w && w.key) : 'pick'; if (key && duelPut(m, i, key, { c: UI.ar.selC })) { UI.ar.selC = null; render(); } } };
 ACT.arSide = el => { const [m, i] = arMeIdx(); if (!m) return; const S = duelSimOf(m); if (S.stage !== 'side' || S.chooser !== i) return; duelPut(m, i, 'side', { s: el.dataset.a === 'R' ? 'R' : 'L' }); render(); };
 ACT.arOpt = el => {
   const [m, i] = arMeIdx(); if (!m || m.paused) return; const S = duelSimOf(m); if (S.stage !== 'q' || !S.qStart) return; const t = dEl(m, S.qStart); if (t < 0) return;
@@ -3239,6 +3314,15 @@ function ghFinish() {
   run(() => { const tx = grantExp(st, amt, `自由對戰：${win ? '勝' : '敗'}（${m.gc.name}）`, `FB:${st.id}:${date}:${n}`, { date, battle: 'free', win, n, wu: wu.join('|'), tm: tm.join('|'), ...(G.aw ? { aw: G.aw, as: G.as } : {}), ...(title ? { title } : {}) }, `FB_${st.id}_${date}_${n}`); if (tx) { G.exp = amt; G.title = title; } });
 }
 ACT.btDone = () => { UI.gh = null; render(); };
+function arTeamPick(m, S, i, nm) {
+  const w = S.wait.find(x => x.who === i), r = +String(w.key).slice(3), st = studentById(i ? m.p2 : m.p1), op = studentById(i ? m.p1 : m.p2), A = UI.ar || {}, free = teamFree(m, S, i), used = teamUsed(m, S, i), ou = teamUsed(m, S, 1 - i);
+  m._pk = m._pk || {}; const t0 = m._pk[w.key] || (m._pk[w.key] = Date.now()), left = Math.max(0, DC.TEAM_PICK_SEC - Math.floor((Date.now() - t0) / 1000));
+  const mini = (c, tag) => `<div class="xs" style="text-align:center;min-width:78px"><div style="font-size:30px">${compDef(c).em}</div><b>${esc(compDef(c).name)}</b><div class="mut">${cx(compElem(c))}${compElem(c)}・${'★'.repeat(compStars(c).star)}</div>${tag || ''}</div>`;
+  return `<div class="card"><b>🛡️ 隊伍預覽・第 ${r} 局　⏱ <span>${left}</span> 秒</b><div class="xs mut">每局從自己的夥伴盲選 1 隻，<b>同一隻整場只能出一次</b>；雙方選好後同時亮牌，沒選會自動出戰。五行相剋 ×${DC.ELEM_ADV}／×${DC.ELEM_DIS}。</div>
+  <div class="xs b" style="margin-top:8px">對手 ${esc(nm[1 - i])} 的隊伍</div><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">${((op && op.companions) || []).map(c => mini(c, ou.includes(c.id) ? '<span class="chip">已出戰</span>' : '')).join('')}</div>
+  <div class="xs b" style="margin-top:10px">我的隊伍（目前 ${S.wins[i]}：${S.wins[1 - i]}）</div><div class="grid g3" style="margin-top:6px">${(st.companions || []).map(k => { const ok = free.includes(k.id); return `<button class="opt ${A.selC === k.id ? 'sel' : ''}" data-act="arSelC" data-a="${k.id}" style="text-align:center" ${ok ? '' : 'disabled'}><div style="font-size:30px">${compDef(k).em}</div><div class="xs b">${esc(compDef(k).name)}</div><div class="xs mut">${cx(compElem(k))}${compElem(k)}・${'★'.repeat(compStars(k).star)}${used.includes(k.id) ? '・已出戰' : ''}</div></button>`; }).join('')}</div>
+  <button class="btn pri" style="width:100%;margin-top:8px" data-act="arLock" ${A.selC && free.includes(A.selC) ? '' : 'disabled'}>確定出戰</button></div>`;
+}
 function teamPickView(st, m, S) {
   const r = S.wait.length ? +String(S.wait[0].key).slice(3) : S.r, free = teamFree(m, S), used = teamUsed(m, S), key = 'pk.' + r;
   m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()), left = Math.max(0, DC.TEAM_PICK_SEC - Math.floor((Date.now() - t0) / 1000));
@@ -4799,7 +4883,7 @@ ACT.wipe = async () => { if (!await confirmBox('這會清除本機所有資料�
  *  - 登入：教師／學生都先由伺服端驗證密碼並取得暫時憑證；密碼雜湊不再下發給學生
  * ===================================================================== */
 const TBL_APP = ['transactions', 'auditLogs', 'harvests', 'attempts', 'learnLogs', 'imports'];            // 只增不改
-const TBL_LWW = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'arenaMatches', 'arenaMoves', 'arenaKeys', 'scoreDrafts'];  // 以 _u 後寫者勝
+const TBL_LWW = ['classes', 'students', 'groups', 'tasks', 'inventory', 'shopItems', 'prizes', 'orders', 'customQuestions', 'monsterLog', 'bossRuns', 'bossHits', 'tournaments', 'arenaMatches', 'arenaMoves', 'arenaKeys', 'scoreDrafts'];  // 以 _u 後寫者勝
 const TBL_ONE = ['meta', 'qState'];
 const TBL_ALL = [...TBL_APP, ...TBL_LWW, ...TBL_ONE];
 const rowKey = (t, r) => t + '|' + (TBL_ONE.includes(t) ? t : r.id);
