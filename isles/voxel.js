@@ -257,13 +257,33 @@
     [[19, null, 16, null, 19, 21, null, 24], [24, null, 21, null, 19, null, 16, null], [21, null, 17, null, 21, 24, null, 26], [23, null, 26, null, 28, null, 26, null]],
     [[16, null, 16, 19, 21, null, 19, null], [19, null, 16, null, 12, 16, null, null], [17, null, 21, null, 17, null, 21, 24], [26, null, 23, 19, null, null, null, null]]
   ];
+  /* 聖誕歌（12/19–1/10 自動播放）：只用公眾領域的旋律，程式合成，鈴鐺音色；[半音(相對 C4, null=休止), 長度(八分音符)] */
+  AU.XS = [
+    { n: 'Jingle Bells', bl: 8, ch: [0, 0, 0, 0, 5, 0, 7, 7, 0], m: [[[4, 2], [4, 2], [4, 4]], [[4, 2], [4, 2], [4, 4]], [[4, 2], [7, 2], [0, 3], [2, 1]], [[4, 8]], [[5, 2], [5, 2], [5, 3], [5, 1]], [[5, 2], [4, 2], [4, 2], [4, 1], [4, 1]], [[4, 2], [2, 2], [2, 2], [4, 2]], [[2, 4], [7, 4]], [[0, 8]]] },
+    { n: 'We Wish You a Merry Christmas', bl: 6, ch: [0, 0, 5, 7, 0, 0, 5, 7, 0], m: [[[null, 4], [-5, 2]], [[0, 2], [0, 1], [2, 1], [0, 1], [-1, 1]], [[-3, 2], [-3, 2], [-3, 2]], [[2, 2], [2, 1], [4, 1], [2, 1], [0, 1]], [[-1, 2], [-5, 2], [-5, 2]], [[4, 2], [4, 1], [5, 1], [4, 1], [2, 1]], [[0, 2], [-3, 2], [-5, 1], [-5, 1]], [[-3, 2], [2, 2], [-1, 2]], [[0, 6]]] }
+  ];
+  AU.xmasSeason = function () { try { const f = MS.getItem('mathIsles.xmas'); if (f === '0') return false; if (f === '1') return true; } catch (e) { } const d = new Date(), m = d.getMonth(), dd = d.getDate(); return (m === 11 && dd >= 19) || (m === 0 && dd <= 10); };
+  AU.xmasOn = function () { let off = false; try { off = MS.getItem('mathIsles.xmasSong') === '0'; } catch (e) { } return !off && AU.xmasSeason(); };
+  AU.xi = 0; AU.xst = 0;
+  AU.xplay = function (t) {
+    const S = AU.XS[AU.xi % AU.XS.length], hz = m => 261.63 * Math.pow(2, m / 12);
+    if (!S.ev) { S.ev = {}; S.len = 0; S.m.forEach(bar => bar.forEach(n => { S.ev[S.len] = n; S.len += n[1]; })); }
+    const st = AU.xst, bar = Math.floor(st / S.bl), pos = st % S.bl, root = S.ch[Math.min(bar, S.ch.length - 1)], ev = S.ev[st];
+    if (pos === 0) { AU.note(hz(root - 24), t, .9, .13, 'sine', { atk: .02, rev: .1 }); [0, 4, 7].forEach((q, k) => AU.note(hz(root + q - 12), t, S.bl * .3, .03, 'sine', { atk: .25, pan: (k - 1) * .3 })); }
+    else if (pos % 2 === 0) AU.pluck(hz(root + [0, 4, 7][(pos / 2) % 3] ), t, .04, true, (pos % 4 - 1) * .25);
+    if (ev && ev[0] != null) { AU.bell(hz(ev[0] + 12), t, .13, .15); AU.note(hz(ev[0] + 12), t, Math.min(1.6, ev[1] * .3 + .5), .05, 'triangle', { atk: .01, pan: .15 }); }
+    if (pos === 0 && (bar % 2 === 0)) { for (let k = 0; k < 3; k++) AU.note(5200 + k * 700, t + k * .05, .12, .012, 'sine', { atk: .002, rev: .2 }); }   // 雪橇鈴
+    if (++AU.xst >= S.len) { AU.xst = 0; AU.xi = (AU.xi + 1) % AU.XS.length; }
+  };
   AU.sched = function () {
     const x = AU.ctx; if (!x) return; const alive = AU.want && performance.now() - AU.last < 3500 && !document.hidden;
     AU.mg.gain.setTargetAtTime(alive ? .85 : 0, x.currentTime, .4);
     AU.rg.gain.setTargetAtTime(alive ? ({ storm: .32, drizzle: .12, wind: .05 }[AU.w] || 0) : 0, x.currentTime, .8);
     if (!alive) { AU.next = Math.max(AU.next, x.currentTime + .1); return; }
     const BEAT = .46, hz = m => 261.63 * Math.pow(2, m / 12), winter = AU.season === 'winter', rainy = AU.w === 'drizzle' || AU.w === 'storm', ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+    const xm = AU.xmasOn();
     while (AU.next < x.currentTime + .5) {
+      if (xm) { AU.xplay(AU.next); AU.next += .3; continue; }
       const st = AU.step++, pos = st % 8, bar = Math.floor(st / 8), ch = AU.CH[bar % 4], root = ch[0], tones = ch[1], t = AU.next, ph = Math.floor(bar / 4);
       if (pos === 0) {
         tones.forEach((q, k) => { [-6, 6].forEach(dt => AU.note(hz(root + q - 12), t, BEAT * 8.2, .045, 'sine', { atk: 1.1, det: dt, pan: (k - 1) * .35 })); });
@@ -339,6 +359,7 @@
     }
     function sync() { B._wxv = WX.ver; btn.textContent = lab(); B.applyTod(); if (B.wxHooks) B.wxHooks.forEach(f => f(WX.weather)); }
     const sbtn = B.tbtn(AU.want ? '音效 開' : '音效 關', () => { AU.want = !AU.want; try { MS.setItem('mathIsles.sound', AU.want ? '1' : '0'); } catch (e) { } if (AU.want) AU.init(); document.querySelectorAll('.s3-sndb').forEach(b => { b.textContent = AU.want ? '音效 開' : '音效 關'; }); }, 's3-sndb s3-more');
+    if (AU.xmasSeason()) { const xlab = () => AU.xmasOn() ? '聖誕歌 開' : '聖誕歌 關'; const xb = B.tbtn(xlab(), () => { try { if (AU.xmasOn()) MS.setItem('mathIsles.xmasSong', '0'); else MS.setItem('mathIsles.xmasSong', '1'); } catch (e) { } document.querySelectorAll('.s3-xsb').forEach(b => { b.textContent = xlab(); }); }, 's3-xsb s3-more'); }
     B._wxv = WX.ver;
     document.addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) panel.hidden = true; });
     /* 每影格 */
