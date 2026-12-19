@@ -94,6 +94,14 @@ body.open .sheet{transform:none}
 .mumu .say{margin:4px 0 0;background:rgba(255,255,255,.12);border-radius:14px;padding:9px 13px;font-size:14.5px;line-height:1.7}
 .mumu .sg{margin:6px 0 0;font-size:12.5px;color:#b9c3ee;font-family:var(--f-display);letter-spacing:.06em}
 .zn{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.agrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:640px){.agrid{grid-template-columns:1fr 1fr}}@media (max-width:380px){.agrid{grid-template-columns:1fr}}
+.ac{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px var(--line);min-width:0}
+.ac.top{box-shadow:inset 0 0 0 2px var(--zc)}
+.ac .ah{display:flex;gap:10px;align-items:center;min-width:0}.ac .ai{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);font-size:17px;color:var(--zc);background:var(--card2);box-shadow:inset 0 0 0 2px var(--line)}.ac.has .ai{background:var(--zc);color:#fff;box-shadow:none}
+.ac .at{display:flex;flex-direction:column;min-width:0}.ac .at b{font-size:14.5px}.ac .at span{font-size:12px;color:var(--ink2)}
+.ac .pips{display:flex;gap:5px}.ac .pips u{flex:1;height:6px;border-radius:6px;background:var(--line);text-decoration:none}.ac .pips u.on{background:var(--zc)}
+.ac em{font-style:normal;font:600 11.5px var(--f-mono);color:var(--ink2)}
 .zgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:520px){.zgrid{grid-template-columns:1fr}}
 .zc{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px var(--line);min-width:0}
@@ -131,6 +139,7 @@ body.open .sheet{transform:none}
   <div class="dir-in">
     <div class="mumu"><img src="mumu.webp" alt="母源守衛 姆姆" width="112" height="174"><div class="mb"><div class="pey">母源守衛</div><h2>姆姆</h2><p class="say" id="mumuSay"></p><p class="sg">島上大家都叫她姆姆，只有戰鬥時才會叫她的全名。</p></div></div>
     <section class="zn"><h2>六區徽章</h2><p class="lead">每區答對 25 題、答對率 70% 以上，拿到一枚徽章。集滿徽章，才能進母源神殿。</p><div class="zgrid" id="zgrid"></div><div class="temple" id="temple"></div></section>
+    <section class="zn"><h2>成就牆</h2><p class="lead">集章、答題、小實驗、連續天數與聖誕樹，每項分三階，做到就自動點亮。</p><div class="agrid" id="agrid"></div></section>
     <div class="prep">
       <div class="pc pc-day">
         <div class="pdh"><div class="pfl" id="dFl"><svg viewBox="0 0 20 20" width="34" height="34" aria-hidden="true"><path d="M10 1.5c1 3.5 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-3.8 2.4-5 .2 1.6.9 2.6 1.8 3 .2-3.2 0-5.6.8-8z" fill="currentColor"/></svg><b id="dSt">0</b></div>
@@ -320,6 +329,11 @@ function diag(){const c=S.get("cap"),by=c.byCon||{};const list=Object.keys(by).m
  $("capDiag").innerHTML=list.length?list.map(x=>{const t=ISLES.find(i=>i.k===MI.CON_ISLE[x.k]);const nm=(window.RC_NAME&&RC_NAME[x.k])||x.k;
   return`<${t&&t.ready?`a href="${t.file}"`:"div"} class="pdr"><i style="background:${t?t.col:"#999"}"></i><div><b>${nm}</b><span>${t?t.tag+" "+t.name+(t.ready?"":"（建置中）"):""}</span></div><em>${Math.round(x.ok/x.n*100)}%</em></${t&&t.ready?"a":"div"}>`}).join(""):`<p>累計 ${c.tot} 次作答，答對率 ${Math.round(c.ok/c.tot*100)}%。繼續挑戰更高的樓層吧。</p>`}
 day();diag();MI.onChange(()=>{day();diag()});
+/* 成就牆 */
+function achv(){$("agrid").innerHTML=MI.achievements().map(a=>{const n=a.tiers.filter(t=>a.val>=t).length,nx=a.tiers.find(t=>a.val<t),ttl=n?a.titles[n-1]:"尚未點亮";
+ const st=nx?`${a.val} / ${nx} ${a.unit}`:`${a.val} ${a.unit}，已達最高階`;
+ return`<div class="ac ${n?"has":""} ${n===3?"top":""}" style="--zc:${a.col}"><div class="ah"><div class="ai">${a.icon}</div><div class="at"><b>${a.name}</b><span>${ttl}</span></div></div><div class="pips">${a.tiers.map((t,i)=>`<u class="${i<n?"on":""}"></u>`).join("")}</div><em>${st}</em></div>`}).join("")}
+achv();MI.onChange(achv);
 /* 姆姆、六區徽章與母源神殿 */
 function zones(){const z=MI.zoneStats(),c=S.get("cap");
  $("zgrid").innerHTML=z.list.map(x=>{const f=x.pending?0:Math.min(1,x.score/MI.BADGE_NEED),st=x.pending?"題目建置中":x.have?"徽章到手":`答對 ${x.score}/${MI.BADGE_NEED}${x.att?`，答對率 ${Math.round(x.acc*100)}%`:""}`;

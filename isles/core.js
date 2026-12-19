@@ -81,15 +81,35 @@
   const fire = () => subs.forEach(f => { try { f(); } catch (e) {} });
   function dailyGet() {
     let d = S.get('daily');
-    if (d.date !== today()) d = { date: today(), c: 0, lab: 0, npc: 0, streak: d.last === yest() || d.last === today() ? (d.streak || 0) : 0, last: d.last || '' };
+    if (d.date !== today()) d = { date: today(), c: 0, lab: 0, npc: 0, streak: d.last === yest() || d.last === today() ? (d.streak || 0) : 0, last: d.last || '', best: d.best || 0 };
     return d;
   }
   function dailyAdd(f) {
     const d = dailyGet(); d[f] = (d[f] || 0) + 1;
-    if (d.c >= 3 && d.lab >= 1 && d.npc >= 2 && d.last !== today()) { d.streak = (d.streak || 0) + 1; d.last = today(); }
+    if (d.c >= 3 && d.lab >= 1 && d.npc >= 2 && d.last !== today()) { d.streak = (d.streak || 0) + 1; d.last = today(); d.best = Math.max(d.best || 0, d.streak); }
     S.set('daily', d); fire();
   }
   const dailyView = () => { const d = dailyGet(); return { streak: d.streak || 0, done: d.last === today(), tasks: [['答對 3 題會考題', d.c, 3], ['完成 1 個動手實驗', d.lab, 1], ['和 2 位島民聊天', d.npc, 2]] }; };
+
+
+  /* ---- 成就牆：全由既有進度推算，不寫入新資料（連續天數的最佳紀錄除外） ---- */
+  function achievements() {
+    let stamps = 0, labs = 0, tower = 0, right = 0, full = 0, xm = 0, xmDone = 0;
+    ISLES.forEach(t => { if (t.special) return; const p = isleProg(t.k), n = Object.keys(p.stamps).filter(x => p.stamps[x]).length; stamps += n; if (n >= t.units) full++; labs += p.labs || 0; tower += p.tower || 0; right += Object.keys(p.answered).filter(x => p.answered[x]).length; const x = xmasGet(t.k); xm += x.earned; if (x.cleared) xmDone++; });
+    const cap = S.get('cap'), d = dailyGet(), z = zoneStats();
+    right += cap.ok || 0;
+    return [
+      { k: 'stamp', name: '集章', icon: '章', col: '#d9653b', val: stamps, tiers: [1, 15, 40], titles: ['初次蓋章', '集章達人', '集章大師'], unit: '個單元章' },
+      { k: 'isle', name: '登島', icon: '島', col: '#2f8fb5', val: full, tiers: [1, 3, 6], titles: ['島主', '三島巡禮', '環遊母島'], unit: '座島集滿章' },
+      { k: 'right', name: '答題', icon: '✓', col: '#3e9b6c', val: right, tiers: [50, 300, 1000], titles: ['答對 50 題', '答對 300 題', '答對 1000 題'], unit: '題答對' },
+      { k: 'lab', name: '小實驗', icon: '實', col: '#6a5acd', val: labs, tiers: [1, 10, 30], titles: ['實驗新手', '實驗熟手', '實驗達人'], unit: '個小實驗' },
+      { k: 'streak', name: '連續', icon: '火', col: '#e0702a', val: Math.max(d.best || 0, d.streak || 0), tiers: [3, 7, 14], titles: ['連續 3 天', '連續 7 天', '連續 14 天'], unit: '天連續完成每日任務' },
+      { k: 'zone', name: '徽章', icon: '徽', col: '#2aa5b8', val: z.got, tiers: [1, 3, z.need], titles: ['第一枚徽章', '三枚徽章', '集滿徽章'], unit: '枚領域徽章' },
+      { k: 'tower', name: '會考塔', icon: '塔', col: '#1f4b73', val: tower + (z.cleared ? 1 : 0), tiers: [1, 8, 20], titles: ['登塔', '塔中常客', '塔頂挑戰者'], unit: '層（含神殿通關）' },
+      { k: 'xmas', name: '聖誕樹', icon: '樹', col: '#2f9a58', val: xm, tiers: [5, 30, 90], titles: ['掛上第一批裝飾', '裝飾達人', '聖誕樹設計師'], unit: '件裝飾' },
+      { k: 'xdone', name: '佈置完成', icon: '星', col: '#c99a1e', val: xmDone, tiers: [1, 3, 6], titles: ['完成一棵樹', '完成三棵樹', '六島點燈'], unit: '棵聖誕樹完成' }
+    ];
+  }
 
   /* ---- 作答紀錄 ---- */
   function isleProg(k) { const p = S.get('isle.' + k); p.answered = p.answered || {}; p.stamps = p.stamps || {}; p.tower = p.tower || 0; return p; }
@@ -214,5 +234,5 @@
     const cap = S.get('cap'), x = ISLES.reduce((a, t) => { if (t.special) return a; const d = xmasGet(t.k); return [a[0] + d.earned, a[1] + (d.cleared ? 1 : 0)]; }, [0, 0]);
     return { i, cap: [cap.tot || 0, cap.ok || 0], xm: x, tp: !!S.get('temple').cleared, t: Date.now() };
   }
-  window.MI = { report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
+  window.MI = { achievements, report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
 })();
