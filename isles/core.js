@@ -19,7 +19,7 @@
     { k: 'D', tag: '8下', name: '數列幾何島', topic: '等差等比數列、一次函數、三角形全等、平行與四邊形', col: '#3e9b6c', glyph: '∠', units: 12, ready: true, file: 'D.html' },
     { k: 'E', tag: '9上', name: '相似圓島', topic: '連比、比例線段、相似形、圓的性質、推理證明、三角形的心', col: '#c0508a', glyph: '○', units: 8, ready: true, file: 'E.html' },
     { k: 'F', tag: '9下', name: '函數機率島', topic: '二次函數、統計數據分布、機率、柱體錐體與空間概念', col: '#c99a1e', glyph: 'f(x)', units: 7, ready: true, file: 'F.html' },
-    { k: 'P', tag: '競', name: '競技島', topic: '北極星位置的競技入口：同班對戰與全班怪物戰在冒險者的競技場進行，從這裡一鍵前往', col: '#b8892a', glyph: '★', units: 0, ready: true, file: 'P.html', special: true, arena: true },
+    { k: 'P', tag: '競', name: '競技島', topic: '北極星位置的競技島：擂台限時搶答自己挑戰，同班對戰與全班怪物戰一鍵前往冒險者競技場', col: '#b8892a', glyph: '★', units: 0, ready: true, file: 'P.html', special: true, arena: true },
     { k: 'T', tag: '考', name: '會考減C塔島', topic: '依 78 個會考考點無限出題，模擬會考計時作答、弱點診斷；加A 挑戰收錄第 16 題之後的進階題型', col: '#1f4b73', glyph: '∞', units: 0, ready: true, file: 'exam.html', special: true }
   ];
   const ISLE_BY = Object.fromEntries(ISLES.map(i => [i.k, i]));

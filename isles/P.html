@@ -4,6 +4,8 @@
 <meta name="claude:search" content="科學之母島的競技島，位在北斗七星指向的北極星位置。這是通往冒險者競技場（同班對戰、全班怪物戰）的入口，從這裡一鍵跳過去。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="scene3d.css">
 <style>
 /* 版面：頂端列 → 北極星入口卡 → 兩個入口 → 規則說明 */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
@@ -23,30 +25,97 @@ main{max-width:860px;margin:0 auto;padding-block:16px 90px;padding-left:max(16px
 .gate{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:20px;padding:16px;box-shadow:inset 0 0 0 1.5px var(--line);min-width:0}
 .gate h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:22px;letter-spacing:.05em}.gate p{margin:0;font-size:14px;color:var(--ink2)}
 .gate .btn{margin-top:auto}
+.arn{display:flex;flex-direction:column;gap:10px}.arn .row{display:flex;gap:10px;flex-wrap:wrap}.best{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.best div{background:var(--card2);border-radius:14px;padding:10px 12px;font-size:13.5px;color:var(--ink2)}.best b{display:block;font:700 22px var(--f-mono);color:var(--ink)}
 .note{background:var(--card2);border-radius:16px;padding:12px 14px;font-size:13.5px;color:var(--ink2)}
 .note b{color:var(--ink)}
 .rules{display:grid;gap:6px;font-size:14px;color:var(--ink2);margin:0;padding-left:1.2em}
 </style></head><body>
 <header class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">競技島</span></div></header>
-<main>
-  <section class="polar"><div class="star" aria-hidden="true">★</div>
-    <div class="pey">北極星・天樞指向的地方</div><h1>競技島</h1>
-    <p>沿著北斗七星斗口的兩顆星往外延伸，就能找到北極星。學完的人，都會想來這裡試試身手。</p>
-    <p>對戰和怪物戰在冒險者的競技場進行，從這裡可以直接過去。</p>
-  </section>
+<main id="main"></main>
+<script src="engine.js"></script><script src="engineA.js"></script><script src="bank.js"></script><script src="store.js"></script><script src="core.js"></script><script src="scratch.js"></script>
+<script>window.Scratch&&Scratch.init({show:function(){return !!document.querySelector('.qz-q,.lab .choices')&&!document.querySelector('.s3.full')},key:function(){var q=document.querySelector('.qz-q'),l=document.querySelector('.lab b'),v=document.querySelector('.lab .ulv');return (q?q.textContent:'')+'|'+(l?l.textContent:'')+'|'+(v?v.textContent:'')}});</script>
+<script src="three.min.js"></script>
+<script src="scene3d.js"></script>
+<script src="voxel.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),main=$('main');
+const hasBr=()=>!!(window.MS&&MS.bridge&&typeof MS.bridge.goto==='function');
+const toArena=()=>{try{if(hasBr()){MS.bridge.goto('arena');return}}catch(e){console.error(e)}MI.toast('競技場在冒險者裡，請從冒險者進入')};
+/* 擂台搶答：全題庫混合，限時作答；一半是題庫例題、一半是會考考點現場出題 */
+const DOMS={number:'數與量',algebra:'代數基礎',geometry:'幾何與坐標',stats:'統計與機率'};
+function makeSet(n){
+  const out=[],seen=new Set();
+  const bank=MI.shuffle(BANK.filter(q=>q.options&&q.options.length>=2)),nb=Math.floor(n/2);
+  bank.slice(0,nb).forEach(q=>{out.push({...q,src:'bank'});seen.add(q.question)});
+  const cons=MI.shuffle(Object.keys(RC_GEN));let g=0,i=0;
+  while(out.length<n&&g++<n*40){const con=cons[i++%cons.length],q=rcFreshQ(con);if(q&&!seen.has(q.question)){seen.add(q.question);out.push({...q,src:'rc',con,unit:RC_NAME[con]||con})}}
+  return MI.shuffle(out);
+}
+const SECS=20;   // 每題秒數
+const ARN=()=>{const a=MI.S.get('arena');a.b=a.b||{};return a};
+function bestHtml(){const a=ARN(),f=n=>a.b[n]?`<b>${a.b[n].score}</b>答對 ${a.b[n].ok}/${n}，${a.b[n].sec} 秒`:'<b>—</b>還沒挑戰過';
+  return`<div class="best"><div>搶答 10 題最佳${f(10)}</div><div>搶答 20 題最佳${f(20)}</div></div>`}
+function startRush(n){
+  const items=makeSet(n),res={},t0=Date.now();window.scrollTo(0,0);main.innerHTML='<div id="stg"></div>';
+  MI.runQuiz({mount:$('stg'),items,title:'擂台搶答 '+n+' 題',mode:'exam',seconds:n*SECS,
+    onAnswer:(q,ok)=>{
+      if(q.src==='rc'&&q.con)MI.capNote(q.con,ok);
+      MI.report(q,ok,true);if(ok){MI.dailyAdd('c');const xt=MI.xmasEarn('P');if(xt)MI.toast('獲得聖誕樹裝飾：'+MI.XM_NAME[xt])}},
+    onDone:r=>{
+      const sec=Math.round((Date.now()-t0)/1000),total=n*SECS,score=r.ok*10+Math.round(r.ok*5*Math.max(0,total-sec)/total);
+      const a=ARN(),old=a.b[n];let line='';
+      if(!old||score>old.score){a.b[n]={score,ok:r.ok,sec};line='新紀錄！';}
+      a.plays=(a.plays||0)+1;MI.S.set('arena',a);
+      const m=$('stg').querySelector('.qz-sum');
+      if(m)m.insertAdjacentHTML('afterbegin',`<div class="note" style="margin-bottom:10px"><b>${line}搶答得分 ${score}</b>　答對 ${r.ok} 題 × 10 分，再加上速度獎勵（每題最多 5 分）。用時 ${sec} 秒（上限 ${total} 秒）。${old&&!line?`個人最佳是 ${old.score} 分。`:''}</div>`)},
+    onExit:intro,again:()=>startRush(n)});
+}
+/* 3D 競技島：沿用方塊島引擎。擂台塔＝搶答，競技場＝對戰與怪物戰（回到冒險者） */
+const REF=[['競技場長','賽事主持','歡迎來到北極星。這裡是學完之後試身手的地方：擂台搶答自己挑戰，對戰和怪物戰要去冒險者的競技場。'],
+  ['競技場長','賽事主持','搶答每題 20 秒，答對得 10 分，越快最多再加 5 分。想破自己的最佳紀錄，先求準、再求快。'],
+  ['競技場長','賽事主持','答錯的題目都會收進錯題本，賽後記得去看。獎勵是夥伴 EXP 和稱號，不會發金幣。'],
+  ['聖誕老公公','禮物配送員','聖誕期間來擂台答對題目，也能拿到聖誕樹的裝飾喔。']];
+let S3=null,rIx=0;
+const PCFG={K:'P',tag:'競',name:'競技島',chapters:[['擂台搶答',''],['對戰',''],['怪物戰',''],['紀錄','']],units:[],floors:[[1],[1,2],[2],[2,3],[3],[3,4]],lab:{type:'x',name:'競技場',desc:''}};
+function s3fail(host,why){host.innerHTML='<div class="msg no" style="margin:6px 0;padding:10px">這台裝置目前無法顯示 3D 島景（'+why+'）。下方的擂台搶答與競技場入口都可以正常使用。<br><button class="btn alt" id="s3re" style="margin-top:8px">重新嘗試 3D</button></div>';host.querySelector('#s3re').onclick=()=>{host.innerHTML='';S3=null;if(window.Scene3D)Scene3D.lite=false;mount3d()}}
+function mount3d(){
+  const host=$('s3host');if(!host)return;
+  if(!window.Scene3D||typeof Scene3D.island!=='function')return s3fail(host,'3D 元件沒有載入，請確認網路後重新整理');
+  if(!Scene3D.supported())return s3fail(host,'瀏覽器沒有開啟 WebGL');
+  if(!S3){
+    const xm=MI.xmasOn();
+    const mk=()=>Scene3D.island({cfg:PCFG,col:'#b8892a',pink:false,roofShift:2,names:[],
+      state:()=>({units:[],tower:{cleared:0,total:6}}),
+      talk:()=>{const t=REF[rIx++%REF.length];return{who:t[0],role:t[1],say:t[2]}},
+      xmas:xm?{get:()=>MI.xmasGet('P'),save:d=>MI.xmasSave('P',d),names:MI.XM_NAME}:null,
+      santa:xm?{name:'聖誕老公公'}:null,
+      entry:{tower:{tag:'擂',name:'擂台搶答',title:'擂台搶答',text:'自己挑戰：題庫例題加上會考考點現場出題，每題 20 秒。答對一題 10 分，答得越快最多再加 5 分，會記下你的最佳紀錄。',btns:[['r10','搶答 10 題'],['r20','搶答 20 題']]},
+        lab:{tag:'競',name:'競技場',title:'競技場',text:'同班對戰和全班怪物戰都在冒險者的競技場進行。按下按鈕會直接過去（需要從冒險者進入）。',btns:[['arena','同班對戰'],['boss','全班怪物戰']]}},
+      onAction:(id,a)=>{window.scrollTo(0,0);if(a[0]==='r')startRush(+a.slice(1));else toArena()}});
+    let err=null;
+    try{S3=mk()}catch(e){console.error(e);err=e;Scene3D.lite=true;try{S3=mk();err=null}catch(e2){console.error(e2);err=e2}}
+    if(!S3)return s3fail(host,'建立 3D 時發生錯誤：'+((err&&err.message)||err));
+  }
+  S3.mount(host);
+}
+function intro(){
+  const br=hasBr();
+  main.innerHTML=`<section class="s3wrap"><h2>島嶼全景</h2><div id="s3host"></div></section>
+  <section class="polar"><div class="star" aria-hidden="true">★</div><div class="pey">北極星・天樞指向的地方</div><h1>競技島</h1><p>沿著北斗七星斗口的兩顆星往外延伸，就能找到北極星。學完的人，都會想來這裡試試身手。</p></section>
+  <section class="gate arn"><h2>擂台搶答</h2><p>自己挑戰。每題 ${SECS} 秒，答對得 10 分，答得越快每題最多再加 5 分。題目混合題庫例題和會考考點，數字每次都不一樣。</p>${bestHtml()}
+    <div class="row"><button class="btn hot" data-r="10">搶答 10 題（${10*SECS/60>>0} 分 ${10*SECS%60} 秒）</button><button class="btn alt" data-r="20">搶答 20 題（${Math.floor(20*SECS/60)} 分 ${20*SECS%60} 秒）</button></div></section>
   <section class="gates" aria-label="競技場入口">
     <div class="gate"><h2>同班對戰</h2><p>挑戰同班同學，或挑戰實力相近的影子。同一題，比誰又快又準。</p><button class="btn hot" id="gArena" type="button">進入競技場</button></div>
     <div class="gate"><h2>全班怪物戰</h2><p>老師開啟時，全班一起打怪物。競技場最上方會出現怪物戰的卡片。</p><button class="btn" id="gBoss" type="button">前往怪物戰</button></div>
   </section>
-  <div class="note" id="note"></div>
-  <section class="gate"><h2>出發前先知道</h2><ul class="rules"><li>對戰和怪物戰只會出「老師已經教過」的單元，題目範圍由老師設定。</li><li>獎勵只有夥伴 EXP 和稱號，詳細規則在競技場裡看。</li><li>答錯的題目會自動收進錯題本。</li></ul></section>
-</main>
-<script src="engine.js"></script><script src="bank.js"></script><script src="store.js"></script><script src="core.js"></script>
-<script>
-(function(){
-const $=id=>document.getElementById(id),br=window.MS&&MS.bridge&&MS.bridge.goto;
-const go=()=>{try{MS.bridge.goto('arena')}catch(e){console.error(e)}};
-if(br){$("gArena").onclick=go;$("gBoss").onclick=go;$("note").innerHTML="<b>已連上冒險者。</b>按下按鈕會回到冒險者的競技場，這裡的進度會自動保存。"}
-else{["gArena","gBoss"].forEach(i=>{$(i).disabled=true});$("note").innerHTML="<b>目前是單獨開啟。</b>競技場在「冒險者學習紀錄所」裡，請登入冒險者後，從科學之母島進來。"}
+  <div class="note">${br?'<b>已連上冒險者。</b>對戰和怪物戰按下去會回到冒險者的競技場。':'<b>目前是單獨開啟。</b>擂台搶答可以直接玩；對戰和怪物戰在「冒險者學習紀錄所」裡，請登入後從科學之母島進來。'}</div>
+  <section class="gate"><h2>出發前先知道</h2><ul class="rules"><li>搶答的紀錄存在這台裝置，不會上傳。</li><li>答對的題目給夥伴 EXP（和練功坊共用每日上限），答錯的題目自動進錯題本。</li><li>對戰和怪物戰只出老師教過的單元，範圍由老師設定。</li><li>沒有金幣或礦石獎勵，只有 EXP 和稱號。</li></ul></section>`;
+  mount3d();
+  main.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>startRush(+b.dataset.r));
+  [['gArena'],['gBoss']].forEach(([i])=>{const b=$(i);if(!br)b.disabled=true;else b.onclick=toArena});
+}
+intro();
+const q0=new URLSearchParams(location.search).get('r');if(q0)startRush(+q0===20?20:10);
 })();
 </script></body></html>

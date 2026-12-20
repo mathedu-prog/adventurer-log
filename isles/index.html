@@ -306,13 +306,13 @@ addEventListener("resize",layout);layout();requestAnimationFrame(frame);if(reduc
 
 /* 目錄與島卡 */
 $("cards").innerHTML=ISLES.map((t,i)=>{const s=isleStat(t.k),tot=qTot(t.k),f=t.special?0:s.right/tot;
- return`<button class="card" data-i="${i}" type="button"><div class="ph" style="background:linear-gradient(135deg,${t.col},${t.col}bb)">${t.glyph}<i>${t.tag}</i></div><div class="tx"><div class="nm">${t.name}</div><div class="th">${t.topic}</div><div class="pb"><b style="width:${f*100}%;background:${t.col}"></b></div><div class="pn">${t.ready?(t.special?(t.arena?"對戰・怪物戰":"無限出題"):"答對 "+s.right+"/"+tot):"建置中"}</div></div></button>`}).join("");
+ return`<button class="card" data-i="${i}" type="button"><div class="ph" style="background:linear-gradient(135deg,${t.col},${t.col}bb)">${t.glyph}<i>${t.tag}</i></div><div class="tx"><div class="nm">${t.name}</div><div class="th">${t.topic}</div><div class="pb"><b style="width:${f*100}%;background:${t.col}"></b></div><div class="pn">${t.ready?(t.special?(t.arena?"搶答・對戰・怪物戰":"無限出題"):"答對 "+s.right+"/"+tot):"建置中"}</div></div></button>`}).join("");
 $("cards").querySelectorAll(".card").forEach(c=>c.onclick=()=>openSheet(+c.dataset.i));
 function openSheet(i){const t=ISLES[i],s=isleStat(t.k),tot=qTot(t.k);
  $("bBan").style.background=`linear-gradient(135deg,${t.col},${t.col}aa)`;$("bBan").textContent=t.glyph;
  $("bE").textContent=t.arena?"競技":t.special?"會考備戰":"國中"+t.tag.replace("上","年級上學期").replace("下","年級下學期");$("bE").style.color=t.col;
  $("bT").textContent=t.name;$("bS").textContent=t.topic+"。";
- if(t.arena)$("bProg").innerHTML=`<div class="meta"><span class="tg">同班對戰</span><span class="tg">全班怪物戰</span><span class="tg">在冒險者競技場進行</span></div>`;else if(t.special)$("bProg").innerHTML=`<div class="meta"><span class="tg">${tot} 個考點</span><span class="tg">每次現場出題</span><span class="tg">計時作答</span></div>`;
+ if(t.arena)$("bProg").innerHTML=`<div class="meta"><span class="tg">擂台搶答</span><span class="tg">同班對戰</span><span class="tg">全班怪物戰</span></div>`;else if(t.special)$("bProg").innerHTML=`<div class="meta"><span class="tg">${tot} 個考點</span><span class="tg">每次現場出題</span><span class="tg">計時作答</span></div>`;
  else $("bProg").innerHTML=`<div class="bar"><i style="width:${s.right/tot*100}%;background:${t.col}"></i></div><div class="meta"><span class="tg">${t.units} 個單元</span><span class="tg">集章 ${s.stamps}/${t.units}</span><span class="tg">例題答對 ${s.right}/${tot}</span><span class="tg">${t.ready?(s.seen?"已登島":"還沒登島"):"建置中"}</span></div>`;
  const go=$("bGo");if(t.ready){go.removeAttribute("aria-disabled");go.href=t.file;go.textContent=t.arena?"前往競技島 →":t.special?"進入會考塔 →":"登上"+t.name+" →";go.style.opacity=1;go.onclick=()=>{if(!t.special)remember(t.k)}}
  else{go.removeAttribute("href");go.setAttribute("aria-disabled","true");go.textContent="這座島還在建置中";go.style.opacity=.5;go.onclick=e=>e.preventDefault()}
