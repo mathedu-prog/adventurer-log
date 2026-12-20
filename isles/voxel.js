@@ -407,7 +407,7 @@
   function addWorld(B) {
     B.sea.visible = false; B.sea.userData.tick = () => { };
     const wt = waterTex(), wm = new T.MeshLambertMaterial({ map: wt, transparent: true, opacity: .86 });
-    const water = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-PI / 2), wm); water.position.y = -.12; B.scene.add(water);
+    const water = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-PI / 2), wm); water.position.y = -.12; B.scene.add(water); B.water = water;
     const sunM = new T.Mesh(new T.PlaneGeometry(26, 26), new T.MeshBasicMaterial({ color: '#fff7c2', fog: false })); B.scene.add(sunM);
     const tint = { dawn: '#d8e8f0', day: '#ffffff', dusk: '#e0c4c0', night: '#5a6a9a' }, sunC = { dawn: '#ffd9a0', day: '#fff7c2', dusk: '#ff9f66', night: '#e6ecff' };
     const moonTex = ph => {
@@ -477,12 +477,13 @@
     const ISL = opt.isles, N = ISL.length, r = rng(23);
     /* 北斗七星：位置（格）、星等（越小越亮）、地標高度 */
     const STAR = { A: { n: '天樞', m: 1.79, p: [0, 0], top: 8 }, E: { n: '天璇', m: 2.37, p: [2, 20], top: 6 }, F: { n: '天璣', m: 2.44, p: [22, 24], top: 8 }, T: { n: '天權', m: 3.31, p: [21, 2], top: 24 }, C: { n: '玉衡', m: 1.77, p: [40, -6], top: 15 }, B: { n: '開陽', m: 2.04, p: [60, 4], top: 10 }, D: { n: '搖光', m: 1.86, p: [72, 22], top: 8 }, P: { n: '北極星', m: 1.98, p: [-4, -36], top: 10 } };
+    const FLY = { P: 10 };   // 競技島浮空高度（格）
     const stOf = (t, o) => STAR[t.k] || { n: '', m: 2.8, p: [o * 20, 0], top: 8 };
     const UNIT_N = t => t.special ? 4 : (t.units || 6), RAD_OF = t => 3.2 + UNIT_N(t) * .6;
     const pos = ISL.map((t, o) => stOf(t, o).p.map(v => Math.round(v * 1.18)));
     { const mx = Math.round(pos.reduce((q, p) => q + p[0], 0) / N), mz = Math.round(pos.reduce((q, p) => q + p[1], 0) / N); pos.forEach(p => { p[0] -= mx; p[1] -= mz; }); }
     const RS = ISL.map(RAD_OF), PTS = [];
-    pos.forEach((p, i) => { for (let k = 0; k < 8; k++) { const an = k * PI / 4; PTS.push([p[0] + Math.cos(an) * (RS[i] + 1.5), 0, p[1] + Math.sin(an) * (RS[i] + 1.5)]); } const sI = stOf(ISL[i], i), br = Math.max(0, 3.4 - sI.m); PTS.push([p[0], sI.top + 6 + br * 6, p[1]]); });
+    pos.forEach((p, i) => { for (let k = 0; k < 8; k++) { const an = k * PI / 4; PTS.push([p[0] + Math.cos(an) * (RS[i] + 1.5), (FLY[ISL[i].k] || 0), p[1] + Math.sin(an) * (RS[i] + 1.5)]); } const sI = stOf(ISL[i], i), br = Math.max(0, 3.4 - sI.m); PTS.push([p[0], sI.top + 6 + br * 6 + (FLY[ISL[i].k] || 0), p[1]]); });
     B.onResize = function () {
       B.el.classList.toggle('narrow', B.w < 560);
       const cam = B.camera, ph = B.rig.home.ph, sph = Math.sin(ph); cam.aspect = B.w / B.h; const vv = new T.Vector3();
@@ -501,6 +502,7 @@
         if (!inHex(i, j, R)) continue; const edge = !inHex(i, j, R - 1.3);
         G.set(i, -1, j, edge ? ring : BID.grass); G.set(i, -2, j, BID.dirt); G.set(i, -3, j, BID.dirt); G.set(i, -4, j, BID.stone);
       }
+      if (t.k === 'P') for (let y = -5; y >= -13; y--) { const rr = R * (1 - (-y - 4) / 11); for (let i = -RC; i <= RC; i++) for (let j = -RC; j <= RC; j++) if (inHex(i, j, rr)) G.set(i, y, j, y < -9 ? BID.stone : BID.dirt); }   // 浮空島的倒金字塔底
       const occ = new Set(), S = new St(), k = t.k, dim = !t.ready;
       const LM = landmark(k, dim); S.b = LM.S.b; markOcc(occ, LM.res[0], LM.res[1], LM.res[2], LM.res[3], 1);
       place(G, S, 0, 0, [0, 1]);
@@ -515,21 +517,28 @@
         const cr3 = new T.Mesh(new T.OctahedronGeometry(cr, 0), new T.MeshBasicMaterial({ color: col, fog: false })); cr3.position.y = SI.top + H + cr * .8; cr3.userData.spin = 1; g.add(cr3); stars.push(cr3);
         const sprm = new T.SpriteMaterial({ map: glowTex(), color: col, transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false, fog: false }), spr = new T.Sprite(sprm); const sc = 5 + br * 5; spr.scale.set(sc, sc, 1); spr.position.copy(cr3.position); g.add(spr); }
       B.scene.add(g); groups.push(g);
+      if (t.k === 'P') {   // 浮空：抬高、底下雲團、往下滴的光點、海面上的影子
+        const fy = FLY.P; g.userData.by = fy; g.position.y = fy;
+        for (let q = 0; q < 5; q++) { const c = cloudMesh(rng(900 + q * 7)); const an = q / 5 * PI * 2; c.position.set(Math.cos(an) * (R * .7) - 3, -8.5 - (q % 2) * 1.2, Math.sin(an) * (R * .7) - 2); c.scale.setScalar(1.1); g.add(c); }
+        const sh = new T.Mesh(new T.CircleGeometry(R * .8, 24).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: '#0b2a45', transparent: true, opacity: .28, depthWrite: false })); sh.position.set(pos[o][0], .04, pos[o][1]); B.scene.add(sh);
+        const drips = []; for (let q = 0; q < 14; q++) { const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex(), color: '#ffe9a8', transparent: true, opacity: .8, blending: T.AdditiveBlending, depthWrite: false, fog: false })); sp.scale.set(1.1, 1.1, 1); sp.userData = { a: r() * PI * 2, d: r() * R * .55, ph: r() }; g.add(sp); drips.push(sp); }
+        g.userData.tick = tt => { drips.forEach(sp => { const u = (tt * .22 + sp.userData.ph) % 1; sp.position.set(Math.cos(sp.userData.a) * sp.userData.d, -5 - u * (fy + 4), Math.sin(sp.userData.a) * sp.userData.d); sp.material.opacity = .85 * (1 - u); }); };
+      }
       const st = t.special ? '' : '<i class="s3-pr" style="--c:' + t.col + ';--p:' + Math.round((t.frac || 0) * 100) + '"><b>' + Math.round((t.frac || 0) * 100) + '</b></i>';
       const badge = !t.ready ? '<em class="bd">建置中</em>' : t.last ? '<em class="bd lst">上次在這裡</em>' : '';
-      B.addLabel(o, '<span class="tg" style="color:' + t.col + '">' + esc(t.tag) + '</span><span class="nm">' + esc(t.name) + '</span>' + (SI.n ? '<span class="sn">★' + SI.n + '</span>' : '') + st + badge, (t.ready ? '' : 'off ') + (t.last ? 'lastl' : ''), new T.Vector3(pos[o][0], { A: 3, B: 3, C: 3, D: 3, E: 3, F: 3, T: 6 }[k] || 3, pos[o][1]));
+      B.addLabel(o, '<span class="tg" style="color:' + t.col + '">' + esc(t.tag) + '</span><span class="nm">' + esc(t.name) + '</span>' + (SI.n ? '<span class="sn">★' + SI.n + '</span>' : '') + st + badge, (t.ready ? '' : 'off ') + (t.last ? 'lastl' : ''), new T.Vector3(pos[o][0], ({ A: 3, B: 3, C: 3, D: 3, E: 3, F: 3, T: 6 }[k] || 3) + (FLY[k] || 0), pos[o][1]));
     });
     /* 船與雲 */
     const edges = [], boats = [];
     /* 星座航道：斗身成環、斗柄相連 */
     { const lm = new T.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: .8, fog: false }), geo = new T.BoxGeometry(.8, .35, .8), ord = ['P', 'A', 'E', 'F', 'T', 'A', 'T', 'C', 'B', 'D'], ix = k => ISL.findIndex(q => q.k === k);
-      for (let q = 0; q + 1 < ord.length; q++) { const i = ix(ord[q]), j = ix(ord[q + 1]); if (i < 0 || j < 0) continue; const dx = pos[j][0] - pos[i][0], dz = pos[j][1] - pos[i][1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; edges.push({ i, j, L, ux, uz }); for (let t = RS[i] + 1.5; t < L - RS[j] - 1; t += 2.6) { const m = new T.Mesh(geo, lm); m.position.set(pos[i][0] + ux * t, -.02, pos[i][1] + uz * t); B.scene.add(m); } } }
-    edges.forEach((e, q) => { const g = makeBoat(ISL[e.j].col); B.scene.add(g); boats.push({ g, e, off: q * 4.3 }); });
+      for (let q = 0; q + 1 < ord.length; q++) { const i = ix(ord[q]), j = ix(ord[q + 1]); if (i < 0 || j < 0) continue; const dx = pos[j][0] - pos[i][0], dz = pos[j][1] - pos[i][1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; edges.push({ i, j, L, ux, uz }); for (let t = RS[i] + 1.5; t < L - RS[j] - 1; t += 2.6) { const m = new T.Mesh(geo, lm); m.position.set(pos[i][0] + ux * t, ISL[i].k === 'P' ? FLY.P * (1 - (t - RS[i]) / (L - RS[i] - RS[j])) * .9 : ISL[j].k === 'P' ? FLY.P * (t / L) * .9 : -.02, pos[i][1] + uz * t); B.scene.add(m); } } }
+    edges.forEach((e, q) => { if (ISL[e.i].k === 'P' || ISL[e.j].k === 'P') return; const g = makeBoat(ISL[e.j].col); B.scene.add(g); boats.push({ g, e, off: q * 4.3 }); });
     const orx = pos.reduce((q, p, i) => Math.max(q, Math.abs(p[0]) + RS[i]), 0) * 1.3 + 6, orz = pos.reduce((q, p, i) => Math.max(q, Math.abs(p[1]) + RS[i]), 0) * 1.5 + 8;
     const clouds = []; for (let i = 0; i < 7; i++) { const c = cloudMesh(rng(500 + i * 13)); c.position.set((i - 3) * 22 + r() * 8, 26 + r() * 5, -40 + r() * 80); c.userData.v = .8 + r() * .8; B.scene.add(c); clouds.push(c); }
     B.onPick = id => { if (opt.onPick) opt.onPick(id); };
     B.frame = function (dt, t) {
-      groups.forEach(g => { g.position.y = Math.sin(t * .8 + g.userData.ph) * .07; }); stars.forEach(c => { c.rotation.y += dt * .9; });
+      groups.forEach(g => { g.position.y = (g.userData.by || 0) + Math.sin(t * .8 + g.userData.ph) * (g.userData.by ? .4 : .07); if (g.userData.tick) g.userData.tick(t); }); stars.forEach(c => { c.rotation.y += dt * .9; });
       boats.forEach(b => { const e = b.e, P = 34, ph = ((t + b.off) % P) / P, tri = ph < .5 ? ph * 2 : 2 - ph * 2, sm = tri * tri * (3 - 2 * tri), a = RS[e.i] + 3.5, z1 = e.L - RS[e.j] - 3.5, d = a + (z1 - a) * sm, sg = ph < .5 ? 1 : -1; b.g.position.set(pos[e.i][0] + e.ux * d, -.05 + Math.sin(t * 1.6 + b.off) * .08, pos[e.i][1] + e.uz * d); b.g.rotation.y = Math.atan2(-e.uz * sg, e.ux * sg); b.g.rotation.z = Math.sin(t * 1.3 + b.off) * .04; });
       clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 90) c.position.x = -90; });
       B.worldTick(t); B.render(dt, t);
@@ -608,6 +617,8 @@
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i * i + j * j <= 2) G.set(i, -1, j, WID);
     for (let y = 0; y < 3; y++) G.set(0, y, 0, BID.quartz); G.set(0, 3, 0, BID.lamp);
     markOcc(occ, 0, 0, 4, 4, 0);
+    /* 競技島：浮空島的倒金字塔底 */
+    if (cfg.K === 'P') for (let y = -6; y >= -22; y--) { const rr = (RAD - 3) * Math.pow(1 - (-y - 5) / 18, .85); for (let i = -RAD; i <= RAD; i++) for (let j = -RAD; j <= RAD; j++) if (Math.hypot(i, j) < rr + (hh(i, j, 9) - .5) * 1.4) G.set(i, y, j, y < -12 ? BID.stone : BID.dirt); }
     /* 小徑 */
     LAY.sectors.forEach(an => { for (let t = 4; t < 14 * SC; t += .5) { const x = Math.round(Math.cos(an) * t), z = Math.round(Math.sin(an) * t); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (Math.abs(i) + Math.abs(j) <= 1 && G.get(x + i, -1, z + j) === BID.grass) G.set(x + i, -1, z + j, BID.path); } });
     /* 單元建築 */
@@ -645,6 +656,12 @@
     }
     for (let q = 0; q < Math.round(16 * SC); q++) { const an = r() * PI * 2, d = 5 + r() * (RAD - 8), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 0, 0)) continue; G.set(x, 0, z, q % 3 ? BID.cobble : BID.hay); occ.add(x + ',' + z); }
     const world = meshOf(snowCover ? snowCopy(G) : G, true); B.scene.add(world); B.addGlows(G);
+    let cloudSea = null;
+    if (cfg.K === 'P') {   // 浮空島：海面換成雲海
+      B.water.visible = false; cloudSea = new T.Group();
+      const fl = new T.Mesh(new T.PlaneGeometry(900, 900).rotateX(-PI / 2), new T.MeshLambertMaterial({ color: '#dfe7f6', transparent: true, opacity: .96 })); fl.position.y = -25; cloudSea.add(fl);
+      const rc = rng(4242); for (let q = 0; q < 34; q++) { const c = cloudMesh(rc), an = rc() * PI * 2, d = 26 + rc() * 70; c.position.set(Math.cos(an) * d, -24 + rc() * 5, Math.sin(an) * d); c.scale.setScalar(2.2 + rc() * 1.6); c.userData.v = .25 + rc() * .4; cloudSea.add(c); }
+      B.scene.add(cloudSea); B.cloudSea = cloudSea; }
     /* 方塊聖誕樹獨立成一個網格，才能和擬真樹切換；碰撞仍用同一份方塊資料 */
     const wg = B.glows || [], tvp = new T.Group(); let tg = [];
     if (Gt.m.size) { B.addGlows(Gt); tg = B.glows || []; B.glows = wg.concat(tg); Gt.m.forEach((id, k) => G.m.set(k, id)); const tvi = meshOf(Gt, true); tvp.add(tvi); if (B.xmasAt) { tvp.position.set(B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5); tvi.position.set(-B.xmasAt[0] - .5, 0, -B.xmasAt[1] - .5); } B.scene.add(tvp); }
@@ -664,7 +681,7 @@
     { const umb = npcs.map((n, i) => { if (!n) return null; const g = new T.Group(), st = new T.Mesh(new T.BoxGeometry(.06, 1, .06), new T.MeshLambertMaterial({ color: '#5a4a3a' })), tp = new T.Mesh(new T.BoxGeometry(1.5, .2, 1.5), new T.MeshLambertMaterial({ color: ['#d94a4a', '#3a7ad0', '#e8b04a', '#4aa86a'][i % 4] })); st.position.y = 2.5; tp.position.y = 3.05; g.add(st, tp); g.position.set(.3, 0, 0); g.visible = false; n.g.add(g); return g; });
       B.wxHooks = [w => { const rn = w === 'drizzle' || w === 'storm'; umb.forEach((u, i) => { if (u) u.visible = rn && (w === 'storm' || i % 5 < 3); }); }]; B.wxHooks[0](WX.weather); }
     /* 駛向鄰島的船 */
-    const ib = makeBoat(isleCol); B.scene.add(ib); const iba = (Math.max(0, 'ABCDEF'.indexOf(cfg.K)) * 60 + 20) * PI / 180, ibx = Math.cos(iba), ibz = Math.sin(iba);
+    const ib = makeBoat(isleCol); B.scene.add(ib); if (cfg.K === 'P') ib.visible = false; const iba = (Math.max(0, 'ABCDEF'.indexOf(cfg.K)) * 60 + 20) * PI / 180, ibx = Math.cos(iba), ibz = Math.sin(iba);
     function stepIB(t) { const P = 46, ph = (t % P) / P, tri = ph < .5 ? ph * 2 : 2 - ph * 2, sm = tri * tri * (3 - 2 * tri), d = RAD + 3 + sm * 48, sg = ph < .5 ? 1 : -1; ib.position.set(ibx * d, -.05 + Math.sin(t * 1.6) * .08, ibz * d); ib.rotation.y = Math.atan2(-ibz * sg, ibx * sg); ib.rotation.z = Math.sin(t * 1.3) * .04; }
     /* 走動的島民 */
     const wanderers = [];
@@ -783,7 +800,7 @@
       gold: ['金黃', ['#ecd062', '#e6c44e', '#dfb93f', '#e6c44e', '#ecd062'], '#e6c44e']
     }, TBRIGHT = { white: 1, pink: 1, gold: 1 }, xRT = [];
     function applyColor() { const d = XS ? XS.get() : null, k = d && TCOL[d.tcol] ? d.tcol : null; xRT.forEach((m, i) => m.material.color.set(k ? TCOL[k][1][i] : m.userData.def)); }
-    function updateSky() { const d = XS ? XS.get() : null, want = !!(d && xIsReal() && TBRIGHT[d.tcol] && d.night !== false); if (want !== !!B.skyNight) { B.skyNight = want; B.applyTod(); } }
+    function updateSky() { const d = XS ? XS.get() : null, want = cfg.K === 'P' || !!(d && xIsReal() && TBRIGHT[d.tcol] && d.night !== false); if (want !== !!B.skyNight) { B.skyNight = want; B.applyTod(); } }
     function xColor(k) {
       const d = XS.get(); if (!d.cleared) return '佈置滿 ' + GOALN + ' 件，解鎖擬真聖誕樹後才能換樹色。';
       const reset = d.tcol === k, chStyle = !xIsReal(); if (reset) delete d.tcol; else d.tcol = k; if (chStyle) d.style = 'real';
@@ -1082,7 +1099,7 @@
     setP.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => setQ(+b.dataset.q, true))); setQ(B.quality, false);
     B.tbtn('設定', () => { setP.hidden = !setP.hidden; if (!setP.hidden) { setSens(S3.sens || 1, false); B.el.querySelectorAll('.s3-wx').forEach(p => { p.hidden = true; }); } }, 's3-setb');
     B.frame = function (dt, t) {
-      stepWander(dt); stepFw(dt); stepIB(t); stepXm(t);
+      stepWander(dt); stepFw(dt); stepIB(t); stepXm(t); if (cloudSea) cloudSea.children.forEach(c => { if (c.userData && c.userData.v) { c.position.x += c.userData.v * dt; if (c.position.x > 110) c.position.x = -110; } });
       npcs.forEach(n => { if (!n) return; n.g.position.y = 0; if (B.mode === 'walk') { const d = Math.hypot(n.x - pl.x, n.z - pl.z); const want = d < 7 ? Math.atan2(pl.x - n.x, pl.z - n.z) : n.g.userData.base; const df = ((want - n.g.rotation.y + PI * 3) % (PI * 2)) - PI; n.g.rotation.y += df * Math.min(1, dt * 5); } });
       if (B.mode === 'walk') stepWalk(dt); else if (B.focus) { const f = B.focus; B.rig.tg.x += (f.x - B.rig.tg.x) * .08; B.rig.tg.z += (f.z - B.rig.tg.z) * .08; B.focus = Math.hypot(f.x - B.rig.tg.x, f.z - B.rig.tg.z) > .05 ? f : null; }
       if (B.mode === 'orbit') { const showT = B.rig.d < 30; B.labels.forEach(L => { L.el.classList.toggle('compact', !showT); L.on = true; }); }
