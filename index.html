@@ -3817,6 +3817,7 @@ const ISL = {
   kvDel(k) { const st = islSt(); if (!st) return; const o = islOf(st); if (o.kv[k] !== undefined) { delete o.kv[k]; touch(st); save(); } },
   kvKeys() { const st = islSt(); return st ? Object.keys(islOf(st).kv) : []; },
   ping() { IDLE_T = Date.now(); },
+  goto(r) { if (r !== 'arena' || !islSt()) return false; setTimeout(() => { islRemove(); UI.route = r; render(); window.scrollTo(0, 0); }, 0); return true; },   // 競技島：回冒險者的競技場
   xmasRank() { return xmasRank(islSt()); },
   summary(sum) { const st = islSt(); if (!st) return; islOf(st).sum = sum; touch(st); save(); },
   answer(q, ok, first) {

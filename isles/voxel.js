@@ -476,7 +476,7 @@
     addWorld(B);
     const ISL = opt.isles, N = ISL.length, r = rng(23);
     /* 北斗七星：位置（格）、星等（越小越亮）、地標高度 */
-    const STAR = { A: { n: '天樞', m: 1.79, p: [0, 0], top: 8 }, E: { n: '天璇', m: 2.37, p: [2, 20], top: 6 }, F: { n: '天璣', m: 2.44, p: [22, 24], top: 8 }, T: { n: '天權', m: 3.31, p: [21, 2], top: 24 }, C: { n: '玉衡', m: 1.77, p: [40, -6], top: 15 }, B: { n: '開陽', m: 2.04, p: [60, 4], top: 10 }, D: { n: '搖光', m: 1.86, p: [72, 22], top: 8 } };
+    const STAR = { A: { n: '天樞', m: 1.79, p: [0, 0], top: 8 }, E: { n: '天璇', m: 2.37, p: [2, 20], top: 6 }, F: { n: '天璣', m: 2.44, p: [22, 24], top: 8 }, T: { n: '天權', m: 3.31, p: [21, 2], top: 24 }, C: { n: '玉衡', m: 1.77, p: [40, -6], top: 15 }, B: { n: '開陽', m: 2.04, p: [60, 4], top: 10 }, D: { n: '搖光', m: 1.86, p: [72, 22], top: 8 }, P: { n: '北極星', m: 1.98, p: [-4, -36], top: 10 } };
     const stOf = (t, o) => STAR[t.k] || { n: '', m: 2.8, p: [o * 20, 0], top: 8 };
     const UNIT_N = t => t.special ? 4 : (t.units || 6), RAD_OF = t => 3.2 + UNIT_N(t) * .6;
     const pos = ISL.map((t, o) => stOf(t, o).p.map(v => Math.round(v * 1.18)));
@@ -522,7 +522,7 @@
     /* 船與雲 */
     const edges = [], boats = [];
     /* 星座航道：斗身成環、斗柄相連 */
-    { const lm = new T.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: .8, fog: false }), geo = new T.BoxGeometry(.8, .35, .8), ord = ['A', 'E', 'F', 'T', 'A', 'T', 'C', 'B', 'D'], ix = k => ISL.findIndex(q => q.k === k);
+    { const lm = new T.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: .8, fog: false }), geo = new T.BoxGeometry(.8, .35, .8), ord = ['P', 'A', 'E', 'F', 'T', 'A', 'T', 'C', 'B', 'D'], ix = k => ISL.findIndex(q => q.k === k);
       for (let q = 0; q + 1 < ord.length; q++) { const i = ix(ord[q]), j = ix(ord[q + 1]); if (i < 0 || j < 0) continue; const dx = pos[j][0] - pos[i][0], dz = pos[j][1] - pos[i][1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L; edges.push({ i, j, L, ux, uz }); for (let t = RS[i] + 1.5; t < L - RS[j] - 1; t += 2.6) { const m = new T.Mesh(geo, lm); m.position.set(pos[i][0] + ux * t, -.02, pos[i][1] + uz * t); B.scene.add(m); } } }
     edges.forEach((e, q) => { const g = makeBoat(ISL[e.j].col); B.scene.add(g); boats.push({ g, e, off: q * 4.3 }); });
     const orx = pos.reduce((q, p, i) => Math.max(q, Math.abs(p[0]) + RS[i]), 0) * 1.3 + 6, orz = pos.reduce((q, p, i) => Math.max(q, Math.abs(p[1]) + RS[i]), 0) * 1.5 + 8;

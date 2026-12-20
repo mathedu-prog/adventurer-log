@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>競技島</title>
+<meta name="claude:search" content="科學之母島的競技島，位在北斗七星指向的北極星位置。這是通往冒險者競技場（同班對戰、全班怪物戰）的入口，從這裡一鍵跳過去。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* 版面：頂端列 → 北極星入口卡 → 兩個入口 → 規則說明 */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.top-in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top a.back{text-decoration:none;font-weight:800;font-size:14px;padding:8px 12px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);min-height:40px;display:inline-flex;align-items:center;color:var(--ink)}
+.top .ttl{flex:1;font-family:var(--f-display);font-size:20px;letter-spacing:.05em}
+main{max-width:860px;margin:0 auto;padding-block:16px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.polar{position:relative;overflow:hidden;border-radius:24px;padding:26px 22px;background:radial-gradient(circle at 78% 30%,#3a4f86 0,#16224d 55%,#0c1433);color:#f4f1dc;display:flex;flex-direction:column;gap:10px}
+.polar::before{content:"";position:absolute;inset:0;background-image:radial-gradient(1.4px 1.4px at 12% 22%,#fff8 50%,transparent),radial-gradient(1.2px 1.2px at 30% 70%,#fff8 50%,transparent),radial-gradient(1.6px 1.6px at 58% 18%,#fff9 50%,transparent),radial-gradient(1.2px 1.2px at 66% 82%,#fff7 50%,transparent),radial-gradient(1.4px 1.4px at 90% 60%,#fff8 50%,transparent);pointer-events:none}
+.polar .star{position:absolute;right:22px;top:18px;width:84px;height:84px;display:grid;place-items:center;font-size:54px;color:#ffe38a;text-shadow:0 0 26px #ffd45acc,0 0 60px #ffd45a77;animation:tw 3.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.72;transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.polar .star{animation:none}}
+.polar .pey{font-size:12px;font-weight:800;letter-spacing:.16em;color:#ffe38a}
+.polar h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:34px;letter-spacing:.06em}
+.polar p{margin:0;font-size:14.5px;max-width:30em;opacity:.93;position:relative}
+.gates{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:640px){.gates{grid-template-columns:1fr}}
+.gate{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:20px;padding:16px;box-shadow:inset 0 0 0 1.5px var(--line);min-width:0}
+.gate h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:22px;letter-spacing:.05em}.gate p{margin:0;font-size:14px;color:var(--ink2)}
+.gate .btn{margin-top:auto}
+.note{background:var(--card2);border-radius:16px;padding:12px 14px;font-size:13.5px;color:var(--ink2)}
+.note b{color:var(--ink)}
+.rules{display:grid;gap:6px;font-size:14px;color:var(--ink2);margin:0;padding-left:1.2em}
+</style></head><body>
+<header class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">競技島</span></div></header>
+<main>
+  <section class="polar"><div class="star" aria-hidden="true">★</div>
+    <div class="pey">北極星・天樞指向的地方</div><h1>競技島</h1>
+    <p>沿著北斗七星斗口的兩顆星往外延伸，就能找到北極星。學完的人，都會想來這裡試試身手。</p>
+    <p>對戰和怪物戰在冒險者的競技場進行，從這裡可以直接過去。</p>
+  </section>
+  <section class="gates" aria-label="競技場入口">
+    <div class="gate"><h2>同班對戰</h2><p>挑戰同班同學，或挑戰實力相近的影子。同一題，比誰又快又準。</p><button class="btn hot" id="gArena" type="button">進入競技場</button></div>
+    <div class="gate"><h2>全班怪物戰</h2><p>老師開啟時，全班一起打怪物。競技場最上方會出現怪物戰的卡片。</p><button class="btn" id="gBoss" type="button">前往怪物戰</button></div>
+  </section>
+  <div class="note" id="note"></div>
+  <section class="gate"><h2>出發前先知道</h2><ul class="rules"><li>對戰和怪物戰只會出「老師已經教過」的單元，題目範圍由老師設定。</li><li>獎勵只有夥伴 EXP 和稱號，詳細規則在競技場裡看。</li><li>答錯的題目會自動收進錯題本。</li></ul></section>
+</main>
+<script src="engine.js"></script><script src="bank.js"></script><script src="store.js"></script><script src="core.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),br=window.MS&&MS.bridge&&MS.bridge.goto;
+const go=()=>{try{MS.bridge.goto('arena')}catch(e){console.error(e)}};
+if(br){$("gArena").onclick=go;$("gBoss").onclick=go;$("note").innerHTML="<b>已連上冒險者。</b>按下按鈕會回到冒險者的競技場，這裡的進度會自動保存。"}
+else{["gArena","gBoss"].forEach(i=>{$(i).disabled=true});$("note").innerHTML="<b>目前是單獨開啟。</b>競技場在「冒險者學習紀錄所」裡，請登入冒險者後，從科學之母島進來。"}
+})();
+</script></body></html>
