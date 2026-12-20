@@ -115,7 +115,12 @@ body.open .sheet{transform:none}
 .temple{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .temple .tx{flex:1;min-width:200px}.temple b{font-size:16px}.temple p{margin:2px 0 0;font-size:13.5px;color:var(--ink2)}
 .temple.open{box-shadow:inset 0 0 0 2.5px #7a5fd0}
-@media (min-width:760px){.hero{padding-block:44px 80px}}
+@media (max-width:759px){.hero{padding-block:18px 40px}h1{font-size:clamp(40px,12vw,64px)}}
+/* 寬螢幕：標題區壓成兩欄，讓海圖在第一屏就露出來 */
+@media (min-width:900px){.hero{max-width:1100px;padding-block:16px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"a d" "b d" "c e" "c f";column-gap:36px;row-gap:8px;align-items:center}
+.hero .greet{grid-area:a}.hero h1{grid-area:b;font-size:clamp(46px,5vw,60px)}.hero .slg{grid-area:c}.hero .sub{grid-area:d;max-width:none}.hero .panel{grid-area:e}.hero .sails{grid-area:f}}
+@media (min-width:760px){.hero{padding-block:16px 40px}}
+@media (min-width:900px){.mapwrap{max-width:1000px}.map{max-width:640px;margin:0 auto}}
 </style>
 
 <header class="sky" id="sky">
