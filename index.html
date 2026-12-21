@@ -4178,7 +4178,7 @@ ACT.seatSave = async () => {
   let settle = false;
   if (chg.length) {
     const plan = settlePlan(cid), hasTower = DB.inventory.some(x => x.itemId === 'o_tower' && cardLive(x)), oldG = chg.filter(([st]) => st.groupId).length;
-    const fields = oldG && (plan.length || hasTower) ? [{ k: 't', label: `小組公庫共 ${plan.reduce((a, p) => a + p.have, 0)} 礦石，換組前要怎麼處理？`, type: 'select', value: 'settle', options: [['settle', '先均分給現任組員（餘數抽籤，不歸零）、拆除水晶塔，再換組（建議）'], ['keep', '不結算，公庫與水晶塔留在原小組']] }] : [];
+    const fields = oldG && (plan.length || hasTower) ? [{ k: 't', label: `小組公庫共 ${plan.reduce((a, p) => a + p.have, 0)} 礦石，換組前要怎麼處理？`, type: 'select', value: 'settle', options: [['settle', '先均分給現任組員（補到整除、每人一樣多）、拆除水晶塔，再換組（建議）'], ['keep', '不結算，公庫與水晶塔留在原小組']] }] : [];
     const names = [...new Set(chg.map(([, g]) => sgName(g)))].map(n => n).join('、');
     const f = await formBox('座位表 → 同步小組', fields, '儲存並更新小組', `<div class="xs mut">座位表上有 ${chg.length} 位同學的小組要改成座位所在的組別（${names}）。學生頁的「小組」欄會同步更新；座位沒在小組範圍內的同學不受影響。</div>`); if (!f) return; settle = f.t === 'settle';
   }
@@ -4403,8 +4403,8 @@ ACT.addGroup = async () => { const cid = curCls(); const n = DB.groups.filter(g 
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function settlePlan(cid) {
   return DB.groups.filter(g => g.classId === cid && !g.deleted).map(g => {
-    const mem = groupMembers(g.id), have = gOre(g.id), n = mem.length, per = n ? Math.max(1, Math.floor(have / n)) : 0, top = n && have < n ? n - have : 0;   // 公庫不是 0 → 每人至少 1：不足的部分由系統補足
-    return { g, mem, have, per, top, left: have + top - per * n };
+    const mem = groupMembers(g.id), have = gOre(g.id), n = mem.length, per = n ? Math.ceil(have / n) : 0, top = n ? per * n - have : 0;   // 補到整除：每人拿 ceil(公庫÷人數)，差額由系統補足，沒有人倒楣、一礦不歸零
+    return { g, mem, have, per, top, left: 0 };
   }).filter(p => p.have > 0);
 }
 /* 結算：均分給現任組員，餘數（及無法均分的小額公庫）歸零並轉入班級系統帳；每一步都留下成對交易 */
@@ -4437,16 +4437,16 @@ function settleRun(cid, opt = {}) {
   audit('GROUP_SETTLE', `${classById(cid).name} 分配 ${tot} 礦石（含抽籤 ${lucky} 礦、系統補足 ${topup} 礦）、歸零 ${cleared} 礦石（${plan.length} 組）`);
   return { plan, tot, cleared, razed, lucky, topup };
 }
-const settleText = plan => plan.map(p => `${p.g.name}：公庫 ${p.have}｜${p.mem.length} 人｜${p.top ? `不足 ${p.mem.length} 礦，系統補 ${p.top}，每人 1` : `每人 ${p.per}` + (p.left ? `，餘 ${p.left} 礦抽 ${p.left} 位組員各 +1` : '')}`).join('\n');
+const settleText = plan => plan.map(p => `${p.g.name}：公庫 ${p.have}｜${p.mem.length} 人｜${p.top ? `系統補 ${p.top} 礦補到整除，每人 ${p.per}` : `剛好整除，每人 ${p.per}`}`).join('\n');
 ACT.groupSettle = async () => {
   const cid = curCls(); if (!cid) return; const plan = settlePlan(cid);
   if (!plan.length) return toast('各組公庫都是 0，不需要結算', 'err');
-  if (!await confirmBox('各組公庫礦石均分給「現任組員」的個人帳，公庫不是 0 的組，每人至少 1 礦（不足的由系統補足）；無法整除的餘數抽籤分給組員（每人最多多 +1），一礦都不歸零：\n' + settleText(plan) + '\n（流水帳會留下成對紀錄，無法一鍵取消，只能逐筆沖銷）', { ok: '確認結算' })) return;
-  run(() => { const r = settleRun(cid); toast(`分配 ${r.tot} 礦石（抽籤 ${r.lucky}、系統補足 ${r.topup}）`, 'ok'); });
+  if (!await confirmBox('各組公庫礦石均分給「現任組員」的個人帳，公庫不是 0 的組，一律「補到整除」：差額由系統補足，每人拿到一樣多（至少 1 礦），沒有人倒楣、一礦不歸零：\n' + settleText(plan) + '\n（流水帳會留下成對紀錄，無法一鍵取消，只能逐筆沖銷）', { ok: '確認結算' })) return;
+  run(() => { const r = settleRun(cid); toast(`分配 ${r.tot} 礦石（系統補足 ${r.topup}）`, 'ok'); });
 };
 ACT.autoGroup = async () => {
   const cid = curCls(), plan = settlePlan(cid), fields = [{ k: 'w', label: '本期預計週數（自動設定水晶塔價格：4 週≈10、5 週≈12、6.5 週≈16 礦石；留空則不調整）', type: 'number', value: 6, min: 1 }, { k: 'g', label: '分成幾組（填了就以組數為準，例如 5；留空則用下方每組人數）', type: 'number', value: '', min: 1 }, { k: 'n', label: '每組人數', type: 'number', value: 4, min: 2 }, { k: 'm', label: '分組方式', type: 'select', value: 'seat', options: [['seat', '依座號順序'], ['random', '隨機分組'], ['balanced', '均衡搭配（依礦石高低蛇形分配，每組強弱平均）']] }];
-  if (plan.length || DB.inventory.some(c => c.itemId === 'o_tower' && cardLive(c))) fields.push({ k: 't', label: `換組前處理（各組公庫共 ${plan.reduce((a, p) => a + p.have, 0)} 礦石）`, type: 'select', value: 'settle', options: [['settle', '先均分給現任組員（餘數抽籤，不歸零）、拆除水晶塔，再換組（建議）'], ['keep', '不結算，公庫與水晶塔留在原小組']] });
+  if (plan.length || DB.inventory.some(c => c.itemId === 'o_tower' && cardLive(c))) fields.push({ k: 't', label: `換組前處理（各組公庫共 ${plan.reduce((a, p) => a + p.have, 0)} 礦石）`, type: 'select', value: 'settle', options: [['settle', '先均分給現任組員（補到整除、每人一樣多）、拆除水晶塔，再換組（建議）'], ['keep', '不結算，公庫與水晶塔留在原小組']] });
   const f = await formBox('分組 / 換組', fields, '開始分組', '<div class="xs mut">會重新指定所有同學的小組；小組公庫與水晶塔留在各組。也可以在表格的「小組」欄逐一手動調整。</div>'); if (!f) return;
   run(() => {
     if (f.t === 'settle') settleRun(cid, { demolish: true });
