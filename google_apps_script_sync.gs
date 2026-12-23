@@ -322,15 +322,22 @@ function duelMerge_(ex, o) {
   });
   out.ev = ev; out._u = Math.max(Number(o._u || 0), Number((ex && ex._u) || 0) + 1); out.aw = Math.max(Number(o.aw || 0), Number((ex && ex.aw) || 0)); out.as = Math.max(Number(o.as || 0), Number((ex && ex.as) || 0)); delete out._rv; return out;
 }
+/* 雙打（mt.duo）：座位 p1,p2,p3,p4；p1+p3 同隊（0 隊）、p2+p4 同隊（1 隊）。隊友的列互相可見，對手的列依舊遮蔽 */
+function duelSeats_(mt) { return mt.duo ? [mt.p1, mt.p2, mt.p3, mt.p4] : [mt.p1, mt.p2]; }
+function duelSideOf_(mt, sid) { const i = duelSeats_(mt).indexOf(sid); return i < 0 ? -1 : (mt.duo ? i % 2 : i); }
+function duelMateOf_(mt, sid) { if (!mt.duo) return ''; const i = duelSeats_(mt).indexOf(sid); return i < 0 ? '' : duelSeats_(mt)[(i + 2) % 4]; }
 function duelRule_(ctx, maps, st, o, row, bad) {
   const sid = ctx.sid, me = maps.sid[sid], idx = st.index();
   if (!o || o.studentId !== sid || o.classId !== me.cid || o.id !== 'AM_' + o.matchId + '_' + sid) return bad('對決紀錄格式不符');
   const mr = idx['arenaMatches|' + o.matchId], mt = mr ? st.getJson(mr) : null;
-  if (!mt || mt.classId !== me.cid || (mt.p1 !== sid && mt.p2 !== sid)) return bad('你不是這場對決的選手');
+  if (!mt || mt.classId !== me.cid || duelSeats_(mt).indexOf(sid) < 0) return bad('你不是這場對決的選手');
   if (mt.status !== 'live') return bad('對決已結束');
   const ex = row ? st.getJson(row) : null, exEv = (ex && ex.ev) || {}, ev = o.ev || {}, keys = Object.keys(ev);
   if (keys.length > 700) return bad('對決紀錄過大'); if (Number(o.aw || 0) > 500 || Number(o.as || 0) > 20000) return bad('離開紀錄不合理');
-  const other = mt.p1 === sid ? mt.p2 : mt.p1, orow = idx['arenaMoves|AM_' + o.matchId + '_' + other], oth = orow ? st.getJson(orow) : null, oev = (oth && oth.ev) || {};
+  const mySide = duelSideOf_(mt, sid), evOf = function (s) { const r = s ? idx['arenaMoves|AM_' + o.matchId + '_' + s] : 0, x = r ? st.getJson(r) : null; return (x && x.ev) || {}; };
+  const oppSeats = duelSeats_(mt).filter(function (s) { return duelSideOf_(mt, s) !== mySide; }), oppEvs = oppSeats.map(evOf), mateEv = mt.duo ? evOf(duelMateOf_(mt, sid)) : {};
+  const earliest = function (list, key) { let b = null; list.forEach(function (e) { const x = e[key]; if (x && x.sv && (!b || x.sv < b.sv)) b = x; }); return b; };
+  const oev = oppEvs[0] || {};
   const kr = idx['arenaKeys|AK_' + o.matchId], kd = kr ? st.getJson(kr) : null, now = Date.now(), out = {};
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i], v = ev[k] || {}; if (!DUEL_KEY_RE.test(k)) return bad('事件格式不合：' + k);
@@ -342,7 +349,7 @@ function duelRule_(ctx, maps, st, o, row, bad) {
       const res = ol.slice();
       if (l.length > ol.length) {
         if (exEv[K + '.fin']) return bad('這題已鎖定，不能再作答');
-        const rd1 = exEv[K + '.rd'], rd2 = oev[K + '.rd']; if (!rd1 || !rd1.sv || !rd2 || !rd2.sv) return bad('題目尚未開始');
+        const rd1 = earliest([exEv, mateEv], K + '.rd'), rd2 = earliest(oppEvs, K + '.rd'); if (!rd1 || !rd1.sv || !rd2 || !rd2.sv) return bad('題目尚未開始');
         const t0 = Math.max(rd1.sv, rd2.sv) + DUEL_START_MS, qi = duelKeyQ_(mt, K), corr = kd && kd.c ? kd.c[qi] : -1;
         for (let j = ol.length; j < l.length; j++) {
           const a = Number(l[j].a), t = Number(l[j].t); if (!Number.isInteger(a) || a < 0 || a > 3 || res.some(function (x) { return x.a === a; })) return bad('選項不合');
@@ -357,13 +364,14 @@ function duelRule_(ctx, maps, st, o, row, bad) {
     const e = { sv: now, lc: Number(v.lc) || 0 };
     if (/^(dice|fd)\./.test(k)) {
       const n = Number(k.split('.')[1]);
-      if (n > 0) { const pa = (exEv[k.split('.')[0] + '.' + (n - 1)] || ev[k.split('.')[0] + '.' + (n - 1)] || {}).v, pb = (oev[k.split('.')[0] + '.' + (n - 1)] || {}).v; if (!pa || !pb || pa !== pb) return bad('沒有同點，不能重擲'); }
+      if (n > 0 && mt.duo) { if (n > 3) return bad('重擲次數不合'); }
+      else if (n > 0) { const pa = (exEv[k.split('.')[0] + '.' + (n - 1)] || ev[k.split('.')[0] + '.' + (n - 1)] || {}).v, pb = (oev[k.split('.')[0] + '.' + (n - 1)] || {}).v; if (!pa || !pb || pa !== pb) return bad('沒有同點，不能重擲'); }
       e.v = rnd6_();
     } else if (k === 'side') { if (v.s === 'auto') e.s = Math.random() < 0.5 ? 'L' : 'R'; else if (v.s === 'L' || v.s === 'R') e.s = v.s; else return bad('場地不合'); }
     else if (k === 'pick' || /^pk\.[1-3]$/.test(k)) { e.c = String(v.c || '').slice(0, 40); }
     else if (/\.sp$/.test(k)) { if (['n', 's', 'f'].indexOf(v.m) < 0) return bad('必殺選擇不合'); e.m = v.m; }
     else if (/\.sc$/.test(k)) { if (['P', 'G', 'W', 'M'].indexOf(v.z) < 0) return bad('判定不合'); e.z = v.z; e.e = Math.max(-1, Math.min(10000, Math.round(Number(v.e) || 0))); }
-    else if (/\.fin$/.test(k)) { if (!exEv[K + '.rd'] && !ev[K + '.rd']) return bad('題目尚未開始'); }
+    else if (/\.fin$/.test(k)) { if (!exEv[K + '.rd'] && !ev[K + '.rd'] && !mateEv[K + '.rd']) return bad('題目尚未開始'); }
     out[k] = e;
   }
   const n = copy_(o); n.ev = out; delete n._rv; return { ok: true, obj: duelMerge_(ex, n) };
@@ -371,7 +379,11 @@ function duelRule_(ctx, maps, st, o, row, bad) {
 /* 下載：對手的列依「你是否也完成同一階段」遮蔽；自己的列附上已完成題目的正解與詳解（_rv）*/
 function duelScope_(ctx, cid, o, st) {
   if (o.classId !== cid) return null; const idx = st ? st.index() : {};
-  const mr = idx['arenaMoves|AM_' + o.matchId + '_' + ctx.sid], mine = mr ? st.getJson(mr) : null, mev = (mine && mine.ev) || {}, c = copy_(o); c.ev = {};
+  const mr = idx['arenaMoves|AM_' + o.matchId + '_' + ctx.sid], mine = mr ? st.getJson(mr) : null, own = (mine && mine.ev) || {}, c = copy_(o); c.ev = {};
+  const mm0 = idx['arenaMatches|' + o.matchId], mt0 = mm0 ? st.getJson(mm0) : null, mate = mt0 ? duelMateOf_(mt0, ctx.sid) : '';
+  const mtr = mate ? idx['arenaMoves|AM_' + o.matchId + '_' + mate] : 0, mtRow = mtr ? st.getJson(mtr) : null, mev = {};
+  Object.keys(own).forEach(function (k) { mev[k] = own[k]; }); if (mtRow) Object.keys(mtRow.ev || {}).forEach(function (k) { if (!mev[k]) mev[k] = mtRow.ev[k]; });
+  if (mate && o.studentId === mate) { c.ev = o.ev || {}; return c; }   // 隊友：完整可見
   if (o.studentId === ctx.sid) {
     c.ev = o.ev || {}; const rv = {}, mm = idx['arenaMatches|' + o.matchId], mt = mm ? st.getJson(mm) : null, kr = idx['arenaKeys|AK_' + o.matchId], kd = kr ? st.getJson(kr) : null;
     if (mt && kd) Object.keys(c.ev).forEach(function (k) { if (/\.fin$/.test(k)) { const K = k.slice(0, -4), qi = duelKeyQ_(mt, K); if (qi >= 0) rv[K] = { c: kd.c[qi], x: kd.x[qi] || '' }; } });
@@ -380,7 +392,7 @@ function duelScope_(ctx, cid, o, st) {
   Object.keys(o.ev || {}).forEach(function (k) {
     const v = o.ev[k];
     if (k === 'pick' || /^pk\./.test(k) || /\.sc$/.test(k) || /^(dice|fd)\./.test(k)) { if (mev[k]) c.ev[k] = v; }
-    else if (/\.at$/.test(k)) { const fin = mev[k.slice(0, -3) + '.fin']; c.ev[k] = { l: (v.l || []).map(function (x) { const y = { t: x.t, ok: x.ok, sv: x.sv }; if (fin) y.a = x.a; return y; }) }; }
+    else if (/\.at$/.test(k)) { const fin = own[k.slice(0, -3) + '.fin']; c.ev[k] = { l: (v.l || []).map(function (x) { const y = { t: x.t, ok: x.ok, sv: x.sv }; if (fin) y.a = x.a; return y; }) }; }
     else c.ev[k] = v;
   });
   return c;
@@ -424,8 +436,7 @@ function push_(ctx, body) {
   upds.forEach(function (u) { st.sh.getRange(u[0], 4, 1, 2).setValues([[u[1], u[2]]]); });
   bumps.forEach(function (b) {   // 我作答後，對手的列內容（遮蔽後）會改變 → 把對手的列版號推進，讓對手下次同步拿得到
     const mr = idx['arenaMatches|' + b[0]], mt = mr ? st.getJson(mr) : null; if (!mt) return;
-    const other = mt.p1 === b[1] ? mt.p2 : mt.p1, orow = idx['arenaMoves|AM_' + b[0] + '_' + other];
-    if (orow) { st.sh.getRange(orow, 4, 1, 1).setValues([[R]]); }
+    duelSeats_(mt).forEach(function (sd) { if (sd === b[1]) return; const orow = idx['arenaMoves|AM_' + b[0] + '_' + sd]; if (orow) { st.sh.getRange(orow, 4, 1, 1).setValues([[R]]); } });
   });
   if (acc) {
     P_().setProperty('rev', String(R));
