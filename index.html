@@ -5245,6 +5245,81 @@ window.addEventListener('unhandledrejection', e => { console.error(e.reason); })
 document.addEventListener('visibilitychange', () => { if (document.hidden) persistNow(); else if (syncOn() && CFG.autoSync && SES) pullNow(true); });
 window.addEventListener('pagehide', () => { persistNow(); });
 window.addEventListener('online', () => { if (syncOn() && SES) pushNow(true); });
+/* ===== 限時活動：方塊玄龜島・寒假篇（季節限定關卡；只給夥伴 EXP＋限定稱號，不給礦石／金幣；開學當天 00:00 自動消失）=====
+   狀態依「伺服器時間」判斷（不讀學生裝置時間）：dormant 隱藏 → pre 預告 → active 開放 → ended 隱藏。老師可逐班關閉入口。
+   20 關＝4 區 × 5 關，每區第 5 關是 8 題首領關；進度存在 st.se（只增不減），EXP 以 refKey 防重複發放。 */
+const SE_DEF = { id: 'turtle_2027_winter', name: '方塊玄龜島・寒假篇', preAt: '2027-01-14T00:00:00+08:00', startAt: '2027-01-21T00:00:00+08:00', endAt: '2027-02-11T00:00:00+08:00', off: {} };
+const SE_ZONES = [{ n: '冰原入口', em: '❄️', d: [1, 2] }, { n: '結冰河谷', em: '🧊', d: [2, 2] }, { n: '雪晶礦坑', em: '💎', d: [2, 3] }, { n: '玄龜冰宮', em: '🐢', d: [3, 3] }];
+const SE_LV = Array.from({ length: 20 }, (_, k) => { const z = Math.floor(k / 5), boss = k % 5 === 4; return { id: 'L' + (k + 1), k, z, boss, n: boss ? 8 : 5, need: boss ? 6 : 4, exp: boss ? 20 : 8 }; });
+const seCfg = () => { const m = DB.meta.season || {}; return { ...SE_DEF, ...m, off: { ...(m.off || {}) } }; };
+function seState(cid) { const c = seCfg(), t = svNow(), pre = Date.parse(c.preAt), a = Date.parse(c.startAt), e = Date.parse(c.endAt); return { c, a, e, st: t < pre ? 'dormant' : t < a ? 'pre' : t < e ? 'active' : 'ended', closed: !!c.off[cid], left: e - t }; }
+const seDate = ms => { const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate(); };
+const seProg = st => { const c = seCfg(); return st.se && st.se.id === c.id ? st.se : { id: c.id, cl: {}, tr: 0 }; };
+function seDraw(st, lv) {
+  const g = st.grade, taught = taughtUnits(st.classId, g); let pool = allQuestions().filter(q => q.grade === g && !arTrivial(q) && (!taught.length || taught.includes(q.unit)));
+  if (pool.length < 40) pool = allQuestions().filter(q => q.grade === g && !arTrivial(q)); if (pool.length < lv.n) return null;
+  const [d0, d1] = SE_ZONES[lv.z].d, pref = pool.filter(q => (q.difficulty || 2) >= d0 && (q.difficulty || 2) <= d1), src = pref.length >= lv.n * 3 ? pref : pool;
+  return shuffle(src.slice()).slice(0, lv.n).map(q => { const idx = shuffle([0, 1, 2, 3]); return { id: q.id, question: q.question, img: q.img, unit: q.unit, difficulty: q.difficulty || 2, options: idx.map(k => q.options[k]), ans: idx.indexOf(q.answerIndex), x: q.explanation || '' }; });
+}
+function seBanner(st) {
+  const S = seState(st.classId); if (S.closed || (S.st !== 'active' && S.st !== 'pre')) return '';
+  if (S.st === 'pre') return `<div class="card" style="border-color:#38bdf8"><div class="row"><span style="font-size:28px">🌊</span><div class="sp"><b>海面出現波紋…</b><div class="xs mut">「${esc(S.c.name)}」將在 ${seDate(S.a)} 浮出海面，到 ${seDate(S.e)} 開學前消失。</div></div></div></div>`;
+  const p = seProg(st), n = Object.keys(p.cl).length;
+  return `<div class="card" style="border-color:#38bdf8;background:linear-gradient(135deg,#0b2538,#12324a)"><div class="row"><span style="font-size:30px">🐢</span><div class="sp"><b>${esc(S.c.name)}</b><div class="xs mut">已通關 ${n} / ${SE_LV.length}　活動到 ${seDate(S.e)} 開學前，之後島嶼會沉回海底</div></div><button class="btn pri sm" data-act="seOpen">前往</button></div></div>`;
+}
+const seCanPlay = st => { const S = seState(st.classId); return S.st === 'active' && !S.closed; };
+function seView(st) {
+  const S = seState(st.classId), back = '<button class="btn sm" data-act="seBack">← 回首頁</button>';
+  if (!seCanPlay(st)) { UI.se = null; return `<div class="card">${back}<div style="text-align:center;padding:20px">🌊 島嶼目前沉在海底</div></div>`; }
+  if (UI.se && UI.se.run) return seRunView(st);
+  const p = seProg(st), done = Object.keys(p.cl).length, got = SE_LV.filter(l => p.cl[l.id]).reduce((a, l) => a + l.exp, 0);
+  const zone = (z, zi) => `<div style="margin-top:12px"><b>${z.em} 第 ${zi + 1} 區　${z.n}</b><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px">${SE_LV.filter(l => l.z === zi).map(l => { const ok = !!p.cl[l.id], open = l.k === 0 || !!p.cl['L' + l.k]; return `<button class="btn ${ok ? '' : open ? 'pri' : ''}" style="padding:10px 0;font-size:${l.boss ? 20 : 16}px;opacity:${open || ok ? 1 : .35}" ${open || ok ? `data-act="seGo" data-a="${l.id}"` : 'disabled'}>${ok ? '✅' : open ? (l.boss ? '👑' : '▶') : '🔒'}<div class="xs">${l.boss ? '首領' : (l.k % 5 + 1)}</div></button>`; }).join('')}</div></div>`;
+  return `<div class="card" style="border-color:#38bdf8">${back}<h3 style="margin:8px 0">🐢 ${esc(S.c.name)}</h3><div class="xs mut">冰封方塊王國。每關 5 題（首領關 8 題），答對 4 題（首領 6 題）通關；答錯不扣分、可以重打、有詳解。通關才能開下一關，每關只領一次 EXP。</div>
+  <div class="row" style="margin-top:8px"><span class="chip">已通關 ${done} / ${SE_LV.length}</span><span class="chip e">已得 ${got} EXP</span><span class="chip">到 ${seDate(S.e)} 開學前</span></div>${SE_ZONES.map(zone).join('')}
+  <div class="xs mut" style="margin-top:12px">獎勵只有夥伴 EXP 和限定稱號，沒有礦石與金幣。每區首領關可得「玄龜島」稱號，全破得「玄龜島探險家」。${activeComp(st) ? '' : '<br><b style="color:var(--amber)">你還沒有主戰夥伴，EXP 無處灌注，請先孵化夥伴。</b>'}</div></div>`;
+}
+function seRunView(st) {
+  const R = UI.se.run, lv = SE_LV.find(l => l.id === R.lv), q = R.qs[R.i], head = `<div class="row"><b>${SE_ZONES[lv.z].em} ${lv.boss ? '首領關' : '第 ' + (lv.k + 1) + ' 關'}</b><span class="sp"></span><span class="chip">第 ${Math.min(R.i + 1, R.qs.length)} / ${R.qs.length} 題</span><span class="chip e">答對 ${R.ok}</span></div>`;
+  if (R.fin) { const pass = R.ok >= lv.need, first = R.first;
+    return `<div class="card" style="text-align:center;border-color:${pass ? 'var(--emer)' : 'var(--amber)'}"><div style="font-size:48px">${pass ? (lv.boss ? '👑' : '🎉') : '💪'}</div><h2 style="margin:6px 0">${pass ? '通關！' : '差一點，再挑戰一次'}</h2><div>答對 ${R.ok} / ${R.qs.length}（需要 ${lv.need} 題）</div>${pass ? `<div class="xs mut" style="margin-top:6px">${R.msg || '這一關已經領過 EXP 了'}</div>` : '<div class="xs mut" style="margin-top:6px">看詳解、換一批題目再試，不會被扣任何東西。</div>'}
+    <div class="row" style="margin-top:12px;justify-content:center;gap:8px"><button class="btn" data-act="seMap">回地圖</button>${pass && lv.k < SE_LV.length - 1 ? `<button class="btn pri" data-act="seGo" data-a="${SE_LV[lv.k + 1].id}">下一關</button>` : ''}${pass ? '' : `<button class="btn pri" data-act="seGo" data-a="${lv.id}">再打一次</button>`}</div></div>`; }
+  const picked = R.pick !== null;
+  return `<div class="card">${head}<div class="row xs" style="margin-top:6px"><span class="chip s">${esc(q.unit)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span></div><h3 class="qtx" style="font-size:17px;line-height:1.6;margin:10px 0">${qh(q.question)}</h3>${qimg(q)}${q.options.map((o, k) => `<button class="opt ${picked && k === q.ans ? 'sel' : picked && k === R.pick ? 'gone' : ''}" data-act="seAns" data-a="${k}" ${picked ? 'disabled' : ''}>${'ABCD'[k]}． ${qh(o)}${picked && k === q.ans ? ' ✅' : picked && k === R.pick ? ' ❌' : ''}</button>`).join('')}
+  ${picked ? `<div class="xs" style="margin-top:8px">${R.pick === q.ans ? '🎯 答對了！' : '答錯沒關係，看看詳解：'}${q.x ? `<div class="mut" style="margin-top:4px">詳解：${esc(q.x)}</div>` : ''}</div><button class="btn pri" style="width:100%;margin-top:10px" data-act="seNext">${R.i + 1 >= R.qs.length ? '看結果' : '下一題'}</button>` : ''}
+  <div class="row" style="margin-top:10px"><button class="btn sm" data-act="seMap">離開這關（不計）</button></div></div>`;
+}
+ACT.seOpen = () => { UI.se = { open: true }; render(); };
+ACT.seBack = () => { UI.se = null; render(); };
+ACT.seMap = () => { UI.se = { open: true }; render(); };
+ACT.seGo = el => { const st = meSt(); if (!st || !seCanPlay(st)) return; const lv = SE_LV.find(l => l.id === el.dataset.a), p = seProg(st); if (!lv || !(lv.k === 0 || p.cl['L' + lv.k] || p.cl[lv.id])) return;
+  const qs = seDraw(st, lv); if (!qs) return toast('這個年級的題目不夠，請通知老師', 'err'); UI.se = { open: true, run: { lv: lv.id, qs, i: 0, ok: 0, pick: null, fin: false } }; render(); };
+ACT.seAns = el => { const st = meSt(), R = UI.se && UI.se.run; if (!st || !R || R.pick !== null || R.fin) return; const k = int(el.dataset.a); R.pick = k; if (k === R.qs[R.i].ans) R.ok++; render(); };
+ACT.seNext = () => { const st = meSt(), R = UI.se && UI.se.run; if (!st || !R || R.pick === null) return; R.i++; R.pick = null; if (R.i < R.qs.length) return render(); R.fin = true;
+  const lv = SE_LV.find(l => l.id === R.lv); if (R.ok < lv.need || !seCanPlay(st)) return render();
+  run(() => {
+    const c = seCfg(), p = seProg(st); const first = !p.cl[lv.id]; p.tr = (p.tr || 0) + 1; if (first) p.cl[lv.id] = now(); st.se = p; touch(st);
+    if (!first) { R.msg = '這一關已經領過 EXP 了'; return; }
+    const zone = SE_ZONES[lv.z], title = lv.k === SE_LV.length - 1 ? '玄龜島探險家' : lv.boss ? '玄龜島・' + zone.n : '', rk = `SE:${c.id}:${st.id}:${lv.id}`;
+    if (refLive(rk)) { R.msg = '這一關已經領過 EXP 了'; return; }
+    const tx = grantExp(st, lv.exp, `${c.name}：${lv.boss ? zone.n + ' 首領' : '第 ' + (lv.k + 1) + ' 關'}`, rk, { date: today(), season: c.id, level: lv.id, ...(title ? { title } : {}) });
+    R.msg = tx ? `🎁 夥伴 +${lv.exp} EXP${title ? `　獲得稱號「${title}」` : ''}` : '沒有主戰夥伴，EXP 無處灌注（進度已記錄）';
+  });
+};
+function seTeacherCard() {
+  const cid = curCls(), S = seState(cid), c = S.c, d = ms => { const x = new Date(ms), z = n => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}`; };
+  const stu = cid ? classStudents(cid) : [], prog = stu.map(x => ({ x, n: Object.keys(seProg(x).cl).length })), any = prog.filter(r => r.n > 0).length, all = prog.filter(r => r.n >= SE_LV.length).length;
+  const stTxt = { dormant: '尚未到預告期（入口隱藏）', pre: '預告中（學生看到海面波紋）', active: '開放中', ended: '已結束（入口已隱藏）' }[S.st];
+  return `<div class="card"><h3>🐢 限時活動：${esc(c.name)}</h3><div class="xs mut">共 20 關（4 區×5 關），只給夥伴 EXP 與限定稱號，全破共 208 EXP；依伺服器時間，到結束日 00:00 自動消失。獎勵不受每日 EXP 上限影響。</div>
+  <div class="row" style="margin-top:8px"><span class="chip ${S.st === 'active' ? 'e' : ''}">目前：${stTxt}</span>${cid ? `<span class="chip">本班：${S.closed ? '入口已關閉' : '入口開啟'}</span><button class="btn sm" data-act="seTog">${S.closed ? '開啟本班入口' : '關閉本班入口'}</button>` : ''}</div>
+  <div class="grid g3" style="margin-top:8px"><div><label>預告開始</label><input type="date" id="se_pre" value="${d(Date.parse(c.preAt))}"></div><div><label>活動開放</label><input type="date" id="se_a" value="${d(Date.parse(c.startAt))}"></div><div><label>結束（當天 00:00 消失）</label><input type="date" id="se_e" value="${d(Date.parse(c.endAt))}"></div></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" data-act="seSave">儲存日期</button></div>
+  ${cid ? `<div class="xs mut" style="margin-top:8px">本班：玩過 ${any} 人，全破 ${all} 人（共 ${stu.length} 人）</div>` : ''}</div>`;
+}
+ACT.seSave = () => run(() => { const p = $('#se_pre').value, a = $('#se_a').value, e = $('#se_e').value; if (!p || !a || !e || !(p <= a && a < e)) throw new Error('日期順序要是：預告 ≤ 開放 < 結束'); const m = DB.meta.season = { ...(DB.meta.season || {}), preAt: p + 'T00:00:00+08:00', startAt: a + 'T00:00:00+08:00', endAt: e + 'T00:00:00+08:00' }; touch(DB.meta); audit('SEASON', `玄龜島活動日期：${p} / ${a} / ${e}`); }, '日期已儲存');
+ACT.seTog = () => run(() => { const cid = curCls(); if (!cid) return; const m = DB.meta.season = { ...(DB.meta.season || {}) }; m.off = { ...(m.off || {}) }; if (m.off[cid]) delete m.off[cid]; else m.off[cid] = 1; touch(DB.meta); audit('SEASON_CLASS', `${classById(cid).name} 玄龜島入口${m.off[cid] ? '關閉' : '開啟'}`); });
+{ const _homeSE = VIEWS.student.home; VIEWS.student.home = st => (UI.se && UI.se.open) ? seView(st) : seBanner(st) + _homeSE(st); }
+{ const _setSE = VIEWS.teacher.set; VIEWS.teacher.set = () => _setSE() + seTeacherCard(); }
+
 (async function boot() {
   try {
     await loadAll(); readHashConfig(); registerSW();
