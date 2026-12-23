@@ -241,5 +241,79 @@
     const cap = S.get('cap'), x = ISLES.reduce((a, t) => { if (t.special) return a; const d = xmasGet(t.k); return [a[0] + d.earned, a[1] + (d.cleared ? 1 : 0)]; }, [0, 0]);
     return { i, cap: [cap.tot || 0, cap.ok || 0], xm: x, tp: !!S.get('temple').cleared, t: Date.now() };
   }
-  window.MI = { eventIsle, achievements, report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
+
+  /* ---- 姆姆的委託（任務本）：進度全部由現有紀錄算出，完成就點亮並解鎖一段故事；不發礦石金幣 ---- */
+  const QDEF = [   // [島, 編號, 標題, 條件說明, 種類, 門檻, 姆姆的話]
+    ['A', 1, '清點倉庫', '在整數分數島蓋 3 個單元章', 'stamps', 3, '三個章，倉庫的帳總算對上了。數字最怕亂，一個一個排好，就不會錯。'],
+    ['A', 2, '分糖的人', '在整數分數島答對 15 題', 'right', 15, '分母相同才能直接加，這件事你記住了。繼續，別讓分數落單。'],
+    ['A', 3, '爬上算術塔', '在整數分數島的會考塔爬到第 2 層', 'tower', 2, '往上爬的人，腳步比嘴巴誠實。兩層，算你過關。'],
+    ['B', 1, '坐標尋寶', '在方程組統計島做 3 個小實驗', 'labs', 3, '點在哪裡，坐標就怎麼寫。寶藏沒有跑掉，是你終於找對方向了。'],
+    ['B', 2, '兩條線的交會', '在方程組統計島蓋 3 個單元章', 'stamps', 3, '兩個條件，才能定出一個答案。你已經懂得同時照顧兩件事了。'],
+    ['B', 3, '統計小報', '在方程組統計島答對 15 題', 'right', 15, '數字會說話，前提是排得整齊。你把它們排得很好。'],
+    ['C', 1, '夾擠根號', '在式與根號島做 3 個小實驗', 'labs', 3, '根號不是怪物，只是還沒被夾在兩個整數中間。你把它夾住了。'],
+    ['C', 2, '展開與合併', '在式與根號島蓋 3 個單元章', 'stamps', 3, '先展開，再整理。順序不能亂，你做到了。'],
+    ['C', 3, '走上因式塔', '在式與根號島的會考塔爬到第 2 層', 'tower', 2, '拆開再拼回去，才是真的懂。第二層的風景，不錯吧。'],
+    ['D', 1, '角的總和', '在數列幾何島做 3 個小實驗', 'labs', 3, '三角形的內角，怎麼量加起來都是一百八十度。這件事，你自己動手確認過了。'],
+    ['D', 2, '全等的證據', '在數列幾何島蓋 3 個單元章', 'stamps', 3, '要說兩個圖形一樣，得拿出理由。你拿出來了。'],
+    ['D', 3, '一步一步的規律', '在數列幾何島答對 15 題', 'right', 15, '數列只是在告訴你，下一步會長什麼樣子。你已經猜得很準。'],
+    ['E', 1, '圓周角探測', '在相似圓島做 3 個小實驗', 'labs', 3, '同一段弧，看出去的角度不會變。你比我想的還有耐心。'],
+    ['E', 2, '相似的比例', '在相似圓島蓋 3 個單元章', 'stamps', 3, '形狀一樣、大小不同，靠的就是比例。你抓到重點了。'],
+    ['E', 3, '圓上的塔', '在相似圓島的會考塔爬到第 2 層', 'tower', 2, '推理要一句接一句，不能跳。你一層一層走上來，沒有跳。'],
+    ['F', 1, '拋物線的頂點', '在函數機率島做 3 個小實驗', 'labs', 3, '最高、最低的那一點，藏在曲線的轉彎處。你找到了。'],
+    ['F', 2, '機率之海', '在函數機率島蓋 3 個單元章', 'stamps', 3, '沒有人能保證下一次一定發生，但你已經算得出可能有多大。'],
+    ['F', 3, '函數之塔', '在函數機率島答對 15 題', 'right', 15, '一個輸入，只會對到一個輸出。這句話，你現在說得出理由。'],
+    ['*', 1, '第一枚徽章', '拿到 1 枚領域徽章', 'zones', 1, '第一枚徽章。收好，它代表你不是碰運氣。'],
+    ['*', 2, '三枚徽章', '拿到 3 枚領域徽章', 'zones', 3, '一半了。再往前，神殿的門就看得見了。'],
+    ['*', 3, '蓋章台的儀式', '在蓋章台蓋滿 6 個章', 'pad', 6, '章要親手蓋，才記得牢。這六個，算你的。']
+  ];
+  function questVals() {
+    const v = { zones: zoneStats().got, pad: 0 }; ISLES.forEach(t => { if (t.special) return; const p = isleProg(t.k); v[t.k] = { stamps: Object.keys(p.stamps).filter(x => p.stamps[x]).length, right: Object.keys(p.answered).filter(x => p.answered[x]).length, labs: p.labs || 0, tower: p.tower || 0 }; const d = S.get('pad.' + t.k); v.pad += Object.keys(d.s || {}).length; });
+    return v;
+  }
+  function quests() {
+    const v = questVals(), st = S.get('quests'), dn = st.done || {}, rd = st.read || {};
+    return QDEF.map(q => { const id = q[0] + q[1], val = q[0] === '*' ? v[q[4]] : (v[q[0]] ? v[q[0]][q[4]] : 0), done = !!dn[id] || val >= q[5];
+      return { id, isle: q[0], title: q[2], need: q[3], kind: q[4], n: q[5], val: Math.min(val, q[5]), done, at: dn[id] || 0, read: !!rd[id], story: q[6] }; });
+  }
+  let qBusy = false;
+  function questCheck() {   // 有新完成的就記錄；第一次啟用時一次補記，只提示一則
+    if (qBusy || !window.BANK) return; qBusy = true;
+    try { const st = S.get('quests'), first = !st.done; st.done = st.done || {}; const fresh = quests().filter(q => q.done && !st.done[q.id]);
+      if (fresh.length) { fresh.forEach(q => { st.done[q.id] = Date.now(); }); S.set('quests', st); if (first || fresh.length > 1) toast('任務本有 ' + fresh.length + ' 則新故事'); else toast('任務完成：' + fresh[0].title + '（到首頁任務本看姆姆的話）'); }
+      else if (first) { S.set('quests', st); } } catch (e) { }
+    qBusy = false;
+  }
+  const questRead = id => { const st = S.get('quests'); st.read = st.read || {}; st.read[id] = 1; S.set('quests', st); };
+
+  /* ---- 服裝：成就與任務解鎖，換在 3D 走進島的玩家角色上；不花礦石金幣 ---- */
+  const ISCOL = { A: '#d9653b', B: '#2f8fb5', C: '#6a5acd', D: '#3e9b6c', E: '#c0508a', F: '#c99a1e' };
+  const isleQuestsDone = k => quests().filter(q => q.isle === k).every(q => q.done);
+  const COS = [
+    { id: 'hat0', slot: 'hat', name: '學者圓帽', need: '', ok: () => true },
+    { id: 'hat_none', slot: 'hat', name: '不戴帽子', need: '', ok: () => true },
+    { id: 'hat_grad', slot: 'hat', name: '學士帽', need: '答對 50 題', ok: a => a.right >= 50 },
+    { id: 'hat_wiz', slot: 'hat', name: '魔法尖帽', need: '做 10 個小實驗', ok: a => a.lab >= 10 },
+    { id: 'hat_crown', slot: 'hat', name: '皇冠', need: '集滿全部領域徽章', ok: a => a.zoneAll },
+    { id: 'hat_santa', slot: 'hat', name: '聖誕帽', need: '聖誕樹掛上 5 件裝飾', ok: a => a.xmas >= 5 },
+    { id: 'cape0', slot: 'cape', name: '不披披風', need: '', ok: () => true },
+    { id: 'cape_red', slot: 'cape', name: '紅披風', need: '蓋 1 個單元章', ok: a => a.stamp >= 1 },
+    { id: 'cape_blue', slot: 'cape', name: '藍披風', need: '連續 3 天完成每日任務', ok: a => a.streak >= 3 },
+    { id: 'cape_gold', slot: 'cape', name: '金披風', need: '集滿一座島的章', ok: a => a.isle >= 1 },
+    { id: 'cape_star', slot: 'cape', name: '星空披風', need: '完成六座島的 18 則委託', ok: a => a.qIsles >= 6 },
+    { id: 'sh_isle', slot: 'shirt', name: '島色上衣', need: '', ok: () => true },
+    { id: 'sh_white', slot: 'shirt', name: '雪白上衣', need: '', ok: () => true }
+  ].concat(['A', 'B', 'C', 'D', 'E', 'F'].map(k => ({ id: 'sh_' + k, slot: 'shirt', name: ISLE_BY[k].name + '色', need: '完成' + ISLE_BY[k].name + '的 3 則委託', ok: a => a.q[k] })));
+  const CCOL = { hat_grad: '#1d2433', hat_wiz: '#5a3fa8', hat_crown: '#e8b04a', hat_santa: '#d92b2b', cape_red: '#c93030', cape_blue: '#2f6fb5', cape_gold: '#d9a82a', cape_star: '#2a2f7a', sh_white: '#f4f8fb' };
+  function wearFacts() {
+    const A = {}; achievements().forEach(a => { A[a.k] = a.val; }); const z = zoneStats(), qs = quests(), q = {}; ['A', 'B', 'C', 'D', 'E', 'F'].forEach(k => { q[k] = qs.filter(x => x.isle === k).every(x => x.done); });
+    return { right: A.right || 0, lab: A.lab || 0, zoneAll: z.got >= z.need && z.need > 0, xmas: A.xmas || 0, stamp: A.stamp || 0, streak: A.streak || 0, isle: A.isle || 0, q, qIsles: Object.keys(q).filter(k => q[k]).length };
+  }
+  const costumes = () => { const a = wearFacts(); return COS.map(c => ({ id: c.id, slot: c.slot, name: c.name, need: c.need, have: !!c.ok(a), col: CCOL[c.id] || (c.id.indexOf('sh_') === 0 && ISCOL[c.id.slice(3)]) || null })); };
+  const WDEF = { hat: 'hat0', cape: 'cape0', shirt: 'sh_isle' };
+  function wearGet() { const w = S.get('wear'), cs = costumes(), r = {}; Object.keys(WDEF).forEach(s => { const c = cs.find(x => x.id === w[s] && x.slot === s && x.have); r[s] = c ? c.id : WDEF[s]; }); return r; }
+  function wearSet(id) { const c = costumes().find(x => x.id === id); if (!c || !c.have) return false; const w = S.get('wear'); w[c.slot] = id; S.set('wear', w); fire(); return true; }
+  function wearSpec(isleCol) { const w = wearGet(), g = id => costumes().find(x => x.id === id) || {}; return { hat: w.hat, cape: w.cape, capeCol: CCOL[w.cape] || null, hatCol: CCOL[w.hat] || '#ffffff', shirt: w.shirt === 'sh_isle' ? isleCol : (g(w.shirt).col || isleCol) }; }
+
+  setTimeout(() => { questCheck(); subs.push(questCheck); }, 0);
+  window.MI = { QDEF, quests, questRead, questCheck, costumes, wearGet, wearSet, wearSpec, eventIsle, achievements, report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
 })();

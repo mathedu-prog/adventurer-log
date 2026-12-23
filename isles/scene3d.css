@@ -150,3 +150,13 @@ html.s3-lock,html.s3-lock body{overflow:hidden}
 .s3-wh .wp .g{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .s3-wh .wp .g small{width:100%}
 .s3-wh .wp .btn{min-height:34px;padding:4px 10px;font-size:13px}
+
+/* 蓋章台護照 */
+.stp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.stp i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--f-mono,monospace);background:#e6edf2;color:#789;box-shadow:inset 0 0 0 1.5px #c9d6df}
+.stp i.s{background:#c93030;color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35);transform:rotate(-8deg)}
+.stp i.p{background:#fff3c4;color:#8a5a00;box-shadow:inset 0 0 0 2px #e0861a;animation:stpp 1.2s ease-in-out infinite}
+.stp i.new{animation:stpin .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes stpp{50%{transform:scale(1.1)}}
+@keyframes stpin{0%{transform:scale(2.6) rotate(24deg);opacity:0}100%{transform:scale(1) rotate(-8deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stp i.p,.stp i.new{animation:none}}

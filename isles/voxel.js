@@ -639,6 +639,14 @@
     const tb = towerBig(Math.max(3, (cfg.floors || [1, 2, 3, 4, 5]).length), [0, 1, 2, 3, 4, 5]), lh = labHut();
     const tF = cardinal(-LAY.tower.x, -LAY.tower.z), lF = cardinal(-LAY.lab.x, -LAY.lab.z);
     place(G, tb.s, LAY.tower.x, LAY.tower.z, tF); markOcc(occ, LAY.tower.x, LAY.tower.z, 3, 3, 1); place(G, lh.s, LAY.lab.x, LAY.lab.z, lF); markOcc(occ, LAY.lab.x, LAY.lab.z, 3, 3, 1);
+    /* 蓋章台：每座有單元的島一個，拿到的單元章在這裡親手蓋到護照上 */
+    let STP = null;
+    if (U.length && cfg.K !== 'P' && cfg.K !== 'T') {
+      const stS = new St(); for (let i = -2; i <= 2; i++) stS.s(i, 1, 0, 'planks'); stS.s(-2, 0, 0, 'fence'); stS.s(2, 0, 0, 'fence'); stS.s(-1, 2, 0, 'wool0'); stS.s(0, 2, 0, 'quartz'); stS.s(1, 2, 0, 'fence'); stS.s(1, 3, 0, 'gold'); stS.s(-2, 2, 0, 'lamp');
+      let best = null;
+      for (let rr = Math.round(8.5 * SC); rr <= Math.round(11 * SC) && !best; rr++) for (let a = 0; a < 36 && !best; a++) { const an = a * PI / 18 + .2, x = Math.round(Math.cos(an) * rr), z = Math.round(Math.sin(an) * rr); if (G.get(x, -1, z) !== BID.grass || hasOcc(occ, x, z, 3, 3)) continue; if (LAY.sectors.some(sa => Math.cos(an - sa) > 0 && Math.abs(Math.sin(an - sa)) * rr < 3.2)) continue; best = [x, z]; }
+      if (best) { place(G, stS, best[0], best[1], cardinal(-best[0], -best[1])); markOcc(occ, best[0], best[1], 3, 3, 1); STP = { x: best[0], z: best[1] }; }
+    }
     const EN = opt.entry || {};
     const info = [], flagMeshes = [], bs = new St();
     const bPlace = (bd, x, z, F) => { place(G, bd.s, x, z, F); markOcc(occ, x, z, bd.hw, bd.hd, 1); };
@@ -683,6 +691,7 @@
     const unitLb = [];
     U.forEach((u, i) => { const f = info[i]; if (!f) return; const pk = new T.Mesh(new T.BoxGeometry(f.hw * 2 + 1, f.top + 2, f.hw * 2 + 1), new T.MeshBasicMaterial({ visible: false })); pk.position.set(f.x + .5, (f.top + 2) / 2, f.z + .5); pk.userData.id = i; B.pick.push(pk); B.scene.add(pk); unitLb[i] = B.addLabel(i, '<b></b><span></span>', 'unit', new T.Vector3(f.x + .5, f.top + 3.6, f.z + .5), id => B.onPick(id)); });
     [['tower', LAY.tower, tb], ['lab', LAY.lab, lh]].forEach(([id, p, bd]) => { const pk = new T.Mesh(new T.BoxGeometry(7, bd.top + 2, 7), new T.MeshBasicMaterial({ visible: false })); pk.position.set(p.x + .5, (bd.top + 2) / 2, p.z + .5); pk.userData.id = id; B.pick.push(pk); B.scene.add(pk); B.addLabel(id, '<b>' + esc(EN[id] ? EN[id].tag : id === 'tower' ? '塔' : '驗') + '</b><span>' + esc(EN[id] ? EN[id].name : id === 'tower' ? '會考塔' : '實驗屋') + '</span>', 'unit sp', new T.Vector3(p.x + .5, bd.top + 3, p.z + .5), id2 => B.onPick(id2)); });
+    if (STP) { const pk = new T.Mesh(new T.BoxGeometry(6, 5, 5), new T.MeshBasicMaterial({ visible: false })); pk.position.set(STP.x + .5, 2.5, STP.z + .5); pk.userData.id = 'stamp'; B.pick.push(pk); B.scene.add(pk); B.addLabel('stamp', '<b>章</b><span>蓋章台</span>', 'unit sp', new T.Vector3(STP.x + .5, 4.8, STP.z + .5), id2 => B.onPick(id2)); }
     const shortTitle = i => (opt.names && opt.names[i]) || U[i].k;
     /* NPC */
     const npcs = [];
@@ -746,6 +755,7 @@
       if (typeof id === 'number') { const f = info[id]; return f ? [f.x + .5, 0, f.z + .5, f.hw * 2 + 1, f.top + 2, f.hw * 2 + 1] : null; }
       if (id === 'tower') return [LAY.tower.x + .5, 0, LAY.tower.z + .5, 7, tb.top + 2, 7];
       if (id === 'lab') return [LAY.lab.x + .5, 0, LAY.lab.z + .5, 7, lh.top + 2, 7];
+      if (id === 'stamp') return STP ? [STP.x + .5, 0, STP.z + .5, 6, 5, 5] : null;
       if (id === 'xmas') return B.xmasAt ? [B.xmasAt[0] + .5, 0, B.xmasAt[1] + .5, 7, 13, 7] : null;
       if (typeof id === 'string' && id.indexOf('npc') === 0) { const n = npcs[+id.slice(3)]; return n ? [n.x, 0, n.z, 1.2, 2.3, 1.2] : null; }
       return null;
@@ -770,12 +780,23 @@
     function openSheet(id) {
       sheetId = id; hlSet(id);
       if (id === 'xmas') return xmasSheet();
+      if (id === 'stamp') return stampSheet();
       bub.hidden = true; sheet.hidden = false;
       if (EN[id]) { const e = EN[id]; sheet.innerHTML = '<div class="s3-sh-h"><b>' + esc(e.title) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(e.text) + '</p><div class="acts">' + e.btns.map((b, k) => '<button class="btn ' + (k ? 'alt' : 'hot') + '" data-a="' + b[0] + '">' + esc(b[1]) + '</button>').join('') + '</div>'; }
       else if (id === 'tower') { const s = B.st.tower; sheet.innerHTML = '<div class="s3-sh-h"><b>會考塔</b><button type="button" class="x" aria-label="關閉">×</button></div><p>已爬 ' + s.cleared + '/' + s.total + ' 層。每層 5 題，答對 4 題往上爬。</p><div class="acts"><button class="btn hot" data-a="tower">去爬塔</button></div>'; }
       else if (id === 'lab') { sheet.innerHTML = '<div class="s3-sh-h"><b>' + esc(cfg.lab.name) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(cfg.lab.desc) + '</p><div class="acts"><button class="btn hot" data-a="lab">開始實驗</button></div>'; }
       else { const u = U[id], s = B.st.units[id] || {}; sheet.innerHTML = '<div class="s3-sh-h"><b>' + String(id + 1).padStart(2, '0') + '　' + esc(shortTitle(id)) + '</b><button type="button" class="x" aria-label="關閉">×</button></div><p>' + esc(cfg.chapters[u.ch][0]) + '　例題答對 ' + (s.right || 0) + '/' + (s.total || 0) + (s.done ? '　已蓋章' : '') + '</p><div class="acts"><button class="btn" data-a="quiz">例題 5 題</button><button class="btn alt" data-a="practice" ' + (u.cons.length ? '' : 'disabled') + '>' + (u.cons.length ? '練習' : '練習建置中') + '</button><button class="btn alt" data-a="talk">和' + esc(u.who[0]) + '聊聊</button>' + ((window.UNIT_INFO && UNIT_INFO[cfg.K] && UNIT_INFO[cfg.K][u.k]) ? '<button class="btn alt" data-a="info">重點與迷思</button><button class="btn alt" data-a="ulab">小實驗</button>' : '') + '</div>'; }
       sheet.querySelector('.x').onclick = closeSheet; sheet.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(id, b.dataset.a));
+    }
+    /* 蓋章台：護照面板；單元章拿到後，要在這裡親手蓋（蓋章次數也算進任務本） */
+    function stampSheet(fresh) {
+      bub.hidden = true; sheet.hidden = false;
+      const d = MI.S.get('pad.' + cfg.K); d.s = d.s || {};
+      const done = U.map((u, i) => !!(B.st.units[i] && B.st.units[i].done)), pend = done.map((v, i) => v && !d.s[i] ? i : -1).filter(i => i >= 0), got = done.filter((v, i) => v && d.s[i]).length, tot = done.filter(Boolean).length;
+      const circ = U.map((u, i) => '<i class="' + (done[i] ? (d.s[i] ? 's' : 'p') : '') + (fresh === i ? ' new' : '') + '" title="' + esc(shortTitle(i)) + '">' + (i + 1) + '</i>').join('');
+      sheet.innerHTML = '<div class="s3-sh-h"><b>蓋章台</b><button type="button" class="x" aria-label="關閉">×</button></div><p>護照已蓋 ' + got + '/' + U.length + ' 個章。' + (pend.length ? '有 ' + pend.length + ' 個單元章等著你蓋。' : tot < U.length ? '完成單元例題（5 題過關）拿到章，回來這裡蓋。' : '護照蓋滿了。') + '</p><div class="stp">' + circ + '</div>' + (pend.length ? '<div class="acts"><button class="btn hot" data-s="1">蓋章（待蓋 ' + pend.length + ' 個）</button></div>' : '');
+      sheet.querySelector('.x').onclick = closeSheet;
+      const bt = sheet.querySelector('[data-s]'); if (bt) bt.onclick = () => { const i = pend[0]; d.s[i] = 1; MI.S.set('pad.' + cfg.K, d); try { const x = AU.ctx; if (x && AU.want) { const t = x.currentTime; AU.note(150, t, .18, .5, 'sine', { atk: .004, rev: 0 }); AU.note(92, t, .26, .45, 'sine', { atk: .004, rev: 0 }); } } catch (e) { } if (pend.length === 1) B.fireworks(3); MI.fire(); stampSheet(i); };
     }
     /* 聖誕樹佈置（12 月；答題得到裝飾，玩家自己掛） */
     const XS = opt.xmas, xg = new T.Group(), xTw = [], GIFT = []; B.scene.add(xg); let xTier = 0, xStar = null, xSpk = null, xBeam = null, xBc = null, GOALN = 30;
@@ -927,14 +948,24 @@
     };
     /* 走進島 */
     const player = new T.Group(), pl = { parts: {}, x: 0, y: 0, z: 0, vy: 0, yaw: 0, ph: 0, moving: false, ry: 0, ground: true };
-    {
-      const o = { skin: '#f2cba7', hair: '#2b2420', shirt: isleCol, pants: '#445a78', hat: true, hatc: '#ffffff' };
-      const body = new Buf(55); body.specs([['b', 0, .7, 0, .62, .7, .3, o.shirt], ['b', 0, 1.4, 0, .5, .5, .5, o.skin], ['b', 0, 1.78, -.02, .54, .16, .54, o.hair], ['b', 0, 1.5, -.26, .54, .4, .06, o.hair], ['b', -.12, 1.56, .26, .1, .1, .04, '#2b2b2b'], ['b', .12, 1.56, .26, .1, .1, .04, '#2b2b2b'], ['b', 0, 1.92, 0, .6, .14, .6, o.hatc]]);
+    player.visible = false; B.scene.add(player);
+    /* 玩家角色：帽子、披風、上衣顏色依「衣櫥」（成就與任務解鎖）重建 */
+    function mkPlayer() {
+      const W = (window.MI && MI.wearSpec) ? MI.wearSpec(isleCol) : { hat: 'hat0', cape: 'cape0', hatCol: '#ffffff', capeCol: null, shirt: isleCol };
+      while (player.children.length) { const c = player.children[0]; player.remove(c); if (c.geometry) c.geometry.dispose(); }
+      const o = { skin: '#f2cba7', hair: '#2b2420', shirt: W.shirt, pants: '#445a78' }, gd = '#e8b04a';
+      const hat = { hat0: [['b', 0, 1.92, 0, .6, .14, .6, '#ffffff']], hat_none: [],
+        hat_grad: [['b', 0, 1.88, 0, .5, .1, .5, W.hatCol], ['b', 0, 1.97, 0, .86, .06, .86, W.hatCol], ['b', .36, 1.82, 0, .05, .22, .05, gd]],
+        hat_wiz: [['b', 0, 1.9, 0, .74, .08, .74, W.hatCol], ['b', 0, 2.04, 0, .5, .2, .5, W.hatCol], ['b', 0, 2.22, 0, .34, .18, .34, W.hatCol], ['b', 0, 2.4, 0, .18, .18, .18, gd]],
+        hat_crown: [['b', 0, 1.9, 0, .58, .12, .58, W.hatCol], ['b', -.2, 2.02, -.2, .1, .14, .1, W.hatCol], ['b', .2, 2.02, -.2, .1, .14, .1, W.hatCol], ['b', -.2, 2.02, .2, .1, .14, .1, W.hatCol], ['b', .2, 2.02, .2, .1, .14, .1, W.hatCol], ['b', 0, 1.92, .3, .1, .08, .04, '#d92b2b']],
+        hat_santa: [['b', 0, 1.86, 0, .66, .1, .66, '#ffffff'], ['b', 0, 1.99, 0, .56, .16, .56, W.hatCol], ['b', 0, 2.14, -.05, .4, .14, .4, W.hatCol], ['b', 0, 2.2, -.2, .14, .14, .14, '#ffffff']] }[W.hat] || [];
+      const cape = W.capeCol ? [['b', 0, .92, -.2, .62, .92, .06, W.capeCol], ['b', 0, 1.36, -.14, .66, .14, .14, W.capeCol]] : [];
+      const body = new Buf(55); body.specs([['b', 0, .7, 0, .62, .7, .3, o.shirt], ['b', 0, 1.4, 0, .5, .5, .5, o.skin], ['b', 0, 1.78, -.02, .54, .16, .54, o.hair], ['b', 0, 1.5, -.26, .54, .4, .06, o.hair], ['b', -.12, 1.56, .26, .1, .1, .04, '#2b2b2b'], ['b', .12, 1.56, .26, .1, .1, .04, '#2b2b2b']].concat(hat, cape));
       const bm = body.mesh(MAT); bm.castShadow = true; player.add(bm);
       const limb = (x, y, w, h, c) => { const pv = new T.Group(); pv.position.set(x, y, 0); const lb = new Buf(60 + x * 9); lb.spec(['b', 0, -h, 0, w, h, w + .04, c]); const m = lb.mesh(MAT); m.castShadow = true; pv.add(m); player.add(pv); return pv; };
       pl.parts.ll = limb(-.2, .7, .22, .7, o.pants); pl.parts.lr = limb(.2, .7, .22, .7, o.pants); pl.parts.al = limb(-.42, 1.38, .2, .66, o.shirt); pl.parts.ar = limb(.42, 1.38, .2, .66, o.shirt);
-      player.visible = false; B.scene.add(player);
     }
+    mkPlayer(); B.refreshWear = mkPlayer;
     const keys = {}, jv = { x: 0, y: 0, id: null }; let jumpReq = 0, jHold = 0;   // jumpReq：0 沒有、1 小跳、2 中跳、3 大跳
     const JV = [7.6, 9.4, 11], JN = ['跳', '中跳', '大跳'], jStage = ms => ms < 180 ? 1 : ms < 420 ? 2 : 3;
     function jumpStart() { if (!jHold) jHold = performance.now(); }
@@ -950,7 +981,7 @@
     const jend = e => { if (e.pointerId === jv.id) { jv.id = null; jv.x = jv.y = 0; knob.style.transform = ''; } };
     joy.addEventListener('pointerup', jend); joy.addEventListener('pointercancel', jend);
     function jmove(e) { const rc = joy.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; const m = rc.width * .36, l = Math.hypot(dx, dy); if (l > m) { dx *= m / l; dy *= m / l; } knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; jv.x = dx / m; jv.y = -dy / m; }
-    let nearNpc = -1, nearUnit = -1, nearTree = false;
+    let nearNpc = -1, nearUnit = -1, nearTree = false, nearStamp = false;
     function nearAct() { if (nearNpc >= 0) { const t = opt.talk(nearNpc); showBubble(t.who, t.role, t.say); } else if (nearUnit >= 0) openSheet(nearUnit); }
     const STEP = .6, topAt = (x, z, yf) => { const ix = Math.floor(x), iz = Math.floor(z); for (let y = Math.floor(yf + STEP); y >= -6; y--) if (G.solid(ix, y, iz)) return y + 1; return -99; };
     const corners = (x, z) => [[x - .3, z - .3], [x + .3, z - .3], [x - .3, z + .3], [x + .3, z + .3]];
@@ -974,7 +1005,7 @@
     }
     mapw.addEventListener('click', () => { mMin = !mMin; mapw.classList.toggle('min', mMin); if (!mMin) mapDraw(true); });
     B.startWalk = function () {
-      if (!B.full) B.setFull(true); B.mode = 'walk'; B.el.classList.add('walk'); player.visible = true; joy.hidden = false; jumpB.hidden = false; closeSheet();
+      if (!B.full) B.setFull(true); mkPlayer(); B.mode = 'walk'; B.el.classList.add('walk'); player.visible = true; joy.hidden = false; jumpB.hidden = false; closeSheet();
       let sx = 0.5, sz = 0.5; for (let a = 0; a < 12; a++) { const an = (LAY.sectors[0] || 0) + (a % 2 ? 1 : -1) * Math.floor((a + 1) / 2) * PI / 12, x = Math.cos(an) * 6.5, z = Math.sin(an) * 6.5; if (G.get(Math.floor(x), 0, Math.floor(z)) === 0 && G.get(Math.floor(x), 1, Math.floor(z)) === 0) { sx = Math.floor(x) + .5; sz = Math.floor(z) + .5; break; } }
       pl.x = sx; pl.z = sz; pl.y = Math.max(0, groundAt(sx, sz, 1)); pl.vy = 0; pl.pitch = .1; pl.yaw = Math.atan2(-sx, -sz);
       { const base0 = 13 * 1.75, hy0 = pl.y + 1.6, free = (x0, z0, yw) => { const dx0 = -Math.sin(yw), dz0 = -Math.cos(yw); for (let s2 = 1.5; s2 <= base0; s2 += .5) { const f = s2 / base0, yy = hy0 + (pl.y + 4 + 2.5 * 1.75 - hy0) * f, bx = Math.floor(x0 + dx0 * s2), by2 = Math.floor(yy), bz = Math.floor(z0 + dz0 * s2), bid = G.get(bx, by2, bz); if (G.solid(bx, by2, bz) && !(BL[bid] && /^leaves|^glass/.test(BL[bid].n))) return s2; } return base0; };
@@ -1020,15 +1051,17 @@
       npcs.forEach(n => { if (!n) return; const d = Math.hypot(n.x - pl.x, n.z - pl.z); if (d < bd) { bd = d; bn = n.i; } });
       info.forEach((f, i) => { if (!f) return; const d = Math.hypot(f.x + .5 - pl.x, f.z + .5 - pl.z) - f.hw; if (d < bud) { bud = d; bu = i; } });
       const nt = !!(XS && B.xmasAt && Math.hypot(B.xmasAt[0] + .5 - pl.x, B.xmasAt[1] + .5 - pl.z) < 6.5);
-      if (bn !== nearNpc || bu !== nearUnit || nt !== nearTree) {
-        nearNpc = bn; nearUnit = bu; nearTree = nt; let h = '';
+      const ns = !!(STP && Math.hypot(STP.x + .5 - pl.x, STP.z + .5 - pl.z) < 5.2);
+      if (bn !== nearNpc || bu !== nearUnit || nt !== nearTree || ns !== nearStamp) {
+        nearNpc = bn; nearUnit = bu; nearTree = nt; nearStamp = ns; let h = '';
+        if (ns) h += '<button type="button" class="btn hot" data-c="stamp">蓋章台</button>';
         if (nt) h += '<button type="button" class="btn hot" data-c="tree">佈置聖誕樹</button>';
         if (bn >= 0) h += '<button type="button" class="btn hot" data-c="npc">和<b>' + esc(bn >= 900 ? opt.santa.name : U[bn].who[0]) + '</b>聊天</button>';
         if (bu >= 0) h += '<button type="button" class="btn alt" data-c="unit">' + String(bu + 1).padStart(2, '0') + ' ' + esc(shortTitle(bu)) + '</button>';
         ctx.innerHTML = h; ctx.hidden = !h; if (!h) bub.hidden = true;
-        ctx.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { if (b.dataset.c === 'npc') { const t = opt.talk(bn); showBubble(t.who, t.role, t.say); } else if (b.dataset.c === 'tree') openSheet('xmas'); else openSheet(bu); });
+        ctx.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { if (b.dataset.c === 'npc') { const t = opt.talk(bn); showBubble(t.who, t.role, t.say); } else if (b.dataset.c === 'tree') openSheet('xmas'); else if (b.dataset.c === 'stamp') openSheet('stamp'); else openSheet(bu); });
       }
-      B.labels.forEach(L => { const id = L.id; let p = null; if (typeof id === 'number') p = info[id]; else if (id === 'santa') p = npcs[900] ? { x: npcs[900].x, z: npcs[900].z } : null; else if (id === 'xmas') p = B.xmasAt ? { x: B.xmasAt[0], z: B.xmasAt[1] } : null; else p = id === 'tower' ? LAY.tower : LAY.lab; L.on = !!p && Math.hypot(p.x - pl.x, p.z - pl.z) < 13; });
+      B.labels.forEach(L => { const id = L.id; let p = null; if (typeof id === 'number') p = info[id]; else if (id === 'santa') p = npcs[900] ? { x: npcs[900].x, z: npcs[900].z } : null; else if (id === 'xmas') p = B.xmasAt ? { x: B.xmasAt[0], z: B.xmasAt[1] } : null; else p = id === 'tower' ? LAY.tower : id === 'stamp' ? STP : LAY.lab; L.on = !!p && Math.hypot(p.x - pl.x, p.z - pl.z) < 13; });
     }
     /* ===== v3.72：滑鼠移上去的外框、方向箭頭、拍照模式、設定（旋轉靈敏度） ===== */
     {

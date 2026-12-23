@@ -120,6 +120,30 @@ body.open .sheet{transform:none}
 @media (min-width:900px){.hero{max-width:1100px;padding-block:16px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"a d" "b d" "c e" "c f";column-gap:36px;row-gap:8px;align-items:center}
 .hero .greet{grid-area:a}.hero h1{grid-area:b;font-size:clamp(46px,5vw,60px)}.hero .slg{grid-area:c}.hero .sub{grid-area:d;max-width:none}.hero .panel{grid-area:e}.hero .sails{grid-area:f}}
 @media (min-width:760px){.hero{padding-block:16px 40px}}
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qg{background:var(--card);border-radius:18px;box-shadow:inset 0 0 0 1.5px var(--line);overflow:hidden}
+.qg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:48px;font-weight:800;font-size:15px}
+.qg>summary::-webkit-details-marker{display:none}
+.qg>summary i{margin-left:auto;font:700 12px var(--f-mono);color:var(--ink2);font-style:normal}
+.qg>summary b{width:10px;height:10px;border-radius:50%;background:var(--zc,#888)}
+.qg[open]>summary{box-shadow:0 1px 0 var(--line)}
+.qc{display:flex;flex-direction:column;gap:5px;padding:10px 14px;border-top:1px solid var(--line)}
+.qc:first-of-type{border-top:0}
+.qc .qt{display:flex;gap:8px;align-items:center;font-weight:800;font-size:14.5px}.qc .qt em{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#e0861a;border-radius:99px;padding:1px 8px}
+.qc .qn{font-size:13px;color:var(--ink2)}.qc .qb{height:6px;border-radius:6px;background:var(--line);overflow:hidden}.qc .qb b{display:block;height:100%;background:var(--zc,#2f8fb5)}
+.qc .qs{font-size:14px;line-height:1.7;background:var(--card2);border-radius:12px;padding:8px 12px}
+.qc button{align-self:flex-start;min-height:40px;border:0;border-radius:12px;background:var(--card2);color:var(--ink);font:700 13px var(--f-body,sans-serif);padding:6px 14px;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line)}
+.qc.done .qt span::before{content:"✓ ";color:var(--ok)}
+.wd{display:grid;grid-template-columns:96px 1fr;gap:14px;background:var(--card);border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1.5px var(--line)}
+@media (max-width:520px){.wd{grid-template-columns:1fr}}
+.wd svg{width:96px;height:144px;display:block;margin:0 auto}
+.wd .ws{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wd .wr b{display:block;font-size:13px;color:var(--ink2);margin-bottom:5px}
+.wd .wc{display:flex;flex-wrap:wrap;gap:6px}
+.wd .wc button{min-height:44px;border:0;border-radius:12px;padding:4px 12px;background:var(--card2);color:var(--ink);font:700 13px var(--f-body,sans-serif);cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}
+.wd .wc button small{font-weight:500;font-size:11px;color:var(--ink2)}
+.wd .wc button.on{box-shadow:inset 0 0 0 2.5px #e0861a}
+.wd .wc button:disabled{opacity:.5;cursor:default}
 @media (min-width:900px){.mapwrap{max-width:1000px}.map{max-width:640px;margin:0 auto}}
 </style>
 
@@ -145,6 +169,8 @@ body.open .sheet{transform:none}
     <div class="mumu"><img src="mumu.webp" alt="母源守衛 姆姆" width="112" height="174"><div class="mb"><div class="pey">母源守衛</div><h2>姆姆</h2><p class="say" id="mumuSay"></p><p class="sg">島上大家都叫她姆姆，只有戰鬥時才會叫她的全名。</p></div></div>
     <section class="zn"><h2>六區徽章</h2><p class="lead">每區答對 25 題、答對率 70% 以上，拿到一枚徽章。集滿徽章，才能進母源神殿。</p><div class="zgrid" id="zgrid"></div><div class="temple" id="temple"></div></section>
     <section class="zn"><h2>成就牆</h2><p class="lead">集章、答題、小實驗、連續天數與聖誕樹，每項分三階，做到就自動點亮。</p><div class="agrid" id="agrid"></div></section>
+    <section class="zn"><h2>姆姆的任務本</h2><p class="lead" id="qLead">做到就自動完成，不發礦石金幣。完成後可以聽姆姆說一段話。</p><div class="qlist" id="qlist"></div></section>
+    <section class="zn"><h2>衣櫥</h2><p class="lead">成就與委託做到就解鎖。換好以後，走進島就會穿在身上。</p><div class="wd" id="wd"></div></section>
     <div class="prep">
       <div class="pc pc-day">
         <div class="pdh"><div class="pfl" id="dFl"><svg viewBox="0 0 20 20" width="34" height="34" aria-hidden="true"><path d="M10 1.5c1 3.5 5 5.2 5 10a5 5 0 0 1-10 0c0-2.6 1.4-3.8 2.4-5 .2 1.6.9 2.6 1.8 3 .2-3.2 0-5.6.8-8z" fill="currentColor"/></svg><b id="dSt">0</b></div>
@@ -340,6 +366,22 @@ function diag(){const c=S.get("cap"),by=c.byCon||{};const list=Object.keys(by).m
  $("capDiag").innerHTML=list.length?list.map(x=>{const t=ISLES.find(i=>i.k===MI.CON_ISLE[x.k]);const nm=(window.RC_NAME&&RC_NAME[x.k])||x.k;
   return`<${t&&t.ready?`a href="${t.file}"`:"div"} class="pdr"><i style="background:${t?t.col:"#999"}"></i><div><b>${nm}</b><span>${t?t.tag+" "+t.name+(t.ready?"":"（建置中）"):""}</span></div><em>${Math.round(x.ok/x.n*100)}%</em></${t&&t.ready?"a":"div"}>`}).join(""):`<p>累計 ${c.tot} 次作答，答對率 ${Math.round(c.ok/c.tot*100)}%。繼續挑戰更高的樓層吧。</p>`}
 day();diag();MI.onChange(()=>{day();diag()});
+/* 姆姆的任務本 */
+const QN={A:"整數分數島",B:"方程組統計島",C:"式與根號島",D:"數列幾何島",E:"相似圓島",F:"函數機率島","*":"跨島委託"};
+function qBook(){const Q=MI.quests(),open=new Set([...$("qlist").querySelectorAll("details[open]")].map(d=>d.dataset.k)),first=!$("qlist").children.length;
+ const keys=["A","B","C","D","E","F","*"],nd=Q.filter(q=>q.done).length,nw=Q.filter(q=>q.done&&!q.read).length;
+ $("qLead").textContent=`已完成 ${nd}/${Q.length}${nw?`，有 ${nw} 則新故事`:""}。做到就自動完成，不發礦石金幣。`;
+ let firstOpen=keys.find(k=>Q.filter(q=>q.isle===k).some(q=>!q.done));
+ $("qlist").innerHTML=keys.map(k=>{const L=Q.filter(q=>q.isle===k),dn=L.filter(q=>q.done).length,col=(ISLES.find(t=>t.k===k)||{col:"#7a5fd0"}).col,isO=first?k===firstOpen:open.has(k);
+  return`<details class="qg" data-k="${k}" ${isO?"open":""} style="--zc:${col}"><summary><b></b>${QN[k]}<i>${dn}/${L.length}</i></summary>${L.map(q=>`<div class="qc ${q.done?"done":""}"><div class="qt"><span>${q.title}</span>${q.done&&!q.read?"<em>新</em>":""}</div><div class="qn">${q.need}</div>${q.done?`<div class="qs" data-s="${q.id}" hidden>姆姆：「${q.story}」</div><button type="button" data-q="${q.id}">${q.read?"再聽一次":"聽姆姆說"}</button>`:`<div class="qb"><b style="width:${q.val/q.n*100}%"></b></div><div class="qn">${q.val}/${q.n}</div>`}</div>`).join("")}</details>`}).join("")}
+$("qlist").addEventListener("click",e=>{const b=e.target.closest("button[data-q]");if(!b)return;const s=$("qlist").querySelector(`[data-s="${b.dataset.q}"]`);s.hidden=!s.hidden;if(!s.hidden){MI.questRead(b.dataset.q);const t=b.parentNode.querySelector(".qt em");if(t)t.remove();b.textContent="收起"}else b.textContent="再聽一次"});
+/* 衣櫥 */
+function avSvg(w){const hat={hat0:'<rect x="19" y="14" width="22" height="5" fill="#fff"/>',hat_none:"",hat_grad:`<rect x="12" y="12" width="36" height="4" fill="${w.hatCol}"/><rect x="20" y="15" width="20" height="5" fill="${w.hatCol}"/><rect x="45" y="15" width="2" height="10" fill="#e8b04a"/>`,hat_wiz:`<rect x="16" y="14" width="28" height="4" fill="${w.hatCol}"/><rect x="21" y="8" width="18" height="7" fill="${w.hatCol}"/><rect x="25" y="2" width="10" height="7" fill="${w.hatCol}"/><rect x="28" y="0" width="4" height="3" fill="#e8b04a"/>`,hat_crown:`<rect x="19" y="14" width="22" height="5" fill="${w.hatCol}"/><rect x="19" y="9" width="4" height="6" fill="${w.hatCol}"/><rect x="28" y="9" width="4" height="6" fill="${w.hatCol}"/><rect x="37" y="9" width="4" height="6" fill="${w.hatCol}"/>`,hat_santa:`<rect x="17" y="16" width="26" height="4" fill="#fff"/><rect x="20" y="8" width="20" height="9" fill="${w.hatCol}"/><rect x="38" y="6" width="6" height="6" fill="#fff"/>`}[w.hat]||"";
+ return`<svg viewBox="0 0 60 90" aria-hidden="true">${w.capeCol?`<rect x="13" y="32" width="34" height="42" fill="${w.capeCol}"/>`:""}<rect x="17" y="30" width="26" height="26" fill="${w.shirt}"/><rect x="8" y="31" width="9" height="24" fill="${w.shirt}"/><rect x="43" y="31" width="9" height="24" fill="${w.shirt}"/><rect x="19" y="56" width="10" height="26" fill="#445a78"/><rect x="31" y="56" width="10" height="26" fill="#445a78"/><rect x="20" y="16" width="20" height="16" fill="#f2cba7"/><rect x="20" y="16" width="20" height="4" fill="#2b2420"/><rect x="25" y="24" width="3" height="3" fill="#2b2b2b"/><rect x="32" y="24" width="3" height="3" fill="#2b2b2b"/>${hat}</svg>`}
+function wardrobe(){const C=MI.costumes(),w=MI.wearGet(),sp=MI.wearSpec("#2f8fb5"),SL={hat:"帽子",cape:"披風",shirt:"上衣"};
+ $("wd").innerHTML=avSvg(sp)+`<div class="ws">`+["hat","cape","shirt"].map(sl=>`<div class="wr"><b>${SL[sl]}</b><div class="wc">${C.filter(c=>c.slot===sl).map(c=>`<button type="button" data-w="${c.id}" class="${w[sl]===c.id?"on":""}" ${c.have?"":"disabled"}>${c.name}${c.have?"":`<small>${c.need}</small>`}</button>`).join("")}</div></div>`).join("")+`</div>`}
+$("wd").addEventListener("click",e=>{const b=e.target.closest("button[data-w]");if(b&&!b.disabled){MI.wearSet(b.dataset.w);wardrobe()}});
+qBook();wardrobe();MI.onChange(()=>{qBook();wardrobe()});
 /* 成就牆 */
 function achv(){$("agrid").innerHTML=MI.achievements().map(a=>{const n=a.tiers.filter(t=>a.val>=t).length,nx=a.tiers.find(t=>a.val<t),ttl=n?a.titles[n-1]:"尚未點亮";
  const st=nx?`${a.val} / ${nx} ${a.unit}`:`${a.val} ${a.unit}，已達最高階`;
