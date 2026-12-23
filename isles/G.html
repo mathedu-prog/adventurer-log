@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>方塊玄龜島</title>
+<meta name="claude:search" content="科學之母島的寒假限定小島「方塊玄龜島」。冰封方塊王國風格的海邊，一隻方塊玄龜迎接你，按下大按鈕就能傳送到冒險者學習紀錄所的寒假關卡。島只在寒假期間出現，開放前只有玄龜說夢話，結束後自動消失。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+[hidden]{display:none!important}
+/* 版面：頂端列 → 海邊小場景（像素方塊畫面）→ 玄龜對話 → 傳送門按鈕；橫向手機改左右並排 */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line)}
+.top-in{max-width:960px;margin:0 auto;display:flex;align-items:center;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top a.back{text-decoration:none;font-weight:800;font-size:14px;padding:8px 12px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);min-height:48px;display:inline-flex;align-items:center;color:var(--ink)}
+.top .ttl{flex:1;font-family:var(--f-display);font-size:20px;letter-spacing:.05em}
+main{max-width:960px;margin:0 auto;padding-block:16px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.scene{position:relative;border-radius:24px;overflow:hidden;background:#cfeaf5;box-shadow:inset 0 0 0 1.5px var(--line);aspect-ratio:16/9;max-height:62vh;width:100%}
+.scene canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.talk{background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:inset 0 0 0 1.5px var(--line);display:flex;gap:12px;align-items:flex-start}
+.talk .av{flex:none;width:44px;height:44px;border-radius:12px;background:#2f7d5a;color:#eafaff;display:grid;place-items:center;font-family:var(--f-display);font-size:22px}
+.talk b{display:block;font-size:13px;color:var(--ink2);margin-bottom:2px}
+.talk p{margin:0;font-size:16px;line-height:1.7}.talk p+p{margin-top:4px;font-size:14px;color:var(--ink2)}
+.portal{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:12px 22px;border-radius:18px;background:#1f6f8f;color:#fff;font-weight:900;font-size:18px;letter-spacing:.06em;text-decoration:none;box-shadow:0 4px 0 #14485e}
+.portal:active{transform:translateY(2px);box-shadow:0 2px 0 #14485e}
+.portal:focus-visible{outline:3px solid #e0861a;outline-offset:3px}
+.fine{margin:0;text-align:center;font-size:13px;color:var(--ink2)}
+.fine:empty{display:none}
+@media (orientation:landscape) and (max-height:560px){
+  main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;padding-block:10px 24px}
+  .scene{max-height:none}
+}
+@media (prefers-reduced-motion:reduce){.portal:active{transform:none}}
+</style></head><body>
+<header class="top"><div class="top-in"><a class="back" href="index.html">← 大廳</a><span class="ttl">方塊玄龜島</span></div></header>
+<main id="main" hidden>
+  <div class="scene"><canvas id="cv" width="160" height="90" aria-hidden="true"></canvas></div>
+  <div class="side">
+    <div class="talk"><div class="av" aria-hidden="true">龜</div><div><b>玄龜</b><p id="l1"></p><p id="l2"></p></div></div>
+    <a class="portal" id="go" hidden rel="noopener">進入關卡 →</a>
+    <p class="fine" id="note"></p>
+  </div>
+</main>
+<script src="evt.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+(window.Evt?Evt.load():Promise.resolve({phase:'hidden'})).then(function(EV){
+  if(EV.phase==='hidden'){location.replace('index.html');return}   // 結束（或讀不到活動設定）：島已消失，回大廳
+  const open=EV.phase==='open';
+  $('l1').textContent=open?'冰封王國的入口浮上來了，準備好了嗎？':'還要再睡一下，'+EV.openMD+' 見！';
+  $('l2').textContent=open?'進去以後，一關一關把冰封的方塊解開吧。':'';
+  if(open){const p=Evt.portal(EV),a=$('go');a.href=p.href;a.target=p.target;a.hidden=false;$('note').textContent=p.note}
+  $('main').hidden=false;
+  scene(open);
+});
+/* 像素方塊海邊：160×90 的小畫布放大顯示，只用方塊色塊，不用圖片 */
+function scene(open){
+  const cv=$('cv'),g=cv.getContext('2d'),W=160,H=90,B=4;
+  const hash=(x,y)=>{let h=x*374761393+y*668265263;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967295};
+  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  const flakes=Array.from({length:46},(_,i)=>({x:hash(i,1)*W,y:hash(i,2)*H,v:6+hash(i,3)*9,s:hash(i,4)>.8?2:1}));
+  function draw(T){
+    const sky=['#a9d8ee','#bfe5f3','#d3eef7','#e6f6fb','#f1fafd'];
+    sky.forEach((c,i)=>R(0,i*9,W,9,c));
+    /* 遠方冰山（階梯狀方塊） */
+    for(let x=0;x<W;x+=B){const h=Math.round(5+4*Math.sin(x*.07)+3*Math.sin(x*.19+1))*B/2|0;R(x,46-h,B,h,'#dff3fa');R(x,46-h,B,B,'#ffffff')}
+    /* 海 */
+    ['#4f9fc2','#4796ba','#3f8cb0','#3782a6','#2f789c'].forEach((c,i)=>R(0,46+i*5,W,5,c));
+    for(let k=0;k<22;k++){const y=48+((k*7)%24),x=((k*37+T*6*(1+k%3*.3))%(W+16))-8;R(x|0,y,6+k%3*2,1,'rgba(255,255,255,.35)')}
+    /* 冰封王國入口：開放期浮出海面（發光冰門），預告期只有海面波紋 */
+    const gx=112,gy=44;
+    if(open){
+      R(gx-14,gy+2,28,4,'#e9f8ff');R(gx-12,gy+6,24,3,'#bfe6f5');
+      for(let y=0;y<14;y++){R(gx-10,gy-12+y,4,4,y%4?'#eafaff':'#ffffff');R(gx+6,gy-12+y,4,4,y%4?'#eafaff':'#ffffff')}
+      for(let x=-10;x<=10;x+=4)R(gx+x,gy-14,4,4,Math.abs(x)<2?'#ffe38a':'#ffffff');
+      const a=.45+.25*Math.sin(T*2.2);g.fillStyle='rgba(180,235,255,'+a.toFixed(2)+')';g.fillRect(gx-6,gy-10,12,12);
+      g.fillStyle='rgba(255,255,255,'+(.25+.2*Math.sin(T*2.2)).toFixed(2)+')';g.fillRect(gx-34,gy-34,68,46);
+    }else{
+      for(let q=0;q<3;q++){const u=((T*.3+q/3)%1),rw=6+u*34,rh=1+u*4;g.strokeStyle='rgba(234,250,255,'+(.8*(1-u)).toFixed(2)+')';g.lineWidth=1;g.strokeRect((gx-rw)|0,(gy+4-rh)|0,(rw*2)|0,(rh*2)|0)}
+    }
+    /* 前景雪地（方塊格） */
+    for(let y=66;y<H;y+=B)for(let x=0;x<W;x+=B){const n=hash(x/B,y/B),top=y===66;R(x,y,B,B,top?'#ffffff':n>.7?'#dff0f7':n>.35?'#eef8fc':'#f7fcfe');if(top&&hash(x/B,9)>.55)R(x,y-B,B,B,'#ffffff')}
+    for(let x=0;x<W;x+=B){const n=hash(x/B,77);if(n>.8)R(x,70+((x/B)%3)*B,B,B,'#bfe6f5')}
+    /* 岸邊冰塊 */
+    [[14,62],[18,62],[18,58],[128,64],[132,64]].forEach(([x,y])=>{R(x,y,B,B,'#cdeffa');R(x,y,B,1,'#ffffff')});
+    /* 玄龜 */
+    const tx=44,ty=48+(Math.round((open?Math.sin(T*1.6):Math.sin(T*.9))*1.2)),u=B;
+    const sh=['#2f7d5a','#3f9a6c','#2a6a4a'],sk='#8ccf8a';
+    R(tx,ty+4*u,10*u+4,2,'rgba(20,60,80,.25)');
+    for(let x=3;x<=8;x++)R(tx+x*u,ty,u,u,sh[0]);
+    for(let x=2;x<=9;x++)R(tx+x*u,ty+u,u,u,sh[1]);
+    for(let x=1;x<=10;x++){R(tx+x*u,ty+2*u,u,u,sh[1]);R(tx+x*u,ty+3*u,u,u,sh[2])}
+    [[4,1],[7,1],[3,2],[6,2],[9,2]].forEach(([x,y])=>R(tx+x*u,ty+y*u,u,u,'#5fbf86'));
+    for(let x=4;x<=7;x++)R(tx+x*u,ty-1,u,2,'#ffffff');   // 殼上的雪
+    R(tx+11*u,ty+2*u,3*u,2*u,sk);R(tx+12*u,ty+u,2*u,u,sk);
+    R(tx+2*u,ty+4*u,2*u,u,sk);R(tx+8*u,ty+4*u,2*u,u,sk);R(tx,ty+3*u,u,u,sk);
+    if(open){R(tx+13*u,ty+u+1,2,2,'#10243a');R(tx+13*u,ty+u+1,1,1,'#ffffff')}
+    else{R(tx+12*u+1,ty+2*u-1,u,1,'#10243a')}   // 睡著：閉眼
+    if(!open){g.fillStyle='#16283a';g.font='bold 8px sans-serif';const z=(T*.6)%1;g.globalAlpha=1-z;g.fillText('z',tx+14*u,ty-2-z*8);g.globalAlpha=(1-z)*.8;g.fillText('Z',tx+15*u,ty-8-z*8);g.globalAlpha=1}
+    /* 雪 */
+    flakes.forEach(f=>{const y=(f.y+T*f.v)%H,x=(f.x+Math.sin(T+f.y)*3+W)%W;R(x|0,y|0,f.s,f.s,'rgba(255,255,255,.95)')});
+  }
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){draw(0);return}
+  let t0=performance.now();(function f(t){draw((t-t0)/1000);requestAnimationFrame(f)})(t0);
+}
+})();
+</script>
+</body></html>

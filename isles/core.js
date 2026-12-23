@@ -23,6 +23,12 @@
     { k: 'T', tag: '考', name: '會考減C塔島', topic: '依 78 個會考考點無限出題，模擬會考計時作答、弱點診斷；加A 挑戰收錄第 16 題之後的進階題型', col: '#1f4b73', glyph: '∞', units: 0, ready: true, file: 'exam.html', special: true }
   ];
   const ISLE_BY = Object.fromEntries(ISLES.map(i => [i.k, i]));
+  /* 寒假限定島（方塊玄龜島）：只在預告期／開放期才加進島嶼清單；日期與判斷在 evt.js、event.json */
+  function eventIsle(ev) {
+    if (!ev || (ev.phase !== 'tease' && ev.phase !== 'open') || ISLE_BY.G) return null;
+    const t = { k: 'G', tag: '寒', name: '方塊玄龜島', topic: '寒假限定：冰封方塊王國的入口，由玄龜帶路，傳送到冒險者學習紀錄所的限定關卡', col: '#4aa3c8', glyph: '龜', units: 0, ready: true, file: 'G.html', special: true, event: true, phase: ev.phase, note: ev.openMD + ' 浮出海面', until: ev.lastMD };
+    ISLES.push(t); ISLE_BY.G = t; return t;
+  }
   /* 題庫單元 → 島 */
   function isleOfBank(q) {
     const u = q.unit, g = q.grade, sem = u[0] === '上' ? 'up' : u[0] === '下' ? 'down' : 'other';
@@ -235,5 +241,5 @@
     const cap = S.get('cap'), x = ISLES.reduce((a, t) => { if (t.special) return a; const d = xmasGet(t.k); return [a[0] + d.earned, a[1] + (d.cleared ? 1 : 0)]; }, [0, 0]);
     return { i, cap: [cap.tot || 0, cap.ok || 0], xm: x, tp: !!S.get('temple').cleared, t: Date.now() };
   }
-  window.MI = { achievements, report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
+  window.MI = { eventIsle, achievements, report, summary, MUMU, ZONES, ZONE_BY, zoneOfCon, zoneOfBank, zoneCons, zoneStats, BADGE_NEED, BADGE_ACC, PRE, S, today, shuffle, ISLES, ISLE_BY, isleOfBank, CON_ISLE, dailyGet, dailyAdd, dailyView, isleProg, saveIsle, capNote, bankOf, pickBank, freshSet, consOfLv, runQuiz, xmasOn, xmasGet, xmasSave, xmasEarn, XM_NAME, toast, onChange: f => subs.push(f), fire, keys, snapshot, pad, dstr };
 })();

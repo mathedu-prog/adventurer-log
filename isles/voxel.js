@@ -461,6 +461,10 @@
       } else if (k === 'F') {
         for (let i = -4; i <= 4; i++) { const y = Math.round(6 - i * i * .36); S.s(i, y, 0, gold); S.s(i, y, 1, gold); }
         for (let y = 0; y <= 5; y++) { S.s(-6, y, -2, 'iron'); } for (let x = -6; x <= -1; x++) S.s(x, 6, -2, 'iron'); S.s(-1, 5, -2, 'iron'); S.s(-1, 4, -2, 'iron'); res = [0, -1, 6, 3];
+      } else if (k === 'G') {   // 寒假限定島：冰門
+        for (let y = 0; y <= 5; y++) { S.s(-2, y, 0, 'quartz'); S.s(2, y, 0, 'quartz'); }
+        for (let x = -2; x <= 2; x++) S.s(x, 6, 0, x === 0 ? 'lamp' : 'quartz');
+        S.box(-1, 0, 0, 1, 5, 0, 'glass', 1); res = [0, 0, 3, 3];
       } else {
         const tb = towerBig(5, [1, 2, 3, 4, 5]); tb.s.b.forEach(q => S.b.push(q)); res = [0, 0, 3, 3];
       }
@@ -476,7 +480,7 @@
     addWorld(B);
     const ISL = opt.isles, N = ISL.length, r = rng(23);
     /* 北斗七星：位置（格）、星等（越小越亮）、地標高度 */
-    const STAR = { A: { n: '天樞', m: 1.79, p: [0, 0], top: 8 }, E: { n: '天璇', m: 2.37, p: [2, 20], top: 6 }, F: { n: '天璣', m: 2.44, p: [22, 24], top: 8 }, T: { n: '天權', m: 3.31, p: [21, 2], top: 24 }, C: { n: '玉衡', m: 1.77, p: [40, -6], top: 15 }, B: { n: '開陽', m: 2.04, p: [60, 4], top: 10 }, D: { n: '搖光', m: 1.86, p: [72, 22], top: 8 }, P: { n: '北極星', m: 1.98, p: [-4, -36], top: 10 } };
+    const STAR = { A: { n: '天樞', m: 1.79, p: [0, 0], top: 8 }, E: { n: '天璇', m: 2.37, p: [2, 20], top: 6 }, F: { n: '天璣', m: 2.44, p: [22, 24], top: 8 }, T: { n: '天權', m: 3.31, p: [21, 2], top: 24 }, C: { n: '玉衡', m: 1.77, p: [40, -6], top: 15 }, B: { n: '開陽', m: 2.04, p: [60, 4], top: 10 }, D: { n: '搖光', m: 1.86, p: [72, 22], top: 8 }, P: { n: '北極星', m: 1.98, p: [-4, -36], top: 10 }, G: { n: '', m: 2.8, p: [70, 46], top: 8 } };
     const FLY = { P: 10 };   // 競技島浮空高度（格）
     const stOf = (t, o) => STAR[t.k] || { n: '', m: 2.8, p: [o * 20, 0], top: 8 };
     const UNIT_N = t => t.special ? 4 : (t.units || 6), RAD_OF = t => 3.2 + UNIT_N(t) * .6;
@@ -498,6 +502,15 @@
     const KI = { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5 };
     ISL.forEach((t, o) => {
       const R = RS[o], SI = stOf(t, o), G = new Grid(), ci = KI[t.k], ring = ci === undefined ? woolOf(t.col) : BID['wool' + ci], RC = Math.ceil(R) + 1;
+      if (t.event && t.phase === 'tease') {   // 預告期：海面波紋＋標籤，點進去只有玄龜一句話
+        const g = new T.Group(); g.position.set(pos[o][0], .05, pos[o][1]); g.userData.ph = o * .9;
+        const rings = [0, 1, 2].map(q => { const m = new T.Mesh(new T.RingGeometry(R * .42, R * .42 + .9, 48).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: '#eafaff', transparent: true, opacity: .6, depthWrite: false, side: T.DoubleSide })); g.add(m); return m; });
+        g.userData.tick = tt => rings.forEach((m, q) => { const u = (tt * .28 + q / 3) % 1; m.scale.setScalar(.35 + u * 1.9); m.material.opacity = .95 * (1 - u); });
+        const pk = new T.Mesh(new T.CylinderGeometry(R + 1, R + 1, 10, 6), new T.MeshBasicMaterial({ visible: false })); pk.position.y = 2; pk.userData.id = o; g.add(pk); B.pick.push(pk);
+        B.scene.add(g); groups.push(g);
+        B.addLabel(o, '<span class="tg" style="color:' + t.col + '">' + esc(t.tag) + '</span><span class="nm">' + esc(t.name) + '</span><em class="bd lst">' + esc(t.note) + '</em>', '', new T.Vector3(pos[o][0], 3, pos[o][1]));
+        return;
+      }
       for (let i = -RC; i <= RC; i++) for (let j = -RC; j <= RC; j++) {
         if (!inHex(i, j, R)) continue; const edge = !inHex(i, j, R - 1.3);
         G.set(i, -1, j, edge ? ring : BID.grass); G.set(i, -2, j, BID.dirt); G.set(i, -3, j, BID.dirt); G.set(i, -4, j, BID.stone);
@@ -509,7 +522,7 @@
       const tn = Math.round(({ A: 7, B: 6, C: 5, D: 4, E: 9, F: 5, T: 4 }[k] || 5) * Math.max(.8, R / 7.5)); let placed = 0, guard = 0;
       while (placed < tn && guard++ < 120) { const an = r() * PI * 2, d = 3 + r() * (R - 4), x = Math.round(Math.cos(an) * d), z = Math.round(Math.sin(an) * d); if (!inHex(x, z, R - 2) || hasOcc(occ, x, z, 2, 2)) continue; tree(G, x, z, r, k === 'E'); markOcc(occ, x, z, 2, 2, 0); placed++; }
       for (let q = 0; q < 2; q++) { let tries = 0, hx, hz; do { const an = r() * PI * 2, d = 3 + r() * (R - 5); hx = Math.round(Math.cos(an) * d); hz = Math.round(Math.sin(an) * d); } while ((!inHex(hx, hz, R - 3) || hasOcc(occ, hx, hz, 3, 3)) && tries++ < 30); if (tries < 30) { const c = cottage(3, ['plaster', 'planks'][q], ci === undefined ? 0 : ci); place(G, c.s, hx, hz, cardinal(-hx, -hz)); markOcc(occ, hx, hz, 3, 3, 0); } }
-      const mesh = meshOf(xmasWin() && MS.getItem('mathIsles.snowcover') !== '0' ? snowCopy(G) : G, false); const g = new T.Group(); g.add(mesh); g.position.set(pos[o][0], 0, pos[o][1]); g.userData.ph = o * .9;
+      const mesh = meshOf(t.k === 'G' || xmasWin() && MS.getItem('mathIsles.snowcover') !== '0' ? snowCopy(G) : G, false); const g = new T.Group(); g.add(mesh); g.position.set(pos[o][0], 0, pos[o][1]); g.userData.ph = o * .9;
       const pk = new T.Mesh(new T.CylinderGeometry(R + 1, R + 1, 10, 6), new T.MeshBasicMaterial({ visible: false })); pk.position.y = 2; pk.userData.id = o; g.add(pk); B.pick.push(pk);
       { const br = Math.max(0, 3.4 - SI.m), H = 3 + br * 6, cr = .8 + br * .4, col = t.ready ? '#fff3c0' : '#9aa6b2';
         const beam = new T.Mesh(new T.CylinderGeometry(.22 + br * .06, .5 + br * .12, H, 10, 1, true), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .3 + br * .08, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
@@ -517,6 +530,7 @@
         const cr3 = new T.Mesh(new T.OctahedronGeometry(cr, 0), new T.MeshBasicMaterial({ color: col, fog: false })); cr3.position.y = SI.top + H + cr * .8; cr3.userData.spin = 1; g.add(cr3); stars.push(cr3);
         const sprm = new T.SpriteMaterial({ map: glowTex(), color: col, transparent: true, opacity: .75, blending: T.AdditiveBlending, depthWrite: false, fog: false }), spr = new T.Sprite(sprm); const sc = 5 + br * 5; spr.scale.set(sc, sc, 1); spr.position.copy(cr3.position); g.add(spr); }
       B.scene.add(g); groups.push(g);
+      if (t.event) { const t0 = performance.now(); g.userData.tick = () => { const u = Math.min(1, (performance.now() - t0) / 3500); g.position.y -= (1 - u) * (1 - u) * 9; }; }   // 開放期：從海底浮出
       if (t.k === 'P') {   // 浮空：抬高、底下雲團、往下滴的光點、海面上的影子
         const fy = FLY.P; g.userData.by = fy; g.position.y = fy;
         for (let q = 0; q < 5; q++) { const c = cloudMesh(rng(900 + q * 7)); const an = q / 5 * PI * 2; c.position.set(Math.cos(an) * (R * .7) - 3, -8.5 - (q % 2) * 1.2, Math.sin(an) * (R * .7) - 2); c.scale.setScalar(1.1); g.add(c); }

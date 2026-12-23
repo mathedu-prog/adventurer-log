@@ -186,10 +186,12 @@ body.open .sheet{transform:none}
 <script src="store.js"></script>
 <script src="core.js"></script>
 <script src="lift.js"></script>
+<script src="evt.js"></script>
 <script src="three.min.js"></script>
 <script src="scene3d.js"></script>
 <script src="voxel.js"></script>
 <script>
+(window.Evt?Evt.load():Promise.resolve({phase:"hidden"})).then(function(EV){MI.eventIsle(EV);
 (function(){
 const $=id=>document.getElementById(id),{ISLES,S}=MI;
 const PLAY=ISLES.filter(t=>!t.special);
@@ -223,7 +225,7 @@ function stats(){let st=0,tq=0,gq=0,seen=0;PLAY.forEach(t=>{const s=isleStat(t.k
 stats();
 
 /* 航海圖：北斗七星排列（與 3D 海圖相同）。島的大小依單元數；窄螢幕把北斗轉成直的 */
-const STAR={A:[0,0],E:[2,20],F:[22,24],T:[21,2],C:[40,-6],B:[60,4],D:[72,22],P:[-4,-36]},NARROW=innerWidth<640;
+const STAR={A:[0,0],E:[2,20],F:[22,24],T:[21,2],C:[40,-6],B:[60,4],D:[72,22],P:[-4,-36],G:[70,46]},NARROW=innerWidth<640;
 const RS=ISLES.map(t=>3.2+(t.special?4:t.units)*.6),U=NARROW?7:8;
 const SP=ISLES.map((t,o)=>{const p=(STAR[t.k]||[o*20,0]).map(v=>v*1.18);return NARROW?[p[1],p[0]]:[p[0],p[1]]});
 const bx0=Math.min(...SP.map((p,i)=>p[0]-RS[i])),bx1=Math.max(...SP.map((p,i)=>p[0]+RS[i])),by0=Math.min(...SP.map((p,i)=>p[1]-RS[i])),by1=Math.max(...SP.map((p,i)=>p[1]+RS[i]));
@@ -235,16 +237,19 @@ const ps=p=>p.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
 const RP=RS.map(r=>r*U);
 const HPOS=SP.map(p=>[PADX+(p[0]-bx0)*U,PADT+(p[1]-by0)*U]);
 let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="科學之母島地圖" class="hxmap"><defs><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
-HPOS.forEach(([x,y],o)=>{const R=RP[o];svg+=`<polygon points="${ps(hexPts(x,y+6,R+15))}" fill="#cfeaf0" opacity=".5" filter="url(#soft)"/><polygon points="${ps(hexPts(x,y+6,R+6))}" fill="#dff3f2" opacity=".7"/>`});
+HPOS.forEach(([x,y],o)=>{if(ISLES[o].event&&ISLES[o].phase==="tease")return;const R=RP[o];svg+=`<polygon points="${ps(hexPts(x,y+6,R+15))}" fill="#cfeaf0" opacity=".5" filter="url(#soft)"/><polygon points="${ps(hexPts(x,y+6,R+6))}" fill="#dff3f2" opacity=".7"/>`});
 ISLES.forEach((t,o)=>{const R=RP[o],kf=R/46,[x,y]=HPOS[o],p=hexPts(x,y,R),q=hexPts(x,y+11,R),s=isleStat(t.k),tot=qTot(t.k);
  svg+=`<g class="isle" data-i="${o}" tabindex="0" role="button" aria-label="${t.tag} ${t.name}" style="--dl:${(-o*.7).toFixed(1)}s"><g class="bobg">`;
- svg+=`<polygon points="${ps([p[1],p[2],p[3],p[4],q[4],q[3],q[2],q[1]])}" fill="${t.col}" opacity=".62"/>`;
- svg+=`<g class="top"><polygon points="${ps(p)}" fill="${t.col}"/><polygon points="${ps(hexPts(x,y,R*.74))}" fill="#fff" opacity=".16"/><text x="${x}" y="${y+(t.glyph.length>2?7:12)}" text-anchor="middle" font-family="Huninn, Noto Sans TC, sans-serif" font-size="${((t.glyph.length>2?22:34)*Math.max(.8,Math.min(1.5,kf))).toFixed(1)}" fill="#fffaf0">${t.glyph}</text><polygon points="${ps(p)}" fill="none" stroke="#fffaf0" stroke-width="2.5"/></g>`;
+ const rip=t.event&&t.phase==="tease";
+ if(rip)svg+=`<g class="top">${[1,.76,.52].map((k,n)=>`<ellipse cx="${x}" cy="${y}" rx="${(R*k).toFixed(1)}" ry="${(R*k*.6).toFixed(1)}" fill="none" stroke="#eafaff" stroke-width="2.6" opacity="${(.85-n*.2).toFixed(2)}"><animate attributeName="opacity" values="${(.85-n*.2).toFixed(2)};.2;${(.85-n*.2).toFixed(2)}" dur="${(3+n*.7).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`).join("")}</g>`;
+ if(!rip)svg+=`<polygon points="${ps([p[1],p[2],p[3],p[4],q[4],q[3],q[2],q[1]])}" fill="${t.col}" opacity=".62"/>`;
+ if(!rip)svg+=`<g class="top"><polygon points="${ps(p)}" fill="${t.col}"/><polygon points="${ps(hexPts(x,y,R*.74))}" fill="#fff" opacity=".16"/><text x="${x}" y="${y+(t.glyph.length>2?7:12)}" text-anchor="middle" font-family="Huninn, Noto Sans TC, sans-serif" font-size="${((t.glyph.length>2?22:34)*Math.max(.8,Math.min(1.5,kf))).toFixed(1)}" fill="#fffaf0">${t.glyph}</text><polygon points="${ps(p)}" fill="none" stroke="#fffaf0" stroke-width="2.5"/></g>`;
  const label=t.name,tw=t.tag.length*(/[^\x00-\x7f]/.test(t.tag)?13:7.5),w=14.5+tw+label.length*12.5;
  svg+=`<g class="pill"><rect x="${x-w/2}" y="${y+R-6}" width="${w}" height="24" rx="12" fill="#f9fbfc"/><text x="${x-w/2+11}" y="${y+R+10.5}" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12" fill="${t.col}">${t.tag}</text><text x="${x-w/2+16.5+tw}" y="${y+R+10.5}" font-family="Noto Sans TC, sans-serif" font-weight="700" font-size="11.5" fill="#16283a">${label}</text></g>`;
  const f=t.special?0:s.right/tot,cx=x+R*.78,cy=y-R*.68,rr=13,c=2*Math.PI*rr;
  if(!t.special)svg+=`<g><circle cx="${cx}" cy="${cy}" r="${rr+4}" fill="#f9fbfc"/><circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#dbe5ec" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="${t.col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10" fill="#16283a">${Math.round(f*100)}</text></g>`;
- if(!t.ready)svg+=`<g><rect x="${x-26}" y="${y-R-20}" width="52" height="18" rx="9" fill="#16283a" opacity=".78"/><text x="${x}" y="${y-R-7}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="700" font-size="10.5" fill="#fff">建置中</text></g>`;
+ if(rip)svg+=`<g><rect x="${x-58}" y="${y-R*.6-22}" width="116" height="20" rx="10" fill="#16283a" opacity=".82"/><text x="${x}" y="${y-R*.6-8}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="800" font-size="11" fill="#fff">${t.note}</text></g>`;
+ else if(!t.ready)svg+=`<g><rect x="${x-26}" y="${y-R-20}" width="52" height="18" rx="9" fill="#16283a" opacity=".78"/><text x="${x}" y="${y-R-7}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="700" font-size="10.5" fill="#fff">建置中</text></g>`;
  else if(last===t.k)svg+=`<g><rect x="${x-39}" y="${y-R-22}" width="78" height="20" rx="10" fill="#e0861a"/><text x="${x}" y="${y-R-8}" text-anchor="middle" font-family="Noto Sans TC, sans-serif" font-weight="800" font-size="11" fill="#fff">上次在這裡</text></g>`;
  svg+=`</g></g>`});
 const LORD=["A","B","C","D","E","F"].map(k=>ISLES.findIndex(t=>t.k===k)).filter(i=>i>=0);
@@ -262,7 +267,7 @@ function setView(v){view=v;try{MS.setItem(MI.PRE+".view",v)}catch(e){}
  $("vt").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));
  if(on)S3.resize();else requestAnimationFrame(()=>{if(typeof layout==="function"){layout();if(reduce){drawSea(0);drawSky(0)}}})}
 if(window.Scene3D&&Scene3D.supported()){
- try{S3=Scene3D.hub({isles:ISLES.map(t=>({k:t.k,tag:t.tag,name:t.name,col:t.col,ready:t.ready,units:t.units,special:!!t.special,frac:t.special?0:isleStat(t.k).right/qTot(t.k),last:last===t.k})),onPick:i=>openSheet(i)});
+ try{S3=Scene3D.hub({isles:ISLES.map(t=>({k:t.k,tag:t.tag,name:t.name,col:t.col,ready:t.ready,units:t.units,special:!!t.special,event:!!t.event,phase:t.phase,note:t.note,frac:t.special?0:isleStat(t.k).right/qTot(t.k),last:last===t.k})),onPick:i=>openSheet(i)});
   S3.mount($("map3"));$("vt").hidden=false;
   $("vt").innerHTML='<button type="button" data-v="3d">3D 海圖</button><button type="button" data-v="2d">2D 地圖</button>';
   $("vt").onclick=e=>{const b=e.target.closest("button");if(b)setView(b.dataset.v)};
@@ -312,15 +317,15 @@ addEventListener("resize",layout);layout();requestAnimationFrame(frame);if(reduc
 
 /* 目錄與島卡 */
 $("cards").innerHTML=ISLES.map((t,i)=>{const s=isleStat(t.k),tot=qTot(t.k),f=t.special?0:s.right/tot;
- return`<button class="card" data-i="${i}" type="button"><div class="ph" style="background:linear-gradient(135deg,${t.col},${t.col}bb)">${t.glyph}<i>${t.tag}</i></div><div class="tx"><div class="nm">${t.name}</div><div class="th">${t.topic}</div><div class="pb"><b style="width:${f*100}%;background:${t.col}"></b></div><div class="pn">${t.ready?(t.special?(t.arena?"搶答・對戰・怪物戰":"無限出題"):"答對 "+s.right+"/"+tot):"建置中"}</div></div></button>`}).join("");
+ return`<button class="card" data-i="${i}" type="button"><div class="ph" style="background:linear-gradient(135deg,${t.col},${t.col}bb)">${t.glyph}<i>${t.tag}</i></div><div class="tx"><div class="nm">${t.name}</div><div class="th">${t.event&&t.phase==="tease"?"玄龜還在睡覺，快醒了……":t.topic}</div><div class="pb"><b style="width:${f*100}%;background:${t.col}"></b></div><div class="pn">${t.ready?(t.special?(t.event?(t.phase==="tease"?t.note:"寒假限定・到 "+t.until):t.arena?"搶答・對戰・怪物戰":"無限出題"):"答對 "+s.right+"/"+tot):"建置中"}</div></div></button>`}).join("");
 $("cards").querySelectorAll(".card").forEach(c=>c.onclick=()=>openSheet(+c.dataset.i));
 function openSheet(i){const t=ISLES[i],s=isleStat(t.k),tot=qTot(t.k);
  $("bBan").style.background=`linear-gradient(135deg,${t.col},${t.col}aa)`;$("bBan").textContent=t.glyph;
- $("bE").textContent=t.arena?"競技":t.special?"會考備戰":"國中"+t.tag.replace("上","年級上學期").replace("下","年級下學期");$("bE").style.color=t.col;
- $("bT").textContent=t.name;$("bS").textContent=t.topic+"。";
- if(t.arena)$("bProg").innerHTML=`<div class="meta"><span class="tg">擂台搶答</span><span class="tg">同班對戰</span><span class="tg">全班怪物戰</span></div>`;else if(t.special)$("bProg").innerHTML=`<div class="meta"><span class="tg">${tot} 個考點</span><span class="tg">每次現場出題</span><span class="tg">計時作答</span></div>`;
+ $("bE").textContent=t.event?"寒假限定":t.arena?"競技":t.special?"會考備戰":"國中"+t.tag.replace("上","年級上學期").replace("下","年級下學期");$("bE").style.color=t.col;
+ $("bT").textContent=t.name;$("bS").textContent=t.event&&t.phase==="tease"?"玄龜：「還要再睡一下，"+EV.openMD+" 見！」":t.topic+"。";
+ if(t.event)$("bProg").innerHTML=t.phase==="tease"?`<div class="meta"><span class="tg">寒假限定</span><span class="tg">${t.note}</span></div>`:`<div class="meta"><span class="tg">寒假限定</span><span class="tg">到 ${t.until}</span><span class="tg">通往冒險者的限定關卡</span></div>`;else if(t.arena)$("bProg").innerHTML=`<div class="meta"><span class="tg">擂台搶答</span><span class="tg">同班對戰</span><span class="tg">全班怪物戰</span></div>`;else if(t.special)$("bProg").innerHTML=`<div class="meta"><span class="tg">${tot} 個考點</span><span class="tg">每次現場出題</span><span class="tg">計時作答</span></div>`;
  else $("bProg").innerHTML=`<div class="bar"><i style="width:${s.right/tot*100}%;background:${t.col}"></i></div><div class="meta"><span class="tg">${t.units} 個單元</span><span class="tg">集章 ${s.stamps}/${t.units}</span><span class="tg">例題答對 ${s.right}/${tot}</span><span class="tg">${t.ready?(s.seen?"已登島":"還沒登島"):"建置中"}</span></div>`;
- const go=$("bGo");if(t.ready){go.removeAttribute("aria-disabled");go.href=t.file;go.textContent=t.arena?"前往競技島 →":t.special?"進入會考塔 →":"登上"+t.name+" →";go.style.opacity=1;go.onclick=e=>{if(t.arena&&window.Lift){e.preventDefault();closeSheet();Lift.up(t.file);return}if(!t.special)remember(t.k)}}
+ const go=$("bGo");go.style.display=t.event&&t.phase==="tease"?"none":"";if(t.ready){go.removeAttribute("aria-disabled");go.href=t.file;go.textContent=t.event?"登上"+t.name+" →":t.arena?"前往競技島 →":t.special?"進入會考塔 →":"登上"+t.name+" →";go.style.opacity=1;go.onclick=e=>{if(t.arena&&window.Lift){e.preventDefault();closeSheet();Lift.up(t.file);return}if(!t.special)remember(t.k)}}
  else{go.removeAttribute("href");go.setAttribute("aria-disabled","true");go.textContent="這座島還在建置中";go.style.opacity=.5;go.onclick=e=>e.preventDefault()}
  document.body.classList.add("open");setTimeout(()=>$("x").focus({preventScroll:true}),350)}
 const closeSheet=()=>document.body.classList.remove("open");
@@ -378,4 +383,5 @@ function load(file){const r=new FileReader();r.onload=()=>{let f=null;try{f=JSON
   m.querySelector(".bx").innerHTML="<h3>讀取完成</h3><p>正在重新載入…</p>";setTimeout(()=>location.reload(),700)}};r.readAsText(file)}
 $("svDl").onclick=save;$("svUp").onclick=()=>$("svIn").click();$("svIn").onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)load(f);e.target.value=""};refresh();
 })();
+});
 </script>
