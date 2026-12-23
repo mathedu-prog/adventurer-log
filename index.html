@@ -2426,7 +2426,7 @@ function duelSim(m, rows, opt = {}) {
       if (m.ghost) {
         if (!pkk[0]) return fin(waitFor('pick', [undefined, 1], { key: 'pk.' + r, val: { c: '' } }));
         S.f = duelTeamFighters(m, r, pkk[0].c); if (!S.f[0] || !S.f[1]) { S.stage = 'pick'; S.wait = [{ who: 0, key: 'pk.' + r, def: { c: '' } }]; return fin(); }
-        R.e = [DC.TEAM_E0, DC.TEAM_E0];
+        if (m.bo > 1) R.e = [DC.TEAM_E0, DC.TEAM_E0];   // 單局：能量照原本 100；多局才縮短
       } else {   // 真人（擂臺／大廳／錦標賽）：每局雙方盲選，同時亮牌；每局能量與原本相同
         if (!pkk[0] || !pkk[1]) return fin(waitFor('pick', pkk, { key: 'pk.' + r, val: { c: '' } }));
         S.f = [0, 1].map(i => { const st = studentById(i ? m.p2 : m.p1), c = st && compOf(st, pkk[i].c); return c ? mkFighter(c, st.name) : null; });
@@ -2930,7 +2930,7 @@ function tourMake(cid, sids, bo) {
   if (sids.length < DC.TOURNAMENT_MIN_PLAYERS || sids.length > DC.TOURNAMENT_MAX_PLAYERS) throw new Error(`參賽人數需 ${DC.TOURNAMENT_MIN_PLAYERS}～${DC.TOURNAMENT_MAX_PLAYERS} 人`);
   const t = touch({ id: `TN_${cid}_${today()}_${(DB.tournaments || []).filter(x => x.classId === cid && x.date === today()).length + 1}`, classId: cid, name: `${classById(cid)?.name || ''} 錦標賽`, date: today(), ts: now(), status: 'live', bo, players: sids.slice(), champion: '', rounds: tourBuild(sids, bo) });
   t.rounds[0].forEach((x, j) => { if (x.bye) tourAdvance(t, 0, j); }); (DB.tournaments = DB.tournaments || []).push(t);
-  audit('TOURNAMENT', `${t.name} 開賽：${sids.length} 人（${bo === 1 ? '每場單局' : '每場三局兩勝'}，決賽三局兩勝）`); return t;
+  audit('TOURNAMENT', `${t.name} 開賽：${sids.length} 人（${bo === 1 ? '每場單局決勝負' : '每場三局兩勝'}）`); return t;
 }
 function tourReport(m) {
   const t = (DB.tournaments || []).find(x => x.id === m.tid); if (!t || t.status !== 'live') return '';
@@ -2944,13 +2944,13 @@ function tourReport(m) {
   }
   return note.join('；');
 }
-ACT.tourMake = () => run(() => { const cid = curCls(), sids = [...document.querySelectorAll('.tourP:checked')].map(e => e.value), bo = int(($('#tourBo') || {}).value) === 1 ? 1 : 3; const t = tourMake(cid, sids, bo); UI.tourNew = false; }, '錦標賽建立完成');
+ACT.tourMake = () => run(() => { const cid = curCls(), sids = [...document.querySelectorAll('.tourP:checked')].map(e => e.value), bo = int(($('#tourBo') || {}).value) === 3 ? 3 : 1; const t = tourMake(cid, sids, bo); UI.tourNew = false; }, '錦標賽建立完成');
 ACT.tourNew = () => { UI.tourNew = !UI.tourNew; render(); };
 ACT.tourCancel = async el => { const t = (DB.tournaments || []).find(x => x.id === el.dataset.a); if (!t || !await confirmBox('取消這場錦標賽？對戰表會作廢（已發的 EXP 不會收回）。', { ok: '取消錦標賽' })) return; run(() => { t.status = 'cancel'; touch(t); audit('TOURNAMENT_CANCEL', t.name); }); };
 ACT.tourPlay = el => run(() => {
   const cid = curCls(), t = tourList(cid).find(x => x.status === 'live'), [r, j] = String(el.dataset.a).split('.').map(Number), sl = t && t.rounds[r] && t.rounds[r][j];
   if (!sl || sl.w || !sl.a || !sl.b) throw new Error('這一場還不能開打');
-  const last = r === t.rounds.length - 1; arCreate(cid, sl.a, sl.b, 'tour', last ? 3 : t.bo, { tid: t.id, slot: r + '.' + j }); UI.arRes = '';
+  const last = r === t.rounds.length - 1; arCreate(cid, sl.a, sl.b, 'tour', t.bo, { tid: t.id, slot: r + '.' + j }); UI.arRes = '';
 }, '對決開始！請兩位選手拿小平板');
 function tourBracket(t, teacher) {
   const live = teacher && !arLive(t.classId) && t.status === 'live';
@@ -2966,7 +2966,7 @@ function tourView(cid, teacher) {
     return `<div class="card"><div class="row"><h3 style="margin:0">🏆 錦標賽</h3><span class="sp"></span><button class="btn sm" data-act="tourNew">${UI.tourNew ? '收起' : '建立錦標賽'}</button></div>
     ${UI.tourNew ? `<div class="xs mut" style="margin-top:6px">單淘汰，4～32 人；每場用擂臺戰（每局盲選夥伴），決賽固定三局兩勝。勾選今天要參賽的同學（只列出席且有夥伴的人）。</div>
     <div class="grid g3" style="margin-top:8px">${el.map(s => `<label class="chip" style="gap:6px"><input type="checkbox" class="tourP" value="${s.id}" checked> ${esc(s.name)}</label>`).join('')}</div>
-    <div class="row" style="margin-top:8px;gap:8px"><label class="xs">每場局數</label><select id="tourBo"><option value="3">三局兩勝</option><option value="1">單局</option></select><span class="sp"></span><button class="btn pri" data-act="tourMake">開賽</button></div>` : '<div class="xs mut" style="margin-top:4px">尚未建立。人數與出席同學確認後再開賽。</div>'}</div>`;
+    <div class="row" style="margin-top:8px;gap:8px"><label class="xs">每場局數</label><select id="tourBo"><option value="1">單局決勝負（預設）</option><option value="3">三局兩勝</option></select><span class="sp"></span><button class="btn pri" data-act="tourMake">開賽</button></div>` : '<div class="xs mut" style="margin-top:4px">尚未建立。人數與出席同學確認後再開賽。</div>'}</div>`;
   }
   const champ = t.status === 'done' ? `<div class="chip e" style="margin:6px 0">🏆 冠軍：${esc(tourName(t.champion))}</div>` : '';
   return `<div class="card" style="border-color:#fbbf24"><div class="row"><h3 style="margin:0">🏆 ${esc(t.name)}</h3><span class="sp"></span><span class="chip">${t.status === 'live' ? '進行中' : '已結束'}</span>${teacher && t.status === 'live' ? `<button class="btn sm" style="color:var(--red)" data-act="tourCancel" data-a="${t.id}">取消</button>` : ''}</div>${champ}
@@ -2975,7 +2975,7 @@ function tourView(cid, teacher) {
 
 /* ---------- 老師：開場、暫停、強制、裁決、發放 ---------- */
 ACT.arStart = () => {
-  const cid = curCls(), mode = $('#arMode').value, bo = int($('#arBo') ? $('#arBo').value : 3) === 1 ? 1 : 3; let p1 = $('#arP1') && $('#arP1').value, p2 = $('#arP2') && $('#arP2').value;
+  const cid = curCls(), mode = $('#arMode').value, bo = int($('#arBo') ? $('#arBo').value : 1) === 3 ? 3 : 1; let p1 = $('#arP1') && $('#arP1').value, p2 = $('#arP2') && $('#arP2').value;
   run(() => {
     if (mode !== 'pick') { const e = shuffle(arEligible(cid)); if (e.length < 2) throw new Error('出席且有夥伴的同學不足 2 位'); p1 = e[0].id; p2 = e[1].id; }
     const pq = arCreate(cid, p1, p2, mode, bo); UI.arRes = pq.pool < DC.MIN_POOL_QUESTIONS ? `提醒：已教單元的題目只有 ${pq.pool} 題（建議至少 ${DC.MIN_POOL_QUESTIONS} 題），可能會重複出現。` : '';
@@ -3262,7 +3262,7 @@ function arTeacherCard() {
   return `<div class="card"><h3>⚔️ 一對一對決（DUEL ARENA）</h3><div class="xs mut">兩位選手各用小平板：同題搶答（先答對取得攻擊優先權）→ 攻守雙方同時操作掃描條 → 蓄力滿可放必殺技。能量歸零或 ${DC.ROUND_TIME_LIMIT_SEC} 秒答題時間到判勝負，平手有延長賽與命運骰子。結果由老師確認後才發 EXP。</div>
   ${UI.arRes ? `<div class="chip e" style="margin-top:6px">${esc(UI.arRes)}</div>` : ''}
   <div class="grid g3" style="margin-top:8px"><div><label>配對方式</label><select id="arMode"><option value="pick">老師點名</option><option value="rand">系統隨機抽兩位</option><option value="keep">守擂（先隨機，之後勝者留台）</option></select></div><div><label>選手 A（點名用）</label><select id="arP1">${opt}</select></div><div><label>選手 B（點名用）</label><select id="arP2">${opt}</select></div></div>
-  <div class="grid g3" style="margin-top:6px"><div><label>賽制</label><select id="arBo"><option value="3">三局兩勝（約 10～15 分鐘）</option><option value="1">單局（約 4～6 分鐘）</option></select></div></div>
+  <div class="grid g3" style="margin-top:6px"><div><label>賽制</label><select id="arBo"><option value="1">單局決勝負（預設）</option><option value="3">三局兩勝（約 10～15 分鐘）</option></select></div></div>
   <div class="row" style="margin-top:10px"><button class="btn pri" data-act="arStart" ${el.length >= 2 ? '' : 'disabled'}>開始對決</button>${last ? `<button class="btn" data-act="arNext">守擂：${esc(arName(last.winnerSid))} 迎戰下一位</button>` : ''}</div>${el.length < 2 ? '<div class="xs mut" style="margin-top:6px">出席且已孵化夥伴的同學不足 2 位。</div>' : ''}
   ${hist.length ? `<div style="margin-top:10px"><b class="sm">最近的對決</b>${hist.map(x => `<div class="row xs" style="margin:3px 0"><span>${esc(arName(x.p1))} vs ${esc(arName(x.p2))}</span><span class="chip e">${esc(arName(x.winnerSid))} 勝</span>${x.wins ? `<span class="chip">${x.wins.join(':')}</span>` : ''}<span class="sp"></span><span class="mut">${x.date}</span></div>`).join('')}</div>` : ''}</div>`;
 }
@@ -3301,9 +3301,9 @@ ACT.btStart = () => {
   const st = meSt(), c = activeComp(st); if (!c) return toast('請先孵化主戰夥伴', 'err');
   if (battleStats(st.id).today >= BT_MAXDAY) return toast(`今天已打滿 ${BT_MAXDAY} 場，明天再來！`, 'err');
   if (!taughtUnits(st.classId, st.grade).length) return toast('老師還沒設定這個班的學習進度，請先請老師設定', 'err');
-  const team = (st.companions || []).length >= 2, pq = arPickQs(st.classId, st.grade, team ? 3 : 1); if (!pq) return toast('已教單元的題目還不夠，請老師多開放幾個單元', 'err');
+  const team = (st.companions || []).length >= 2, pq = arPickQs(st.classId, st.grade, 1); if (!pq) return toast('已教單元的題目還不夠，請老師多開放幾個單元', 'err');
   const g = pickGhost(st, $('#btOpp')?.value || ''), id = `GH_${st.id}_${Date.now()}`;
-  const m = { id, ghost: true, bo: team ? 3 : 1, classId: st.classId, p1: st.id, p2: 'ghost', qs: pq.qs, keys: pq.keys, gc: { c: g.c, star: g.star, name: '影子・' + compDef(g.c).name }, pauses: [], paused: false };
+  const m = { id, ghost: true, bo: 1, classId: st.classId, p1: st.id, p2: 'ghost', qs: pq.qs, keys: pq.keys, gc: { c: g.c, star: g.star, name: '影子・' + compDef(g.c).name }, pauses: [], paused: false };
   if (team) { const gh = (g.team && g.team.length ? g.team : [{ c: g.c, star: g.star }]); m.team = { gh, gp: shuffle(gh.map((_, i) => i)) }; m.gc.name = '影子隊伍'; }
   UI.gh = { m, rows: [null, null], plan: {}, gp: ghostAcc(st), paid: false, exp: 0, title: '' };
   if (!team) { duelEnsure(m, 0).ev.pick = { c: c.id, lc: svNow() }; duelEnsure(m, 1).ev.pick = { c: 'g', lc: svNow() }; duelEnsure(m, 0).ev['1.0.rd'] = { lc: svNow() }; }
@@ -3311,7 +3311,7 @@ ACT.btStart = () => {
 };
 function ghFinish() {
   const G = UI.gh, m = G.m, S = duelSimOf(m), st = meSt(); if (!S.done || G.paid) return; G.paid = true;
-  const win = S.winner === 0, cfg = settings(), date = today(), n = battleStats(st.id).today + 1, amt = clamp(Math.round((win ? (cfg.battleWin ?? 30) : (cfg.battleLose ?? 10)) * (m.team ? 1.5 : 1)), 0, 60), wins = battleStats(st.id).w + (win ? 1 : 0), title = win && wins === 10 ? '常勝將軍' : '';
+  const win = S.winner === 0, cfg = settings(), date = today(), n = battleStats(st.id).today + 1, amt = clamp(Math.round((win ? (cfg.battleWin ?? 30) : (cfg.battleLose ?? 10)) * (m.team && m.bo > 1 ? 1.5 : 1)), 0, 60), wins = battleStats(st.id).w + (win ? 1 : 0), title = win && wins === 10 ? '常勝將軍' : '';
   const wu = S.hist.filter(h => !h.A.valid[0] && h.att[0].length).map(h => h.q.unit), tm = S.hist.filter(h => h.A.valid[0]).map(h => `${h.q.difficulty || 2}:${Math.round(h.A.tc[0] / 1000)}`);
   if (n > BT_MAXDAY) return;
   run(() => { const tx = grantExp(st, amt, `自由對戰：${win ? '勝' : '敗'}（${m.gc.name}）`, `FB:${st.id}:${date}:${n}`, { date, battle: 'free', win, n, wu: wu.join('|'), tm: tm.join('|'), ...(G.aw ? { aw: G.aw, as: G.as } : {}), ...(title ? { title } : {}) }, `FB_${st.id}_${date}_${n}`); if (tx) { G.exp = amt; G.title = title; } });
@@ -3321,7 +3321,7 @@ function arTeamPick(m, S, i, nm) {
   const w = S.wait.find(x => x.who === i), r = +String(w.key).slice(3), st = studentById(i ? m.p2 : m.p1), op = studentById(i ? m.p1 : m.p2), A = UI.ar || {}, free = teamFree(m, S, i), used = teamUsed(m, S, i), ou = teamUsed(m, S, 1 - i);
   m._pk = m._pk || {}; const t0 = m._pk[w.key] || (m._pk[w.key] = Date.now()), left = Math.max(0, DC.TEAM_PICK_SEC - Math.floor((Date.now() - t0) / 1000));
   const mini = (c, tag) => `<div class="xs" style="text-align:center;min-width:78px"><div style="font-size:30px">${compDef(c).em}</div><b>${esc(compDef(c).name)}</b><div class="mut">${cx(compElem(c))}${compElem(c)}・${'★'.repeat(compStars(c).star)}</div>${tag || ''}</div>`;
-  return `<div class="card"><b>🛡️ 隊伍預覽・第 ${r} 局　⏱ <span>${left}</span> 秒</b><div class="xs mut">每局從自己的夥伴盲選 1 隻，<b>同一隻整場只能出一次</b>；雙方選好後同時亮牌，沒選會自動出戰。五行相剋 ×${DC.ELEM_ADV}／×${DC.ELEM_DIS}。</div>
+  return `<div class="card"><b>🛡️ 隊伍預覽${m.bo > 1 ? '・第 ' + r + ' 局' : ''}　⏱ <span>${left}</span> 秒</b><div class="xs mut">${m.bo > 1 ? '每局從自己的夥伴盲選 1 隻，<b>同一隻整場只能出一次</b>' : '從自己的夥伴盲選 1 隻出戰'}；雙方選好後同時亮牌，沒選會自動出戰。五行相剋 ×${DC.ELEM_ADV}／×${DC.ELEM_DIS}。</div>
   <div class="xs b" style="margin-top:8px">對手 ${esc(nm[1 - i])} 的隊伍</div><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">${((op && op.companions) || []).map(c => mini(c, ou.includes(c.id) ? '<span class="chip">已出戰</span>' : '')).join('')}</div>
   <div class="xs b" style="margin-top:10px">我的隊伍（目前 ${S.wins[i]}：${S.wins[1 - i]}）</div><div class="grid g3" style="margin-top:6px">${(st.companions || []).map(k => { const ok = free.includes(k.id); return `<button class="opt ${A.selC === k.id ? 'sel' : ''}" data-act="arSelC" data-a="${k.id}" style="text-align:center" ${ok ? '' : 'disabled'}><div style="font-size:30px">${compDef(k).em}</div><div class="xs b">${esc(compDef(k).name)}</div><div class="xs mut">${cx(compElem(k))}${compElem(k)}・${'★'.repeat(compStars(k).star)}${used.includes(k.id) ? '・已出戰' : ''}</div></button>`; }).join('')}</div>
   <button class="btn pri" style="width:100%;margin-top:8px" data-act="arLock" ${A.selC && free.includes(A.selC) ? '' : 'disabled'}>確定出戰</button></div>`;
@@ -3331,7 +3331,7 @@ function teamPickView(st, m, S) {
   m._pk = m._pk || {}; const t0 = m._pk[key] || (m._pk[key] = Date.now()), left = Math.max(0, DC.TEAM_PICK_SEC - Math.floor((Date.now() - t0) / 1000));
   const mini = (c, star, tag) => { const d = compDef(c); return `<div class="compc" style="min-width:92px">${petBox(c)}<div class="b sm">${esc(d.name)}</div><div class="xs mut">${elemChip(c)}${c.kind === 'zoo' ? ' ' + c.stage + ' 年級' : ''}</div>${star ? `<div class="xs">${'★'.repeat(star)}</div>` : ''}${tag || ''}</div>`; };
   const gUsed = (S.rounds || []).map((x, i) => m.team.gp[i % m.team.gp.length]);
-  return `<div class="card"><h3>🛡️ 隊伍預覽・第 ${r} 局</h3><div class="xs mut">三局兩勝，每局從你的夥伴選 1 隻出戰，<b>同一隻整場只能出一次</b>。影子也是每局換一隻，順序你看不到。限時 ${left} 秒，沒選會自動幫你選。</div>
+  return `<div class="card"><h3>🛡️ 隊伍預覽${m.bo > 1 ? '・第 ' + r + ' 局' : ''}</h3><div class="xs mut">${m.bo > 1 ? '三局兩勝，每局' : '單局決勝負，'}從你的夥伴選 1 隻出戰，${m.bo > 1 ? '<b>同一隻整場只能出一次</b>。影子也是每局換一隻，順序你看不到。' : '影子會從牠的隊伍挑一隻，你看不到是哪一隻。'}限時 ${left} 秒，沒選會自動幫你選。</div>
   <div class="xs b" style="margin-top:8px">對手：${esc(m.gc.name)}（五行相剋：被你剋的對手傷害 ×${DC.ELEM_ADV}，被對手剋你 ×${DC.ELEM_DIS}）</div>
   <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:center">${m.team.gh.map((g, i) => mini(g.c, g.star, gUsed.includes(i) ? '<span class="chip">已出戰</span>' : '')).join('')}</div>
   <div class="xs b" style="margin-top:10px">你的隊伍（目前 ${S.wins[0]}：${S.wins[1]}）</div>
