@@ -284,7 +284,7 @@ const cx = n => `<svg class="cx" viewBox="0 0 24 24" aria-hidden="true">${CXS[n]
 
 /* ---------- 遊戲常數（全部集中，方便調整） ---------- */
 const STAR_TH = [0, 150, 380, 680, 1000];                      // 1~5 星 EXP 門檻
-const PRICE = { evolve: { 7: { ore: 120, gold: 800 }, 8: { ore: 180, gold: 1200 } }, hatch: { ore: 45, gold: 300 }, shiny: { ore: 150, gold: 900 }, zodiac: { ore: 135, gold: 800 } };
+const PRICE = { evolve: { 7: { ore: 120, gold: 800 }, 8: { ore: 180, gold: 1200 } }, hatch: { ore: 45, gold: 300 }, hatch3: { ore: 50, gold: 450 }, shiny: { ore: 150, gold: 900 }, zodiac: { ore: 135, gold: 800 } };
 const MAX_COMP = 3;
 /* 夥伴立繪：有圖用圖（img/ 資料夾，透明 webp），沒圖退回 emoji。新增圖只要放檔案並在此登記 */
 const PET_ART = Object.fromEntries(['mine', 'collect', 'guard', 'wisdom', 'water'].map(k => [k, [1, 2, 3].map(n => `img/${k}_${n}.webp`)]));
@@ -1388,11 +1388,11 @@ function addCompanion(st, comp, cost, label) {
 }
 function reverseLastSpend(st, source) { for (let i = DB.transactions.length - 1; i >= 0; i--) { const t = DB.transactions[i]; if (t.acct === sAcct(st.id) && t.source === source && !t.reversalOf && !isReversed(t.id)) { reverseTx(t.id, '金幣不足，自動回補'); return; } } }
 function canAfford(st, c) { return ore(st.id) >= c.ore && gold(st.id) >= c.gold; }
-/* 新夥伴價格：第 2 隻原價、第 3 隻 ×1.5；補到自己還沒有的五行屬性 8 折 */
+/* 新夥伴價格：動物園第 2 隻 45礦+300金、第 3 隻 50礦+450金；神獸第 3 隻 ×1.5；補到自己還沒有的五行屬性 8 折 */
 const TIER3 = 1.5, ELEM_DISC = .8;
 function newCompCost(st, kind, key) {
-  const base = kind === 'zodiac' ? PRICE.zodiac : PRICE.hatch, own = st.companions || [], el = kind === 'zodiac' ? ZELEM[key] : LINES[key].el[0];
-  const t = own.length >= 2 ? TIER3 : 1, d = own.some(c => compElem(c) === el) ? 1 : ELEM_DISC, f = t * d;
+  const own = st.companions || [], base = kind === 'zodiac' ? PRICE.zodiac : (own.length >= 2 ? PRICE.hatch3 : PRICE.hatch), el = kind === 'zodiac' ? ZELEM[key] : LINES[key].el[0];
+  const t = (own.length >= 2 && kind === 'zodiac') ? TIER3 : 1, d = own.some(c => compElem(c) === el) ? 1 : ELEM_DISC, f = t * d;
   return { ore: Math.round(base.ore * f), gold: Math.round(base.gold * f), tier: t, disc: d < 1 };
 }
 function hatchZoo(st, line) { return addCompanion(st, { kind: 'zoo', line, stage: st.grade }, newCompCost(st, 'zoo', line), '孵化新夥伴'); }
@@ -2022,7 +2022,7 @@ VIEWS.student.pets = st => {
     ${midBtn(st, c)}${!c.shiny ? `<button class="btn sm" data-act="doShiny" data-a="${c.id}" ${sh ? 'disabled' : ''}>✨ 閃光覺醒（${PRICE.shiny.ore}${cx('ore')}+${PRICE.shiny.gold}${cx('coin')}）</button>` : ''}</div>
     ${c.kind === 'zoo' && c.stage < 9 && ev ? `<div class="xs mut">${ev}</div>` : ''}</div>`; }).join('')}</div></div>
   ${vaultCard(st)}
-  <div class="card"><h3>🥚 孵化新夥伴（${PRICE.hatch.ore * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('ore')} + ${PRICE.hatch.gold * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('coin')}，補到還沒有的屬性 8 折）</h3>${full ? '<div class="mut sm">圖鑑已滿 3 隻。</div>' : `<div class="grid g3">${Object.entries(LINES).map(([k, L]) => `<button class="compc" data-act="doHatch" data-a="${k}"><div style="font-size:34px">🥚</div><div class="b sm">${L.name}</div><div class="xs mut">${L.sub || ''}・${L.el}</div><div class="xs mut">${L.names[clamp(st.grade - 7, 0, 2)]}</div></button>`).join('')}</div>`}</div>
+  <div class="card"><h3>🥚 孵化新夥伴（${((st.companions || []).length >= 2 ? PRICE.hatch3 : PRICE.hatch).ore}${cx('ore')} + ${((st.companions || []).length >= 2 ? PRICE.hatch3 : PRICE.hatch).gold}${cx('coin')}，補到還沒有的屬性 8 折）</h3>${full ? '<div class="mut sm">圖鑑已滿 3 隻。</div>' : `<div class="grid g3">${Object.entries(LINES).map(([k, L]) => `<button class="compc" data-act="doHatch" data-a="${k}"><div style="font-size:34px">🥚</div><div class="b sm">${L.name}</div><div class="xs mut">${L.sub || ''}・${L.el}</div><div class="xs mut">${L.names[clamp(st.grade - 7, 0, 2)]}</div></button>`).join('')}</div>`}</div>
   <div class="card"><h3>🐉 十二生肖神獸殿堂（${PRICE.zodiac.ore * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('ore')} + ${PRICE.zodiac.gold * ((st.companions || []).length >= 2 ? TIER3 : 1)}${cx('coin')}／尊，補到還沒有的屬性 8 折）</h3><div class="grid g3">${ZODIAC.map(z => { const own = comps.some(c => c.zid === z.id); return `<div class="compc"><div style="font-size:40px">${z.em}</div><div class="b">${z.name}</div><div class="xs">${z.pas}</div>${own ? '<span class="chip e">已締結</span>' : `<button class="btn sm" style="margin-top:6px" data-act="doSummon" data-a="${z.id}" ${full ? 'disabled' : ''}>締結契約</button>`}</div>`; }).join('')}</div></div>`;
 };
 const meSt = () => studentById(SES.studentId);
