@@ -1802,7 +1802,7 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-ch
 
 /* ---------- 導覽與外框 ---------- */
 const NAV_T = [['ov', '總覽', 'home'], ['mine', '挖礦', 'pick'], ['harv', '採集', 'coins'], ['imp', '匯入', 'upload'], ['stu', '學生', 'users'], ['shopm', '商店', 'store'], ['rank', '排行', 'rank'], ['bank', '題庫', 'book'], ['arena', '競技場', 'swords'], ['rc', '減C', 'star'], ['ledger', '帳本', 'list'], ['set', '設定', 'cog']];
-const NAV_S = [['home', '首頁', 'home'], ['pets', '夥伴', 'paw'], ['quiz', '試煉', 'swords'], ['arena', '競技場', 'swords'], ['log', '紀錄', 'pen'], ['shop', '商店', 'store'], ['bag', '背包', 'bag']];
+const NAV_S = [['home', '首頁', 'home'], ['pets', '夥伴', 'paw'], ['quiz', '試煉', 'swords'], ['arena', '競技場', 'swords'], ['log', '學習任務', 'pen'], ['shop', '商店', 'store'], ['bag', '背包', 'bag']];
 
 function render() {
   const app = $('#app'); if (!app) return;
@@ -2098,6 +2098,8 @@ VIEWS.student.log = st => {
   <label>重點摘要／作答心得（每個單元至少 40 字；有照片每單元 15 字即可）</label><textarea id="lgt" placeholder="這個單元我學到了……我發現……"></textarea>
   <div class="row" style="margin-top:8px"><label class="btn sm" style="margin:0">${ic('camera', 'sm')} 附上筆記照片<input id="lgp" type="file" accept="image/*" capture="environment" hidden data-chg="logPhoto"></label><span id="lgpv" class="xs mut">${photoBuf.thumb ? '已附照片' : ''}</span><span class="sp"></span><button class="btn pri" data-act="logSubmit">送出驗收</button></div>`}</div>${logCard(logs)}`;
 };
+const _logS = VIEWS.student.log;   // 紀錄頁與「段考訂正」合併：提問單 + 段考訂正（施工中）
+VIEWS.student.log = st => _logS(st) + `<div class="card" style="border-style:dashed"><h3>${ic('pen')}段考訂正 <span class="chip">🚧 施工中</span></h3><div class="mut sm">之後段考卷的訂正會搬到這裡，在線上完成並由系統自動發放獎勵（礦石與夥伴 EXP）。目前尚未開放，訂正仍請依老師的方式繳交。</div></div>`;
 const logCard = logs => `<div class="card"><h3>最近紀錄</h3>${logs.map(l => `<div class="row sm" style="border-bottom:1px solid var(--bd);padding:6px 0">${l.thumb ? `<img src="${l.thumb}" style="width:36px;height:36px;border-radius:8px;object-fit:cover">` : ''}<div class="sp"><b>${esc(l.unit)}</b> <span class="xs mut">${l.date}</span><div class="xs mut">${esc(l.text.slice(0, 40))}${l.text.length > 40 ? '…' : ''}</div></div>${l.event ? '<span class="chip a">奇遇</span>' : ''}<span class="chip e">已獲得 EXP</span></div>`).join('') || '<div class="mut sm">還沒有紀錄</div>'}</div>`;
 function compress(file, max = 160, q = .55) {
   return new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file); img.onload = () => { const r = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q)); }; img.onerror = () => rej(new Error('無法讀取圖片')); img.src = url; });
