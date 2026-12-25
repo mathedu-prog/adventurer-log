@@ -123,7 +123,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;b
 button.busy{opacity:.55;pointer-events:none}
 .endcap{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;z-index:5;padding:8px 0;background:linear-gradient(90deg,transparent,rgba(2,6,23,.78) 20%,rgba(2,6,23,.78) 80%,transparent);animation:capin .7s cubic-bezier(.2,.9,.3,1.2) both}.endcap .t{font:900 40px system-ui;letter-spacing:4px;color:#fff}.endcap .s{font:700 14px system-ui;color:#cbd5e1;margin-top:2px}.endcap.win .t{color:#fde047;text-shadow:0 0 14px #f59e0b,0 3px 4px #000}.endcap.lose .t{color:#93c5fd;text-shadow:0 0 12px #3b82f6,0 3px 4px #000}.endcap.dr .t{color:#e2e8f0}@keyframes capin{from{transform:translateY(-50%) scale(2.2);opacity:0}}
 details.rules{margin-top:8px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;background:var(--s1)}details.rules summary{cursor:pointer;color:var(--amber);font-size:13px;min-height:28px;display:flex;align-items:center}
-.stars{color:var(--amber);letter-spacing:2px}.stars .off{color:var(--s3)}
+.stars{color:var(--amber);letter-spacing:2px}.stars.r1{color:#cbd5e1}.stars.r2{color:#fbbf24;text-shadow:0 0 6px #f59e0b}.stars.r3{color:#67e8f9;text-shadow:0 0 6px #22d3ee}.stars.r4{color:#c4b5fd;text-shadow:0 0 8px #a78bfa,0 0 14px #67e8f9}.compc.gold{border-color:#fbbf24;background:linear-gradient(160deg,#1c1505,#0b1220 60%);box-shadow:0 0 0 1px #fbbf24 inset,0 0 18px rgba(251,191,36,.25)}@keyframes shinyIn{0%{filter:brightness(3) drop-shadow(0 0 18px #fde047)}100%{filter:none}}.shinyIn{animation:shinyIn 1.2s ease-out 1}.stars .off{color:var(--s3)}
 .compc{border:1px solid var(--s3);border-radius:16px;padding:12px;background:#0b1220;text-align:center}
 .compc.act{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset,0 0 24px rgba(251,191,36,.15)}
 /* 視窗/提示 */
@@ -1040,9 +1040,13 @@ const compExp = c => bal('x:' + c.id, 'EXP');
 function compStars(c) {   // 星等 = 本階段 EXP（扣除進化基準）對照門檻
   const e = Math.max(0, compExp(c) - (c.baseExp || 0)); let s = 1;
   for (let i = 1; i < STAR_TH.length; i++) if (e >= STAR_TH[i]) s = i + 1;
-  return { star: s, exp: e, next: s >= 5 ? null : STAR_TH[s] };
+  const run = RUN_END.filter(x => e >= x).length, rs = run ? RUN_END[run - 1] : 0, re = RUN_END[Math.min(run, 4)];
+  const ds = run === 0 ? s : e >= RUN_END[4] ? 5 : Math.min(5, 1 + Math.floor(5 * (e - rs) / (re - rs)));   // 顯示用星數（滿星後換色再刷）；戰力只看 star
+  return { star: s, exp: e, next: s >= 5 ? null : STAR_TH[s], run: Math.min(run, 5), ds, rs, re };
 }
+const RUN_END = [1000, 1500, 2200, 3000, 4000], RUN_NAME = ['銅星', '銀星', '金星', '白金星', '鑽石星'];   // 滿 5 星後依序刷銀、金、白金、鑽石星（只有外觀與稱號）
 const starStr = n => `<span class="stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
+const starC = c => { const s = compStars(c); return `<span class="stars r${Math.min(s.run, 4)}">${'★'.repeat(s.ds)}<span class="off">${'★'.repeat(5 - s.ds)}</span></span>${s.run ? `<span class="xs mut"> ${RUN_NAME[Math.min(s.run, 4)]}${s.run >= 5 ? '（滿級）' : ''}</span>` : ''}`; };
 const hasLine = (st, line) => { const c = activeComp(st); return !!c && c.kind === 'zoo' && c.line === line; };
 const aura = st => { const c = activeComp(st); return c && c.kind === 'zodiac' ? compDef(c).aura : {}; };
 
@@ -1085,7 +1089,7 @@ function oreBySource(sid) {
   }
   return [['課堂任務', o.class], ['附錄本練習', o.appendix], ['段考訂正', o.exam], ['平時考訂正', o.quiz], ['其他（提問單／奇遇等）', o.other]];
 }
-const studentTitles = sid => { const set = new Set(); for (const t of DB.transactions) if (t.kind === 'EXP' && t.meta && t.meta.title && t.meta.studentId === sid && !t.reversalOf && !isReversed(t.id)) set.add(t.meta.title); try { xmasTitles(studentById(sid)).forEach(t => set.add(t)); } catch (e) { } return [...set]; };
+const studentTitles = sid => { const set = new Set(); for (const t of DB.transactions) if (t.kind === 'EXP' && t.meta && t.meta.title && t.meta.studentId === sid && !t.reversalOf && !isReversed(t.id)) set.add(t.meta.title); try { xmasTitles(studentById(sid)).forEach(t => set.add(t)); } catch (e) { } try { const cs = (studentById(sid) || {}).companions || []; let hi = 0; cs.forEach(c => { if (c.shiny) set.add('閃光・' + compDef(c).name); hi = Math.max(hi, compStars(c).run); }); for (let k = 1; k <= Math.min(hi, 4); k++) set.add(RUN_NAME[k] + '夥伴'); } catch (e) { } return [...set]; };
 /* 聖誕樹稱號（科學之母島）：由學生資料即時算出，不寫帳。完成 → 「聖誕樹設計師」；同班依完成時間前 3 名另得開拓者／先行者／追隨者 */
 const XM_TOP = ['聖誕樹開拓者', '聖誕樹先行者', '聖誕樹追隨者'], XM_DONE = '聖誕樹設計師';
 function xmasInfo(st) {
@@ -1418,7 +1422,7 @@ function shiny(st, c) {
   post({ acct: sAcct(st.id), cur: 'ORE', amt: -PRICE.shiny.ore, kind: 'SPEND', source: '黃金閃光覺醒（礦石）', meta: { studentId: st.id, compId: c.id } });
   try { post({ acct: sAcct(st.id), cur: 'GOLD', amt: -PRICE.shiny.gold, kind: 'SPEND', source: '黃金閃光覺醒（金幣）', meta: { studentId: st.id, compId: c.id } }); }
   catch (e) { reverseLastSpend(st, '黃金閃光覺醒（礦石）'); throw e; }
-  c.shiny = true; touch(st); audit('SHINY', tagS(st) + ' ' + compDef(c).name);
+  c.shiny = true; c.shinyAt = now(); touch(st); audit('SHINY', tagS(st) + ' ' + compDef(c).name);
 }
 function upgradeClass(cid) {
   const ss = classStudents(cid); let n = 0;
@@ -1943,7 +1947,7 @@ function petBox(c, big = false) {
   const d = compDef(c); const s = compStars(c);
   return `<div class="pet ${c.shiny ? 'shiny' : ''} ${c.mid ? 'mid' : ''}" style="font-size:${big ? 72 : 56}px">${artImg(compArt(c), d.em, big ? 120 : 92)}</div>`;
 }
-function expBar(c) { const s = compStars(c); const pct = s.next ? Math.round((s.exp - STAR_TH[s.star - 1]) / (s.next - STAR_TH[s.star - 1]) * 100) : 100; return `<div class="bar am"><i style="width:${pct}%"></i></div><div class="xs mut">${s.exp} EXP${s.next ? ' / 下一星 ' + s.next : '（滿星）'}</div>`; }
+function expBar(c) { const s = compStars(c), top = s.run >= 1; const lo = top ? s.rs : STAR_TH[s.star - 1], hi = top ? (s.run >= 5 ? null : s.re) : s.next; const pct = hi ? Math.round((s.exp - lo) / (hi - lo) * 100) : 100; return `<div class="bar am"><i style="width:${pct}%"></i></div><div class="xs mut">${s.exp} EXP${hi ? (top ? ' / 下一色 ' : ' / 下一星 ') + hi : '（滿級）'}</div>`; }
 function shopBanner() { return shopOpen() ? '' : `<div class="banner">${ic('lock')}<b>🔒 老師已暫時關閉商店（上課專注時段）</b></div>`; }
 function txRows(list, showAcct = false) {
   return list.map(t => `<tr><td class="xs mut">${fmtT(t.ts)}</td><td>${esc(t.source)}${t.note ? `<div class="xs mut">${esc(t.note)}</div>` : ''}${t.reversalOf ? ' <span class="chip r">沖銷</span>' : ''}</td><td class="${t.amt > 0 ? 'pos' : 'neg'} b">${t.amt > 0 ? '+' : ''}${t.amt} <span class="xs">${t.cur === 'ORE' ? '礦' : t.cur === 'GOLD' ? '金' : 'EXP'}</span></td>${showAcct ? `<td class="xs">${esc(acctName(t.acct))}</td>` : ''}</tr>`).join('');
@@ -1985,7 +1989,7 @@ VIEWS.student.home = st => {
   const mine = DB.transactions.filter(t => t.acct === sAcct(st.id) && t.cur !== 'EXP').slice(-15).reverse();
   return `<div class="card"><div class="row"><div><div class="b" style="font-size:18px">${esc(st.name)}${st.tutor ? ' <span class="chip e">🎓 班務小幫手</span>' : ''}</div><div class="xs mut">${esc(classById(st.classId)?.name || '')} ${st.seat} 號・${st.grade} 年級${g ? '・' + esc(g.name) : ''}</div></div><div class="sp"></div>${hasPassive(st, 'o_frame') ? '<span class="chip a">🏅 榮譽徽章框</span>' : ''}${studentTitles(st.id).map(t => `<span class="chip e">🎖️ ${esc(t)}</span>`).join('')}${(() => { const b = battleStats(st.id); return b.n ? `<span class="chip">⚔️ 勝場 ${b.w}・最高連勝 ${b.best}</span>` : ''; })()}</div>
   <div class="wallet" style="margin-top:12px"><div class="coin"><div class="xs mut">${cx('ore')} 礦石 Ore</div><div class="n ore">${ore(st.id)}</div></div><div class="coin"><div class="xs mut">${cx('coin')} 金幣 Gold</div><div class="n gold">${gold(st.id)}</div></div></div></div>
-  ${c ? `<div class="card"><h3>${ic('paw')}主戰夥伴</h3><div class="row"><div ${hasPassive(st, 'o_frame') ? 'style="padding:6px;border-radius:20px;border:2px solid var(--amber);box-shadow:0 0 18px rgba(251,191,36,.5)"' : ''}>${petBox(c)}</div><div class="sp" style="min-width:160px"><div class="b">${compDef(c).name}${c.shiny ? ' ✨' : ''}</div><div class="xs mut">${compDef(c).tag}・${c.kind === 'zoo' ? c.stage + ' 年級形態' : '傳說'}</div>${starStr(compStars(c).star)}<div style="margin-top:6px">${expBar(c)}</div><div class="xs" style="margin-top:4px">被動：${compDef(c).pas}</div><div class="xs mut" style="margin-top:4px" title="對戰開放後生效">${elemChip(c)} 戰力 ${statLine(c)}</div></div></div></div>` : ''}
+  ${c ? `<div class="card"><h3>${ic('paw')}主戰夥伴</h3><div class="row"><div ${hasPassive(st, 'o_frame') ? 'style="padding:6px;border-radius:20px;border:2px solid var(--amber);box-shadow:0 0 18px rgba(251,191,36,.5)"' : ''}>${petBox(c)}</div><div class="sp" style="min-width:160px"><div class="b">${compDef(c).name}${c.shiny ? ' ✨' : ''}</div><div class="xs mut">${compDef(c).tag}・${c.kind === 'zoo' ? c.stage + ' 年級形態' : '傳說'}</div>${starC(c)}<div style="margin-top:6px">${expBar(c)}</div><div class="xs" style="margin-top:4px">被動：${compDef(c).pas}</div><div class="xs mut" style="margin-top:4px" title="對戰開放後生效">${elemChip(c)} 戰力 ${statLine(c)}</div></div></div></div>` : ''}
   ${g ? `<div class="card"><h3>🏰 ${esc(g.name)}・小組公用資源庫</h3><div class="row"><div class="coin sp"><div class="xs mut">公庫礦石</div><div class="n ore">${gOre(g.id)}</div></div><div class="sp sm">${groupHasTower(g.id) ? `<span class="chip e">💎 水晶塔已建造（團隊獎勵 ${Math.round(settings().towerRate * 100)}%）</span>` : `<span class="chip">尚未建造水晶塔（${shopItem('o_tower')?.price ?? 30} 礦石）</span>`}${groupLeader(g) ? `<span class="chip a" style="margin-left:6px">⭐ 組長：${esc(groupLeader(g).name)}${groupLeader(g).id === st.id ? '（你）' : ''}</span>` : ''}<div class="xs mut" style="margin-top:6px">全組成員完成同一任務，公庫就會獲得團隊獎勵。</div></div></div>
   ${tasks.map(t => { const sl = slotOf(t), p = teamProgress(sl, g.id); return `<div style="margin-top:8px"><div class="row xs"><span>${esc(slotLabel(sl))}</span><span class="sp"></span><span class="${p.trig ? 'pos' : 'mut'}">${p.done}/${p.total}${p.leave ? `（${p.leave} 人請假）` : ''}${p.trig ? ' ✓ 已觸發' : ''}</span></div><div class="bar"><i style="width:${p.total ? p.done / p.total * 100 : 0}%"></i></div></div>`; }).join('')}</div>` : `<div class="card mut sm">你還沒有加入小組，請老師幫你分組。</div>`}
   <div class="card"><h3>${ic('pick')}礦石來源統計</h3><div class="row">${oreBySource(st.id).map(([n, v]) => `<span class="chip ${v ? 'a' : ''}">${n} ${v}</span>`).join('')}</div>
@@ -2016,7 +2020,7 @@ VIEWS.student.pets = st => {
   const comps = st.companions || [], full = comps.length >= MAX_COMP;
   return `<div class="card"><h3>${ic('paw')}夥伴圖鑑 <span class="chip">${comps.length}/${MAX_COMP}</span></h3><div class="xs mut" style="margin-bottom:6px">五行（對戰開放後生效）：相生 🌿木→🔥火→⛰️土→⚔️金→🌊水→木；相剋 木剋土、土剋水、水剋火、火剋金、金剋木。</div><div class="mut xs" style="margin-bottom:8px">一次只有 1 隻「主戰夥伴」出戰，所有 EXP 100% 灌注給牠。EXP 只增不減，花費礦石或金幣不會降等。</div>
   <div class="grid g2">${comps.map(c => { const d = compDef(c), s = compStars(c), ev = canEvolve(st, c), sh = canShiny(st, c); const isA = st.activeId === c.id;
-    return `<div class="compc ${isA ? 'act' : ''}">${petBox(c)}<div class="b">${d.name}${c.shiny ? ' ✨' : ''}</div><div class="xs mut">${d.tag}${c.kind === 'zoo' ? '・' + c.stage + ' 年級' : ''}</div>${starStr(s.star)}<div style="text-align:left">${expBar(c)}</div><div class="xs">被動：${d.pas}</div><div class="xs mut">${elemChip(c)} 戰力 ${statLine(c)}</div>${c.kind === 'zoo' ? `<div class="xs mut">戰技：${BATTLE[c.line].skill}</div>` : ''}
+    return `<div class="compc ${isA ? 'act' : ''} ${c.shiny ? 'gold' : ''}">${petBox(c)}<div class="b">${d.name}${c.shiny ? ' ✨' : ''}</div>${c.shiny ? `<div class="xs" style="color:#fbbf24">閃光・${d.name}${c.shinyAt ? '（' + new Date(c.shinyAt).toISOString().slice(0, 10) + ' 覺醒）' : ''}</div>` : ''}<div class="xs mut">${d.tag}${c.kind === 'zoo' ? '・' + c.stage + ' 年級' : ''}</div>${starC(c)}<div style="text-align:left">${expBar(c)}</div><div class="xs">被動：${d.pas}</div><div class="xs mut">${elemChip(c)} 戰力 ${statLine(c)}</div>${c.kind === 'zoo' ? `<div class="xs mut">戰技：${BATTLE[c.line].skill}</div>` : ''}
     <div class="row" style="justify-content:center;margin-top:8px">${isA ? '<span class="chip a">⚔️ 出戰中</span>' : `<button class="btn sm" data-act="setActive" data-a="${c.id}">輪換出戰</button>`}
     ${c.kind === 'zoo' && c.stage < 9 ? `<button class="btn sm ${ev ? '' : ''}" data-act="doEvolve" data-a="${c.id}" ${ev ? 'disabled' : ''}>${cx('dna')} 進化（${evolveCost(c).ore}${cx('ore')}+${evolveCost(c).gold}${cx('coin')}）</button>` : ''}
     ${midBtn(st, c)}${!c.shiny ? `<button class="btn sm" data-act="doShiny" data-a="${c.id}" ${sh ? 'disabled' : ''}>✨ 閃光覺醒（${PRICE.shiny.ore}${cx('ore')}+${PRICE.shiny.gold}${cx('coin')}）</button>` : ''}</div>
@@ -2222,7 +2226,7 @@ function battleStats(sid) {
 }
 function mkFighter(c, name, star) {
   const cc = star ? { ...c, _star: star } : c, s = compStats(cc);
-  return { name, em: compDef(c).em, art: compArt(c), elem: compElem(c), line: c.kind === 'zoo' ? c.line : '', zid: c.kind === 'zodiac' ? c.zid : '', hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd, streak: 0, shield: false, timeCut: 0, retryUsed: false };
+  return { name, sh: !!c.shiny, em: compDef(c).em, art: compArt(c), elem: compElem(c), line: c.kind === 'zoo' ? c.line : '', zid: c.kind === 'zodiac' ? c.zid : '', hp: s.hp, max: s.hp, atk: s.atk, def: s.def, spd: s.spd, streak: 0, shield: false, timeCut: 0, retryUsed: false };
 }
 function balanceFighters(a, b, capPct = .15) {   // 公平化：任一屬性差距不超過 capPct（競技場對決 5%）
   ['hp', 'atk', 'def', 'spd'].forEach(k => { const cap = Math.round(Math.min(a[k], b[k]) * (1 + capPct)); if (a[k] > cap) a[k] = cap; if (b[k] > cap) b[k] = cap; });
@@ -3140,7 +3144,7 @@ FX.whiff = (A, D) => {   // Miss：揮空——淡灰風痕掠過對手上方，
 };
 FX.play = (L, S) => {
   if (!FX.on() || !L || !L.dmg || !S.f) return;
-  const fl = S.f, el = i => fl[i] && fl[i].elem || '金', col = i => (ELEM[el(i)] || ELEM['金']).c, big = L.sp === 's' || L.sp === 'f', blocked = !!L.blocked && L.mode !== 'dual';
+  const fl = S.f, el = i => fl[i] && fl[i].elem || '金', col = i => fl[i] && fl[i].sh ? '#fde047' : (ELEM[el(i)] || ELEM['金']).c, big = L.sp === 's' || L.sp === 'f', blocked = !!L.blocked && L.mode !== 'dual';
   const hits = L.mode === 'dual' ? [[0, 1, L.dmg[1]], [1, 0, L.dmg[0]]] : [[L.att, 1 - L.att, L.dmg[1 - L.att]]];
   hits.forEach(([a, d, dmg]) => {
     const A = FX.pt(a), D = FX.pt(d); if (!A || !D) return;
@@ -3183,7 +3187,7 @@ ACT.fxTog = () => { try { localStorage.setItem(FX.KEY, FX.on() ? '0' : '1'); } c
 function arFighterBox(m, S, i, me, col, nm, flip) {
   const low = S.R && S.R.e[i] > 0 && S.R.e[i] < 25; if (low) col = 'var(--red)';
   const f = S.f && S.f[i], R = S.R || duelNewRound(), side = S.sides ? S.sides[i] : '';
-  const em = `<div style="font-size:56px;line-height:1.1;min-height:80px;display:flex;align-items:flex-end;justify-content:center"><span data-face="${i}" style="display:inline-block;${flip ? 'transform:scaleX(-1)' : ''}">${f ? (f.mates ? f.mates.map((x, k) => `<span style="opacity:${f.cur === k ? 1 : .55};display:inline-block">${artImg(x.art, x.em, f.cur === k ? 64 : 48)}</span>`).join('') : artImg(f.art, f.em, 80)) : '❔'}</span></div>`;
+  const em = `<div style="font-size:56px;line-height:1.1;min-height:80px;display:flex;align-items:flex-end;justify-content:center"><span data-face="${i}" style="display:inline-block;${flip ? 'transform:scaleX(-1)' : ''}">${f ? (f.mates ? f.mates.map((x, k) => `<span style="opacity:${f.cur === k ? 1 : .55};display:inline-block">${artImg(x.art, x.em, f.cur === k ? 64 : 48)}</span>`).join('') : artImg(f.art, f.em, 80)).replace('class="pimg"', f.sh ? 'class="pimg shinyIn"' : 'class="pimg"').replace('style="height:', f.sh ? 'style="filter:drop-shadow(0 0 10px #fbbf24);height:' : 'style="height:') : '❔'}</span></div>`;
   return `<div data-fx="${i}" style="text-align:center;flex:1;min-width:0"><div class="xs mut">${side ? arSideTxt(side) : ''}${me === i ? '（你）' : ''}</div>${em}<div class="b" style="overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div class="xs">⚡ 能量 ${arE(R.e[i])}%</div><div class="bar" style="height:12px;${flip ? 'transform:scaleX(-1)' : ''}${low ? ';animation:glow .7s infinite' : ''}"><i style="width:${Math.max(0, R.e[i])}%;background:${col}"></i></div><div class="xs mut" style="margin-top:3px">🔥 必殺 ${Math.floor(R.c[i])}%</div><div class="bar" style="height:6px;${flip ? 'transform:scaleX(-1)' : ''}"><i style="width:${Math.min(100, R.c[i])}%;background:var(--amber)"></i></div></div>`;
 }
 function arEndCap(m, S, me, nm) {   // 勝負字幕：直接蓋在戰場上
