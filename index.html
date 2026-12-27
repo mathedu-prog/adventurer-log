@@ -5367,19 +5367,23 @@ function exList(st) {
     (ex.length ? ex.map(rowOf).join('') : '<div class="mut sm" style="margin-top:8px">目前老師還沒有開放段考卷。</div>') + `</div>` +
     (mk.length ? `<div class="card"><h3>${ic('pen')}模擬考檢討</h3><div class="mut sm">做法和段考訂正一樣，但模擬考只給夥伴 EXP，不給礦石，也不佔段考訂正的名額。</div>${mk.map(rowOf).join('')}</div>` : '');
 }
-ACT.exOpen = el => { const e = exOf(el.dataset.a), st = meSt(), w = e && exWorkOf(e.id, st.id); UI.ex = { id: e.id, use: 'wrong', mk: {}, wself: {}, stage: w ? 'review' : 'mark', cur: null, seen: {}, until: {}, vr: {}, w: w ? JSON.parse(JSON.stringify(w)) : null, res: null }; render(); window.scrollTo(0, 0); };
+ACT.exOpen = el => { const e = exOf(el.dataset.a), st = meSt(), w = e && exWorkOf(e.id, st.id); UI.ex = { id: e.id, use: 'wrong', mk: {}, wself: {}, stage: w ? 'review' : 'mark', cur: null, seen: {}, until: {}, vr: {}, w: w ? exNorm(JSON.parse(JSON.stringify(w))) : null, res: null }; render(); window.scrollTo(0, 0); };
 ACT.exBack = () => { UI.ex = null; render(); };
-const exWrong = X => { const e = exOf(X.id); return (e.mc || []).filter(n => X.use === 'wrong' ? X.mk[n] : !X.mk[n]); };
-ACT.exUse = el => { const X = UI.ex, e = exOf(X.id); if (el.dataset.a === X.use) return; const nm = {}; (e.mc || []).forEach(n => { if (!X.mk[n]) nm[n] = 1; }); X.mk = nm; X.use = el.dataset.a; render(); };
+const exAll = e => (e.mc || []).concat(e.fill || []).map(String);
+const exLab = n => /^\d+$/.test(String(n)) ? `第 ${n} 題` : String(n);
+const exNorm = w => { if (w && w.wrong) w.wrong = w.wrong.map(String); return w; };
+const exWrong = X => { const e = exOf(X.id); return exAll(e).filter(n => X.use === 'wrong' ? X.mk[n] : !X.mk[n]); };
+ACT.exUse = el => { const X = UI.ex, e = exOf(X.id); if (el.dataset.a === X.use) return; const nm = {}; exAll(e).forEach(n => { if (!X.mk[n]) nm[n] = 1; }); X.mk = nm; X.use = el.dataset.a; render(); };
 ACT.exMk = el => { const X = UI.ex, n = el.dataset.a; if (X.mk[n]) delete X.mk[n]; else X.mk[n] = 1; render(); };
 ACT.exWs = el => { const X = UI.ex, n = el.dataset.a, v = el.dataset.b; if (X.wself[n] === v) delete X.wself[n]; else X.wself[n] = v; render(); };
 ACT.exClear = () => { UI.ex.mk = {}; UI.ex.wself = {}; render(); };
-async function exCall(data) { const j = await call('POST', 'exam', { examId: UI.ex.id, ...data }); if (j && j.work) UI.ex.w = j.work; return j; }
+async function exCall(data) { const j = await call('POST', 'exam', { examId: UI.ex.id, ...data }); if (j && j.work) UI.ex.w = exNorm(j.work); return j; }
 ACT.exStart = async () => { const X = UI.ex; if (X.busy) return; X.busy = { n: 0 }; render(); try { await exCall({ op: 'mark', wrong: exWrong(X), wself: X.wself }); X.stage = 'review'; X.cur = null; render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 ACT.exToMark = () => { const X = UI.ex, w = X.w; if (w && w.status === 'open') { X.use = 'wrong'; X.mk = {}; (w.wrong || []).forEach(n => X.mk[n] = 1); X.wself = { ...(w.wself || {}) }; } X.stage = 'mark'; render(); };
-ACT.exRv = el => { UI.ex.cur = Number(el.dataset.a); render(); window.scrollTo(0, 0); };
+ACT.exRv = el => { UI.ex.cur = String(el.dataset.a); render(); window.scrollTo(0, 0); };
 ACT.exSeen = el => { UI.ex.seen[el.dataset.a] = 1; render(); };
-ACT.exPick = async el => { const X = UI.ex, n = Number(el.dataset.a); if (X.busy) return; X.busy = { n, pick: Number(el.dataset.b) }; render(); try { const j = await exCall({ op: 'var', n, pick: Number(el.dataset.b) }); X.vr[n] = { correct: j.correct, why: j.why || [], pick: Number(el.dataset.b) }; if (!j.correct) { X.until[n] = Date.now() + 6000; setTimeout(render, 6100); } render(); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
+ACT.exPick = async el => { const X = UI.ex, n = String(el.dataset.a); if (X.busy) return; X.busy = { n, pick: Number(el.dataset.b) }; render(); try { const j = await exCall({ op: 'var', n, pick: Number(el.dataset.b) }); X.vr[n] = { correct: j.correct, why: j.why || [], pick: Number(el.dataset.b) }; if (!j.correct) { X.until[n] = Date.now() + 6000; setTimeout(render, 6100); } render(); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
+ACT.exFill = async el => { const X = UI.ex, n = String(el.dataset.a), inp = document.getElementById('exf'), text = inp ? inp.value.trim() : ''; if (X.busy) return; if (!text) return toast('請先輸入答案', 'err'); X.busy = { n, text }; render(); try { const j = await exCall({ op: 'var', n, text }); X.vr[n] = { correct: j.correct, why: j.why || [], pick: -1 }; if (!j.correct) { X.until[n] = Date.now() + 6000; setTimeout(render, 6100); } } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 ACT.exRetry = el => { const X = UI.ex; if (Date.now() < (X.until[el.dataset.a] || 0)) return; X.vr[el.dataset.a] = null; render(); };
 ACT.exSubmit = async () => { const X = UI.ex; if (X.busy) return; X.busy = { n: 0 }; render(); try { const j = await exCall({ op: 'submit' }); X.res = j; await pullNow(true); render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 function exRun(st) {
@@ -5394,41 +5398,44 @@ function exRun(st) {
   if (w && w.status === 'waive') return back + `<div class="card"><h3>滿分免訂正</h3><div class="mut sm">你登記選擇題全對，等老師確認成績後會發放獎勵。</div></div>`;
   if (e.closed) return back + `<div class="card"><div class="mut">這份段考訂正已經截止。</div></div>`;
   if (X.stage === 'mark') {
-    const wr = exWrong(X), right = (e.mc || []).length - wr.length, un = {};
+    const wr = exWrong(X), right = exAll(e).length - wr.length, un = {};
     wr.forEach(n => { const q = exQ(e.id, n); if (q) un[q.unit] = (un[q.unit] || 0) + 1; });
-    return back + steps(1) + `<div class="card"><h3>拿出考卷，點你的題號</h3><div class="mut sm">選擇題請挑比較少的那種勾，再點一次可取消。</div><div class="row" style="margin:8px 0"><button class="btn sm ${X.use === 'wrong' ? 'pri' : ''}" data-act="exUse" data-a="wrong">我勾「錯題」</button><button class="btn sm ${X.use === 'right' ? 'pri' : ''}" data-act="exUse" data-a="right">我勾「對題」</button></div>
-      <div class="exg">${(e.mc || []).map(n => `<button class="${X.mk[n] ? (X.use === 'wrong' ? 'ng' : 'ok') : ''}" data-act="exMk" data-a="${n}">${n}</button>`).join('')}</div>
+    return back + steps(1) + `<div class="card"><h3>拿出考卷，點你的題號</h3><div class="mut sm">選擇題和填充題請挑比較少的那種勾，再點一次可取消。</div><div class="row" style="margin:8px 0"><button class="btn sm ${X.use === 'wrong' ? 'pri' : ''}" data-act="exUse" data-a="wrong">我勾「錯題」</button><button class="btn sm ${X.use === 'right' ? 'pri' : ''}" data-act="exUse" data-a="right">我勾「對題」</button></div>
+      <div class="exg">${(e.mc || []).map(n => `<button class="${X.mk[n] ? (X.use === 'wrong' ? 'ng' : 'ok') : ''}" data-act="exMk" data-a="${n}">${n}</button>`).join('')}</div>${(e.fill || []).length ? `<div class="sm"><b>填充題</b></div><div class="exg">${e.fill.map(n => `<button class="${X.mk[n] ? (X.use === 'wrong' ? 'ng' : 'ok') : ''}" data-act="exMk" data-a="${n}">${esc(n)}</button>`).join('')}</div>` : ''}
       ${(e.wq || []).length ? `<div class="sm" style="margin-top:6px"><b>非選擇題</b>（只記錄，不出類題）</div>${e.wq.map(n => `<div class="row" style="margin:4px 0"><span style="width:44px">${esc(n)}</span><button class="btn sm ${X.wself[n] === 'r' ? 'pri' : ''}" data-act="exWs" data-a="${esc(n)}" data-b="r">我寫對</button><button class="btn sm ${X.wself[n] === 'w' ? 'pri' : ''}" data-act="exWs" data-a="${esc(n)}" data-b="w">我寫錯</button></div>`).join('')}` : ''}</div>
-      <div class="card"><div class="row"><div class="sp"><b>${right}</b><div class="xs mut">選擇題答對</div></div><div class="sp"><b>${wr.length}</b><div class="xs mut">選擇題要檢討</div></div></div>
+      <div class="card"><div class="row"><div class="sp"><b>${right}</b><div class="xs mut">答對題數</div></div><div class="sp"><b>${wr.length}</b><div class="xs mut">要檢討</div></div></div>
       ${Object.keys(un).length ? `<div class="sm" style="margin-top:8px"><b>要補的單元（錯最多的在最上面）</b></div>${Object.keys(un).sort((a, b) => un[b] - un[a]).map(k => `<div class="row xs" style="padding:3px 0"><span class="sp">${esc(k)}</span><b>${un[k]} 題</b></div>`).join('')}` : ''}
       <div class="row" style="margin-top:10px"><button class="btn pri" data-act="exStart">${X.busy ? '送出中…' : wr.length ? `開始檢討這 ${wr.length} 題` : '全部答對，送出登記'}</button><button class="btn sm" data-act="exClear">全部清除</button></div></div>`;
   }
   if (!w) { X.stage = 'mark'; return exRun(st); }
   const wl = w.wrong || [], vp = w.vp || {}, done = wl.filter(n => vp[n] && vp[n].ok).length, cr = wl.length ? wl.reduce((a, n) => a + exCredit(vp[n]), 0) / wl.length : 1;
-  if (!wl.length) return back + steps(2) + `<div class="card"><h3>選擇題全對</h3><div class="mut sm">這次選擇題免訂正。按下送出，等老師確認後發放獎勵。</div><div class="row" style="margin-top:8px"><button class="btn pri" data-act="exSubmit">送出</button><button class="btn sm" data-act="exToMark">回到登記</button></div></div>`;
+  if (!wl.length) return back + steps(2) + `<div class="card"><h3>全部答對</h3><div class="mut sm">這次免訂正。按下送出，等老師確認後發放獎勵。</div><div class="row" style="margin-top:8px"><button class="btn pri" data-act="exSubmit">送出</button><button class="btn sm" data-act="exToMark">回到登記</button></div></div>`;
   if (X.cur == null || !wl.includes(X.cur)) X.cur = wl.find(n => !(vp[n] && vp[n].ok)) ?? wl[0];
   const n = X.cur, q = exQ(e.id, n), p = vp[n] || {}, vr = (X.vr || {})[n];
   let h = back + steps(2) + `<div class="exg">${wl.map(k => `<button class="${vp[k] && vp[k].ok ? 'ok' : ''} ${k === n ? 'cur' : ''}" data-act="exRv" data-a="${k}">${k}</button>`).join('')}</div>`;
   h += `<div class="card"><div class="row"><b class="sp">已通過 ${done} / ${wl.length} 題・完成度 ${Math.round(cr * 100)}%</b></div><div class="xs mut" style="margin-top:4px">完成度看「第一次就答對」：第 1 次答對算 1 分，第 2 次 0.5 分，第 3 次以後不計分。重選時選項順序會重排。</div></div>`;
   if (q) {
-    h += `<div class="card"><div class="xs mut">② 先讀題目與詳解，看懂自己錯在哪裡</div><h3>第 ${n} 題 <span class="chip">${esc(q.unit || '')}</span></h3><div>${mx(q.stem)}</div>${q.extra ? `<div>${mx(q.extra)}</div>` : ''}${exFig(q.fig)}
-      ${(q.opts || []).map((t, i) => `<div class="exo ${i === q.ans ? 'right' : ''}" style="cursor:default"><b>(${'ABCD'[i]})</b> ${mx(t)}</div>`).join('')}
+    h += `<div class="card"><div class="xs mut">② 先讀題目與詳解，看懂自己錯在哪裡</div><h3>${exLab(n)} <span class="chip">${esc(q.unit || '')}</span></h3><div>${mx(q.stem)}</div>${q.extra ? `<div>${mx(q.extra)}</div>` : ''}${exFig(q.fig)}
+      ${q.type === 'fill' ? `<div class="exo right" style="cursor:default"><b>正確答案：</b>${mx(q.ansText)}</div>` : (q.opts || []).map((t, i) => `<div class="exo ${i === q.ans ? 'right' : ''}" style="cursor:default"><b>(${'ABCD'[i]})</b> ${mx(t)}</div>`).join('')}
       <div class="sm" style="margin-top:8px"><b>詳解</b></div><ol class="sm" style="margin:4px 0 0 18px">${(q.steps || []).map(t => `<li>${mx(t)}</li>`).join('')}</ol>${q.pit ? `<div class="sm" style="margin-top:8px;padding:8px;border-left:3px solid #ef4444"><b>常見錯誤：</b>${mx(q.pit)}</div>` : ''}`;
     if (!X.seen[n] && !p.ok && !p.tries) h += `<div class="row" style="margin-top:12px"><button class="btn pri" data-act="exSeen" data-a="${n}">我看懂了，挑戰類題 ›</button></div>`;
     else {
       const ord = exPerm(n, p.tries || 0), cool = Date.now() < (X.until[n] || 0);
       h += `<hr style="border:0;border-top:1px dashed var(--bd);margin:14px 0"><div class="xs mut">③ 類題：換個數字再試一次</div><div style="margin-top:6px">${mx(q.vstem)}</div>${q.vextra ? `<div>${mx(q.vextra)}</div>` : ''}${exFig(q.vfig)}`;
-      if (p.ok) h += ord.map((i, k) => `<div class="exo ${vr && vr.correct && i === vr.pick ? 'right' : ''}" style="cursor:default"><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</div>`).join('');
+      if (q.type === 'fill') {
+        if (p.ok) h += '<div class="exo right" style="cursor:default">✔ 已答對</div>';
+        else h += `<div class="row" style="margin-top:8px"><input id="exf" type="text" inputmode="text" autocomplete="off" maxlength="60" placeholder="輸入你的答案（分數可寫 1/2 或 0.5）" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit" ${X.busy || (vr && !vr.correct) ? 'disabled' : ''}><button class="btn pri" data-act="exFill" data-a="${n}" ${X.busy || vr ? 'disabled' : ''}>${X.busy && X.busy.n === n ? '判分中…' : '送出'}</button></div>`;
+      } else if (p.ok) h += ord.map((i, k) => `<div class="exo ${vr && vr.correct && i === vr.pick ? 'right' : ''}" style="cursor:default"><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</div>`).join('');
       else h += ord.map((i, k) => `<button class="exo ${X.busy && X.busy.n === n && X.busy.pick === i ? 'sel' : ''}" data-act="exPick" data-a="${n}" data-b="${i}" ${vr || X.busy ? 'disabled' : ''}><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</button>`).join('');
       if (X.busy && X.busy.n === n) h += '<div class="sm" style="margin:8px 0;color:var(--amber,#f59e0b)">判分中…</div>';
       if (p.ok) h += `<div style="margin:8px 0;color:#22c55e"><b>答對了！</b>${p.tries > 1 ? `（第 ${p.tries} 次）` : ''}</div>${(vr && vr.why && vr.why.length) ? `<div class="sm"><b>類題解析</b><ol style="margin:4px 0 0 18px">${vr.why.map(t => `<li>${mx(t)}</li>`).join('')}</ol></div>` : ''}`;
-      else if (vr && !vr.correct) h += `<div style="margin:8px 0;color:#ef4444"><b>還不對</b>，回到上面的詳解再看一次，然後重選。</div>${cool ? '<button class="btn sm" disabled>先重看詳解，幾秒後可重選</button>' : `<button class="btn sm" data-act="exRetry" data-a="${n}">重選</button>`}`;
+      else if (vr && !vr.correct) h += `<div style="margin:8px 0;color:#ef4444"><b>還不對</b>，回到上面的詳解再看一次，然後再試。</div>${cool ? '<button class="btn sm" disabled>先重看詳解，幾秒後可重選</button>' : `<button class="btn sm" data-act="exRetry" data-a="${n}">重選</button>`}`;
     }
     h += `</div>`;
   }
   const next = wl.find(k => k !== n && !(vp[k] && vp[k].ok));
   if (p.ok && next) h += `<div class="row" style="margin-top:10px"><button class="btn pri" data-act="exRv" data-a="${next}">下一題錯題 ›</button></div>`;
-  if (done === wl.length) h += `<div class="card"><h3>選擇題錯題全部通過！</h3><div class="mut sm">按下送出，系統會依完成度（${Math.round(cr * 100)}%）自動發放礦石與夥伴 EXP。</div><button class="btn pri" data-act="exSubmit" style="margin-top:8px">${X.busy ? '送出中…' : '送出訂正'}</button></div>`;
+  if (done === wl.length) h += `<div class="card"><h3>錯題全部通過！</h3><div class="mut sm">按下送出，系統會依完成度（${Math.round(cr * 100)}%）自動發放礦石與夥伴 EXP。</div><button class="btn pri" data-act="exSubmit" style="margin-top:8px">${X.busy ? '送出中…' : '送出訂正'}</button></div>`;
   const wq = (w.wself || {}), wwl = Object.keys(wq).filter(k => wq[k] === 'w');
   if (wwl.length) h += `<div class="card"><h3>非選擇題參考解答</h3>${wwl.map(k => { const r = exQ(e.id, k); return r ? `<details><summary>${esc(k)}　${esc(r.unit || '')}</summary><div style="margin-top:6px">${mx(r.stem)}</div>${exFig(r.fig)}<ol class="sm" style="margin:4px 0 0 18px">${(r.steps || []).map(t => `<li>${mx(t)}</li>`).join('')}</ol></details>` : ''; }).join('')}</div>`;
   h += `<div class="row" style="margin-top:10px"><button class="btn sm" data-act="exToMark">‹ 回到登記</button></div>`;
@@ -5437,10 +5444,13 @@ function exRun(st) {
 VIEWS.student.log = st => UI.ex ? `<div class="exq">${exRun(st)}</div>` : _logS(st) + exList(st);
 
 /* ---------- 老師：段考卷匯入與管理 ---------- */
-const EX_SAMPLE = '{"title":"七年級上學期第一次段考","term":1,\n "mc":[{"n":1,"unit":"1-1 負數","stem":"題幹（分數寫成 {1|2}）","extra":"","fig":"","opts":["A","B","C","D"],"ans":0,"steps":["步驟1","步驟2"],"pit":"常見錯誤",\n  "var":{"stem":"類題","opts":["A","B","C","D"],"ans":2,"why":["解析1"],"fig":""}}],\n "wq":[{"n":"非1","unit":"單元","stem":"題幹","steps":["參考解答"]}]}';
+const EX_SAMPLE = '{"title":"七年級上學期第一次段考","term":1,\n "mc":[{"n":1,"unit":"1-1 負數","stem":"題幹（分數寫成 {1|2}）","extra":"","fig":"","opts":["A","B","C","D"],"ans":0,"steps":["步驟1","步驟2"],"pit":"常見錯誤",\n  "var":{"stem":"類題","opts":["A","B","C","D"],"ans":2,"why":["解析1"],"fig":""}}],\n "fill":[{"n":"填1","unit":"單元","stem":"填充題題幹","ans":"3/2","steps":["步驟"],"var":{"stem":"類題","accept":["5/2","2.5"],"why":["解析"]}}],\n "wq":[{"n":"非1","unit":"單元","stem":"題幹","steps":["參考解答"]}]}';
 function exParse(txt) {
-  const o = JSON.parse(txt); if (!o || !Array.isArray(o.mc)) throw new Error('缺少 mc（選擇題陣列）');
+  const o = JSON.parse(txt); if (!o || !Array.isArray(o.mc)) throw new Error('缺少 mc（選擇題陣列，沒有選擇題請給空陣列 []）');
   const bad = [], seen = new Set();
+  (o.fill || []).forEach((q, i) => { const k = `填充題第 ${i + 1} 筆`; const id = String(q.n == null ? '' : q.n); if (!id || seen.has(id) || /^\d+$/.test(id)) bad.push(k + '：題號 n 要是不重複的文字（例如 "填1"，不能是純數字）'); seen.add(id);
+    if (!q.stem) bad.push(k + '：缺 stem'); if (!(Array.isArray(q.ans) ? q.ans.length : q.ans)) bad.push(k + '：缺官方答案 ans');
+    const v = q.var; if (!v || !v.stem || !Array.isArray(v.accept) || !v.accept.length) bad.push(k + '：類題 var 不完整（stem／accept 可接受答案陣列）'); });
   o.mc.forEach((q, i) => { const k = `選擇題第 ${i + 1} 筆`; if (!Number.isInteger(q.n) || seen.has(q.n)) bad.push(k + '：題號 n 要是不重複的整數'); seen.add(q.n);
     if (!q.stem) bad.push(k + '：缺 stem'); if (!Array.isArray(q.opts) || q.opts.length !== 4) bad.push(k + '：opts 需 4 個'); if (!(q.ans >= 0 && q.ans <= 3)) bad.push(k + '：ans 需 0~3');
     const v = q.var; if (!v || !v.stem || !Array.isArray(v.opts) || v.opts.length !== 4 || !(v.ans >= 0 && v.ans <= 3)) bad.push(k + '：類題 var 不完整（stem／4 個 opts／ans）'); });
@@ -5456,12 +5466,15 @@ async function exImport() {
   const classIds = gradeClasses(g).map(c => c.id); if (!classIds.length) return toast(g + ' 年級沒有班級', 'err');
   run(() => {
     const id = 'EX_' + uid('e').slice(2), title = o.title || (mock ? `${g} 年級模擬考` : `${g} 年級第 ${r} 次段考`);
-    DB.exams.push(touch({ id, title, grade: g, term: int(o.term) || DB.meta.term || 1, round: mock ? 0 : r, kind: mock ? 'mock' : 'exam', taskId: task.id, classIds, mc: o.mc.map(q => q.n).sort((a, b) => a - b), wq: (o.wq || []).map(q => String(q.n)), draft: false, closed: false }));
+    DB.exams.push(touch({ id, title, grade: g, term: int(o.term) || DB.meta.term || 1, round: mock ? 0 : r, kind: mock ? 'mock' : 'exam', taskId: task.id, classIds, mc: o.mc.map(q => q.n).sort((a, b) => a - b), fill: (o.fill || []).map(q => String(q.n)), wq: (o.wq || []).map(q => String(q.n)), draft: false, closed: false }));
     o.mc.forEach(q => { const k = id + '.' + q.n, v = q.var;
       DB.examQs.push(touch({ id: k, examId: id, classIds, n: q.n, unit: q.unit || '', stem: q.stem, extra: q.extra || '', fig: q.fig || '', opts: q.opts, ans: q.ans, steps: q.steps || [], pit: q.pit || '', vstem: v.stem, vextra: v.extra || '', vfig: v.fig || '', vopts: v.opts }));
       DB.examKeys.push(touch({ id: k, examId: id, ans: v.ans, why: v.why || [] })); });
+    (o.fill || []).forEach(q => { const k = id + '.' + q.n, v = q.var, a = Array.isArray(q.ans) ? q.ans : [q.ans];
+      DB.examQs.push(touch({ id: k, examId: id, classIds, n: String(q.n), type: 'fill', unit: q.unit || '', stem: q.stem, extra: q.extra || '', fig: q.fig || '', ansText: a.join(' 或 '), steps: q.steps || [], pit: q.pit || '', vstem: v.stem, vextra: v.extra || '', vfig: v.fig || '' }));
+      DB.examKeys.push(touch({ id: k, examId: id, accept: v.accept.map(String), why: v.why || [] })); });
     (o.wq || []).forEach(q => DB.examQs.push(touch({ id: id + '.' + q.n, examId: id, classIds, n: String(q.n), nonmc: true, unit: q.unit || '', stem: q.stem || '', fig: q.fig || '', steps: q.steps || (q.ref ? [q.ref] : []) })));
-    audit('EXAM_IMPORT', `${title}（${o.mc.length} 題選擇題）`);
+    audit('EXAM_IMPORT', `${title}（${o.mc.length} 題選擇題、${(o.fill || []).length} 題填充題）`);
   }, '已匯入，學生可以在「學習任務」看到');
 }
 ACT.exImport = () => exImport();
@@ -5488,7 +5501,7 @@ function exStats(e) {
 const exAdminCard = () => {
   const L = (DB.exams || []).filter(e => !e.deleted).sort((a, b) => (b._u || 0) - (a._u || 0));
   const row = e => { const ws = (DB.examWork || []).filter(w => w.examId === e.id), dn = ws.filter(w => w.status === 'done').length, tot = DB.students.filter(s => !s.out && (e.classIds || []).includes(s.classId)).length;
-    return `<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="row"><div class="sp"><b>${esc(e.title)}</b> <span class="xs mut">${e.kind === 'mock' ? '模擬考（只給 EXP）・九年級' : e.grade + ' 年級・第 ' + e.round + ' 次'}・${(e.mc || []).length} 題選擇${e.closed ? '・已截止' : ''}</span><div class="xs mut">完成 ${dn} ／ 進行中 ${ws.length - dn} ／ 全班 ${tot} 人</div></div><button class="btn sm" data-act="exClose" data-a="${e.id}">${e.closed ? '重新開放' : '截止'}</button><button class="btn sm bad" data-act="exDel" data-a="${e.id}">刪除</button></div><details style="margin-top:6px"><summary class="sm">全班檢討分析</summary>${exStats(e)}</details></div>`; };
+    return `<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="row"><div class="sp"><b>${esc(e.title)}</b> <span class="xs mut">${e.kind === 'mock' ? '模擬考（只給 EXP）・九年級' : e.grade + ' 年級・第 ' + e.round + ' 次'}・${(e.mc || []).length} 題選擇${(e.fill || []).length ? '、' + e.fill.length + ' 題填充' : ''}${e.closed ? '・已截止' : ''}</span><div class="xs mut">完成 ${dn} ／ 進行中 ${ws.length - dn} ／ 全班 ${tot} 人</div></div><button class="btn sm" data-act="exClose" data-a="${e.id}">${e.closed ? '重新開放' : '截止'}</button><button class="btn sm bad" data-act="exDel" data-a="${e.id}">刪除</button></div><details style="margin-top:6px"><summary class="sm">全班檢討分析</summary>${exStats(e)}</details></div>`; };
   const wv = (DB.examWork || []).filter(w => w.status === 'waive' && exOf(w.examId) && studentById(w.studentId));
   return `<div class="card"><h3>${ic('pen')}段考訂正（學生線上檢討）</h3><div class="mut sm">匯入段考卷（含官方答案與每題類題）後，學生在「學習任務」登記錯題、看詳解、挑戰類題；系統依完成度自動發放礦石與夥伴 EXP（完整 5 礦石＋30 EXP；大部分 3＋18；約一半 2＋12；低於一半不發；每學期最多 ${examCap()} 張）。類題答案只放在後台，學生端看不到。</div><div class="row" style="margin:8px 0"><button class="btn pri" data-act="exImport">匯入段考卷</button></div>${L.map(row).join('') || '<div class="mut sm">還沒有匯入段考卷。</div>'}
   ${wv.length ? `<div class="sm" style="margin-top:10px"><b>等老師確認的滿分同學</b></div>${wv.map(w => { const s = studentById(w.studentId); return `<div class="row" style="padding:4px 0"><span class="sp">${esc(s.name)}（${s.seat} 號）— ${esc(exOf(w.examId).title)}</span><button class="btn sm pri" data-act="exWaive" data-a="${w.id}">確認滿分並發放</button></div>`; }).join('')}` : ''}</div>`;

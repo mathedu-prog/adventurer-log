@@ -605,24 +605,25 @@ function exam_(ctx, body) {
   if (ex.closed) throw err_('CLOSED', '這份段考訂正已經截止');
   const wid = 'EW_' + ex.id + '_' + sid;
   let w = examGet_(st, 'examWork', wid) || { id: wid, studentId: sid, classId: me.cid, examId: ex.id, term: ex.term || 1, status: 'open', wrong: [], wself: {}, vp: {}, _u: 0 };
-  const mcN = (ex.mc || []).map(Number);
+  const allIds = (ex.mc || []).concat(ex.fill || []).map(String); w.wrong = (w.wrong || []).map(String);
   const save = function () { w._u = now; roomPut_(st, 'examWork', wid, R, w); P_().setProperty('rev', String(R)); };
   if (w.status === 'done') return { ok: true, work: w, done: true };
   if (op === 'mark') {
-    const wr = (body.wrong || []).map(Number).filter(function (n, i, a) { return mcN.indexOf(n) >= 0 && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    const wr = (body.wrong || []).map(String).filter(function (n, i, a) { return allIds.indexOf(n) >= 0 && a.indexOf(n) === i; }).sort(function (a, b) { return allIds.indexOf(a) - allIds.indexOf(b); });
     const keep = {}; wr.forEach(function (n) { if (w.vp[n]) keep[n] = w.vp[n]; });
     w.wrong = wr; w.vp = keep; w.wself = {};
     (ex.wq || []).forEach(function (n) { const v = (body.wself || {})[n]; if (v === 'r' || v === 'w') w.wself[n] = v; });
     save(); return { ok: true, work: w };
   }
   if (op === 'var') {
-    const n = Number(body.n), pick = Number(body.pick);
+    const n = String(body.n), pick = Number(body.pick);
     if (w.wrong.indexOf(n) < 0) throw err_('BAD', '這題不在你的訂正清單裡');
     const k = examGet_(st, 'examKeys', ex.id + '.' + n); if (!k) throw err_('NF', '這題沒有類題答案');
     const p = w.vp[n] || { tries: 0, ok: false };
     if (p.ok) return { ok: true, correct: true, tries: p.tries, why: k.why || [], work: w };
-    if (!(pick >= 0 && pick < 4)) throw err_('BAD', '選項不合法');
-    p.tries++; p.ok = (pick === Number(k.ans)); w.vp[n] = p; save();
+    if (k.accept) { const tx = String(body.text == null ? '' : body.text).slice(0, 60); if (!tx.trim()) throw err_('BAD', '請先輸入答案'); p.tries++; p.ok = fillEq_(tx, k.accept); }
+    else { if (!(pick >= 0 && pick < 4)) throw err_('BAD', '選項不合法'); p.tries++; p.ok = (pick === Number(k.ans)); }
+     w.vp[n] = p; save();
     return { ok: true, correct: p.ok, tries: p.tries, why: p.ok ? (k.why || []) : [], work: w };
   }
   if (op === 'submit') {
@@ -647,4 +648,31 @@ function exam_(ctx, body) {
     return { ok: true, work: w, tier: tier, label: label, ore: ore, exp: w.exp, note: note };
   }
   throw err_('BAD', '未知的段考訂正操作');
+}
+
+/* 填充題判分：全形轉半形、去空白；數字（整數／小數／分數／帶分數）以數值比較；其餘以正規化字串比較（以逗號、頓號分隔的多答案不分順序） */
+function fillNorm_(s) {
+  s = String(s || '').replace(/[\uFF01-\uFF5E]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/\u3000/g, ' ')
+    .replace(/[−–—\u2212]/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/[，、]/g, ',').replace(/[。\.]+$/, '').replace(/\s+/g, '').toLowerCase();
+  s = s.replace(/^\{([^{}|]+)\|([^{}|]+)\}$/, '$1/$2');
+  return s;
+}
+function fillVal_(s) {
+  let m;
+  if ((m = /^([+-]?)(\d+)又(\d+)\/(\d+)$/.exec(s))) return (m[1] === '-' ? -1 : 1) * (Number(m[2]) + Number(m[3]) / Number(m[4]));
+  if ((m = /^([+-]?)(\d+)\/(\d+)$/.exec(s)) && Number(m[3]) !== 0) return (m[1] === '-' ? -1 : 1) * Number(m[2]) / Number(m[3]);
+  if (/^[+-]?\d+(\.\d+)?$/.test(s)) return Number(s);
+  return null;
+}
+function fillOne_(a, b) { const va = fillVal_(a), vb = fillVal_(b); return (va !== null && vb !== null) ? Math.abs(va - vb) < 1e-9 : a === b; }
+function fillEq_(input, accept) {
+  const x = fillNorm_(input); if (!x) return false;
+  return (accept || []).some(function (ac) {
+    const y = fillNorm_(ac);
+    if (y.indexOf(',') >= 0 || x.indexOf(',') >= 0) {
+      const A = x.split(',').filter(String), B = y.split(',').filter(String); if (A.length !== B.length) return false;
+      const used = {}; return A.every(function (a) { for (let i = 0; i < B.length; i++) { if (!used[i] && fillOne_(a, B[i])) { used[i] = 1; return true; } } return false; });
+    }
+    return fillOne_(x, y);
+  });
 }
