@@ -5103,7 +5103,7 @@ async function syncRun(mode, silent) {
     SYNC.err = ''; SYNC.last = now(); ok = true; persistSoon();
   } catch (e) { syncFail(e, silent); }
   SYNC.busy = false; updSyncLbl();
-  if (changed) { save({ noSync: true }); if (!typing()) render(); }
+  if (changed) { let sw = 0; try { if (SES && SES.role === 'teacher') sw = examTeamSweep(); } catch (e) { console.error(e); } save(sw ? {} : { noSync: true }); if (!typing()) render(); }
   if (ok && !silent) toast('已同步', 'ok');
   if (SYNC.again) { SYNC.again = false; schedulePush(); }
   return ok;
@@ -5464,10 +5464,27 @@ ACT.exImport = () => exImport();
 ACT.exClose = el => run(() => { const e = exOf(el.dataset.a); e.closed = !e.closed; touch(e); }, '已更新');
 ACT.exDel = async el => { const e = exOf(el.dataset.a); if (e && await confirmBox(`刪除「${esc(e.title)}」？學生就看不到了（已發放的獎勵不會收回）`, { cls: 'bad' })) run(() => { e.deleted = true; e.draft = true; touch(e); (DB.examQs || []).forEach(q => { if (q.examId === e.id && !q.deleted) { q.deleted = true; q.draft = true; touch(q); } }); }, '已刪除'); };
 ACT.exWaive = el => run(() => { const w = DB.examWork.find(x => x.id === el.dataset.a), e = w && exOf(w.examId); if (!w || !e) return; approveMine(w.studentId, e.taskId, 5, { note: '段考訂正滿分免訂正', exp: 30 }); w.status = 'done'; w.tier = 'waive'; w.label = '滿分免訂正'; w.ore = 5; w.exp = 30; touch(w); }, '已確認並發放');
+/* 自動核發的段考訂正不經過老師點名，這裡補上「小組全員完成」的團隊獎勵檢查（teamCheck 以 refKey 保證每組每任務只發一次） */
+function examTeamSweep() {
+  const before = DB.transactions.length;
+  const tids = [...new Set((DB.exams || []).filter(e => !e.deleted).map(e => e.taskId).filter(Boolean))];
+  tids.forEach(t => DB.groups.filter(g => !g.deleted && !g.archived).forEach(g => safe(() => teamCheck(t, g.id))));
+  return DB.transactions.length - before;
+}
+function exStats(e) {
+  const ws = (DB.examWork || []).filter(w => w.examId === e.id && (w.wrong || w.status)), n = ws.length;
+  if (!n) return '<div class="xs mut">還沒有學生登記。</div>';
+  const cnt = {}, un = {}, risky = [];
+  ws.forEach(w => { (w.wrong || []).forEach(k => { cnt[k] = (cnt[k] || 0) + 1; const q = exQ(e.id, k); if (q) un[q.unit] = (un[q.unit] || 0) + 1; });
+    const hard = Object.keys(w.vp || {}).filter(k => (w.vp[k].tries || 0) >= 3); if (hard.length) { const st = studentById(w.studentId); if (st) risky.push(`${st.seat} 號 ${esc(st.name)}（第 ${hard.join('、')} 題）`); } });
+  const bar = (label, v, tot) => `<div class="row xs" style="gap:8px;padding:2px 0"><span style="width:${label.length > 6 ? 150 : 44}px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span><div style="flex:1;height:8px;background:var(--bd);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(v / tot * 100)}%;background:${v / tot >= .5 ? '#ef4444' : v / tot >= .25 ? '#f59e0b' : '#38bdf8'}"></i></div><b style="width:64px;text-align:right">${v} 人 ${Math.round(v / tot * 100)}%</b></div>`;
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 8), ut = Object.keys(un).sort((a, b) => un[b] - un[a]).slice(0, 6);
+  return `<div class="xs mut">已登記 ${n} 人（以下以已登記人數為分母）</div><div class="sm" style="margin-top:6px"><b>最多人錯的題目</b></div>${top.map(k => bar('第 ' + k + ' 題', cnt[k], n)).join('')}<div class="sm" style="margin-top:6px"><b>要加強的單元（被錯次數）</b></div>${ut.map(k => bar(esc(k), un[k], Object.values(un).reduce((a, b) => a + b, 0))).join('')}${risky.length ? `<div class="sm" style="margin-top:6px"><b>類題第 3 次以後才答對（可能用猜的，建議面談）</b></div><div class="xs">${risky.join('；')}</div>` : ''}`;
+}
 const exAdminCard = () => {
   const L = (DB.exams || []).filter(e => !e.deleted).sort((a, b) => (b._u || 0) - (a._u || 0));
   const row = e => { const ws = (DB.examWork || []).filter(w => w.examId === e.id), dn = ws.filter(w => w.status === 'done').length, tot = DB.students.filter(s => !s.out && (e.classIds || []).includes(s.classId)).length;
-    return `<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="row"><div class="sp"><b>${esc(e.title)}</b> <span class="xs mut">${e.grade} 年級・第 ${e.round} 次・${(e.mc || []).length} 題選擇${e.closed ? '・已截止' : ''}</span><div class="xs mut">完成 ${dn} ／ 進行中 ${ws.length - dn} ／ 全班 ${tot} 人</div></div><button class="btn sm" data-act="exClose" data-a="${e.id}">${e.closed ? '重新開放' : '截止'}</button><button class="btn sm bad" data-act="exDel" data-a="${e.id}">刪除</button></div></div>`; };
+    return `<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="row"><div class="sp"><b>${esc(e.title)}</b> <span class="xs mut">${e.grade} 年級・第 ${e.round} 次・${(e.mc || []).length} 題選擇${e.closed ? '・已截止' : ''}</span><div class="xs mut">完成 ${dn} ／ 進行中 ${ws.length - dn} ／ 全班 ${tot} 人</div></div><button class="btn sm" data-act="exClose" data-a="${e.id}">${e.closed ? '重新開放' : '截止'}</button><button class="btn sm bad" data-act="exDel" data-a="${e.id}">刪除</button></div><details style="margin-top:6px"><summary class="sm">全班檢討分析</summary>${exStats(e)}</details></div>`; };
   const wv = (DB.examWork || []).filter(w => w.status === 'waive' && exOf(w.examId) && studentById(w.studentId));
   return `<div class="card"><h3>${ic('pen')}段考訂正（學生線上檢討）</h3><div class="mut sm">匯入段考卷（含官方答案與每題類題）後，學生在「學習任務」登記錯題、看詳解、挑戰類題；系統依完成度自動發放礦石與夥伴 EXP（完整 5 礦石＋30 EXP；大部分 3＋18；約一半 2＋12；低於一半不發；每學期最多 ${examCap()} 張）。類題答案只放在後台，學生端看不到。</div><div class="row" style="margin:8px 0"><button class="btn pri" data-act="exImport">匯入段考卷</button></div>${L.map(row).join('') || '<div class="mut sm">還沒有匯入段考卷。</div>'}
   ${wv.length ? `<div class="sm" style="margin-top:10px"><b>等老師確認的滿分同學</b></div>${wv.map(w => { const s = studentById(w.studentId); return `<div class="row" style="padding:4px 0"><span class="sp">${esc(s.name)}（${s.seat} 號）— ${esc(exOf(w.examId).title)}</span><button class="btn sm pri" data-act="exWaive" data-a="${w.id}">確認滿分並發放</button></div>`; }).join('')}` : ''}</div>`;
