@@ -159,7 +159,7 @@ details.rules{margin-top:8px;border:1px solid var(--bd);border-radius:10px;paddi
 
 .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 2px;font-size:.85em;line-height:1.2}.fr i{font-style:normal;padding:0 3px}.fr i:first-child{border-bottom:1px solid currentColor}
 .exg{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;margin:10px 0}.exg button{padding:10px 0;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit;cursor:pointer}.exg button.ng{background:#5b1d1d;border-color:#ef4444}.exg button.ok{background:#12391f;border-color:#22c55e}.exg button.cur{outline:2px solid var(--amber)}
-.exo{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit;cursor:pointer}.exo.right{background:#12391f;border-color:#22c55e}.exo.wrong{background:#5b1d1d;border-color:#ef4444}.exo[disabled]{opacity:.7;cursor:default}
+.exo{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit;cursor:pointer}.exo.right{background:#12391f;border-color:#22c55e}.exo.wrong{background:#5b1d1d;border-color:#ef4444}.exo[disabled]{opacity:.7;cursor:default}.exo.sel{opacity:1;border-color:var(--amber,#f59e0b);background:#3a2a08}
 .exq table{border-collapse:collapse;margin:6px 0;font-size:.9em}.exq td,.exq th{border:1px solid var(--bd);padding:3px 8px}.exfig svg{max-width:min(100%,380px);height:auto;background:#fff;border-radius:8px;padding:6px;margin:8px 0;color:#111}.exfig .s{fill:none;stroke:#111;stroke-width:1.6}.exfig .sd{fill:none;stroke:#111;stroke-width:1.4;stroke-dasharray:5 4}.exfig .sf{fill:#e5e7eb;stroke:#111;stroke-width:1.6}.exfig .fd{fill:#111}.exfig .ft{font-size:12px;fill:#111}
 </style>
 </head>
@@ -5375,13 +5375,13 @@ ACT.exMk = el => { const X = UI.ex, n = el.dataset.a; if (X.mk[n]) delete X.mk[n
 ACT.exWs = el => { const X = UI.ex, n = el.dataset.a, v = el.dataset.b; if (X.wself[n] === v) delete X.wself[n]; else X.wself[n] = v; render(); };
 ACT.exClear = () => { UI.ex.mk = {}; UI.ex.wself = {}; render(); };
 async function exCall(data) { const j = await call('POST', 'exam', { examId: UI.ex.id, ...data }); if (j && j.work) UI.ex.w = j.work; return j; }
-ACT.exStart = async () => { const X = UI.ex; try { await exCall({ op: 'mark', wrong: exWrong(X), wself: X.wself }); X.stage = 'review'; X.cur = null; render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } };
+ACT.exStart = async () => { const X = UI.ex; if (X.busy) return; X.busy = { n: 0 }; render(); try { await exCall({ op: 'mark', wrong: exWrong(X), wself: X.wself }); X.stage = 'review'; X.cur = null; render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 ACT.exToMark = () => { const X = UI.ex, w = X.w; if (w && w.status === 'open') { X.use = 'wrong'; X.mk = {}; (w.wrong || []).forEach(n => X.mk[n] = 1); X.wself = { ...(w.wself || {}) }; } X.stage = 'mark'; render(); };
 ACT.exRv = el => { UI.ex.cur = Number(el.dataset.a); render(); window.scrollTo(0, 0); };
 ACT.exSeen = el => { UI.ex.seen[el.dataset.a] = 1; render(); };
-ACT.exPick = async el => { const X = UI.ex, n = Number(el.dataset.a); try { const j = await exCall({ op: 'var', n, pick: Number(el.dataset.b) }); X.vr[n] = { correct: j.correct, why: j.why || [], pick: Number(el.dataset.b) }; if (!j.correct) { X.until[n] = Date.now() + 6000; setTimeout(render, 6100); } render(); } catch (e) { toast(e.message || '送出失敗', 'err'); } };
+ACT.exPick = async el => { const X = UI.ex, n = Number(el.dataset.a); if (X.busy) return; X.busy = { n, pick: Number(el.dataset.b) }; render(); try { const j = await exCall({ op: 'var', n, pick: Number(el.dataset.b) }); X.vr[n] = { correct: j.correct, why: j.why || [], pick: Number(el.dataset.b) }; if (!j.correct) { X.until[n] = Date.now() + 6000; setTimeout(render, 6100); } render(); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 ACT.exRetry = el => { const X = UI.ex; if (Date.now() < (X.until[el.dataset.a] || 0)) return; X.vr[el.dataset.a] = null; render(); };
-ACT.exSubmit = async () => { const X = UI.ex; try { const j = await exCall({ op: 'submit' }); X.res = j; await pullNow(true); render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } };
+ACT.exSubmit = async () => { const X = UI.ex; if (X.busy) return; X.busy = { n: 0 }; render(); try { const j = await exCall({ op: 'submit' }); X.res = j; await pullNow(true); render(); window.scrollTo(0, 0); } catch (e) { toast(e.message || '送出失敗', 'err'); } finally { X.busy = null; render(); } };
 function exRun(st) {
   const X = UI.ex, e = exOf(X.id); if (!e) { UI.ex = null; return ''; }
   const back = `<div class="row"><button class="btn sm" data-act="exBack">‹ 回到學習任務</button><b class="sp">${esc(e.title)}</b></div>`;
@@ -5401,7 +5401,7 @@ function exRun(st) {
       ${(e.wq || []).length ? `<div class="sm" style="margin-top:6px"><b>非選擇題</b>（只記錄，不出類題）</div>${e.wq.map(n => `<div class="row" style="margin:4px 0"><span style="width:44px">${esc(n)}</span><button class="btn sm ${X.wself[n] === 'r' ? 'pri' : ''}" data-act="exWs" data-a="${esc(n)}" data-b="r">我寫對</button><button class="btn sm ${X.wself[n] === 'w' ? 'pri' : ''}" data-act="exWs" data-a="${esc(n)}" data-b="w">我寫錯</button></div>`).join('')}` : ''}</div>
       <div class="card"><div class="row"><div class="sp"><b>${right}</b><div class="xs mut">選擇題答對</div></div><div class="sp"><b>${wr.length}</b><div class="xs mut">選擇題要檢討</div></div></div>
       ${Object.keys(un).length ? `<div class="sm" style="margin-top:8px"><b>要補的單元（錯最多的在最上面）</b></div>${Object.keys(un).sort((a, b) => un[b] - un[a]).map(k => `<div class="row xs" style="padding:3px 0"><span class="sp">${esc(k)}</span><b>${un[k]} 題</b></div>`).join('')}` : ''}
-      <div class="row" style="margin-top:10px"><button class="btn pri" data-act="exStart">${wr.length ? `開始檢討這 ${wr.length} 題` : '全部答對，送出登記'}</button><button class="btn sm" data-act="exClear">全部清除</button></div></div>`;
+      <div class="row" style="margin-top:10px"><button class="btn pri" data-act="exStart">${X.busy ? '送出中…' : wr.length ? `開始檢討這 ${wr.length} 題` : '全部答對，送出登記'}</button><button class="btn sm" data-act="exClear">全部清除</button></div></div>`;
   }
   if (!w) { X.stage = 'mark'; return exRun(st); }
   const wl = w.wrong || [], vp = w.vp || {}, done = wl.filter(n => vp[n] && vp[n].ok).length, cr = wl.length ? wl.reduce((a, n) => a + exCredit(vp[n]), 0) / wl.length : 1;
@@ -5419,7 +5419,8 @@ function exRun(st) {
       const ord = exPerm(n, p.tries || 0), cool = Date.now() < (X.until[n] || 0);
       h += `<hr style="border:0;border-top:1px dashed var(--bd);margin:14px 0"><div class="xs mut">③ 類題：換個數字再試一次</div><div style="margin-top:6px">${mx(q.vstem)}</div>${q.vextra ? `<div>${mx(q.vextra)}</div>` : ''}${exFig(q.vfig)}`;
       if (p.ok) h += ord.map((i, k) => `<div class="exo ${vr && vr.correct && i === vr.pick ? 'right' : ''}" style="cursor:default"><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</div>`).join('');
-      else h += ord.map((i, k) => `<button class="exo" data-act="exPick" data-a="${n}" data-b="${i}" ${vr ? 'disabled' : ''}><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</button>`).join('');
+      else h += ord.map((i, k) => `<button class="exo ${X.busy && X.busy.n === n && X.busy.pick === i ? 'sel' : ''}" data-act="exPick" data-a="${n}" data-b="${i}" ${vr || X.busy ? 'disabled' : ''}><b>(${'ABCD'[k]})</b> ${mx((q.vopts || [])[i])}</button>`).join('');
+      if (X.busy && X.busy.n === n) h += '<div class="sm" style="margin:8px 0;color:var(--amber,#f59e0b)">判分中…</div>';
       if (p.ok) h += `<div style="margin:8px 0;color:#22c55e"><b>答對了！</b>${p.tries > 1 ? `（第 ${p.tries} 次）` : ''}</div>${(vr && vr.why && vr.why.length) ? `<div class="sm"><b>類題解析</b><ol style="margin:4px 0 0 18px">${vr.why.map(t => `<li>${mx(t)}</li>`).join('')}</ol></div>` : ''}`;
       else if (vr && !vr.correct) h += `<div style="margin:8px 0;color:#ef4444"><b>還不對</b>，回到上面的詳解再看一次，然後重選。</div>${cool ? '<button class="btn sm" disabled>先重看詳解，幾秒後可重選</button>' : `<button class="btn sm" data-act="exRetry" data-a="${n}">重選</button>`}`;
     }
@@ -5427,7 +5428,7 @@ function exRun(st) {
   }
   const next = wl.find(k => k !== n && !(vp[k] && vp[k].ok));
   if (p.ok && next) h += `<div class="row" style="margin-top:10px"><button class="btn pri" data-act="exRv" data-a="${next}">下一題錯題 ›</button></div>`;
-  if (done === wl.length) h += `<div class="card"><h3>選擇題錯題全部通過！</h3><div class="mut sm">按下送出，系統會依完成度（${Math.round(cr * 100)}%）自動發放礦石與夥伴 EXP。</div><button class="btn pri" data-act="exSubmit" style="margin-top:8px">送出訂正</button></div>`;
+  if (done === wl.length) h += `<div class="card"><h3>選擇題錯題全部通過！</h3><div class="mut sm">按下送出，系統會依完成度（${Math.round(cr * 100)}%）自動發放礦石與夥伴 EXP。</div><button class="btn pri" data-act="exSubmit" style="margin-top:8px">${X.busy ? '送出中…' : '送出訂正'}</button></div>`;
   const wq = (w.wself || {}), wwl = Object.keys(wq).filter(k => wq[k] === 'w');
   if (wwl.length) h += `<div class="card"><h3>非選擇題參考解答</h3>${wwl.map(k => { const r = exQ(e.id, k); return r ? `<details><summary>${esc(k)}　${esc(r.unit || '')}</summary><div style="margin-top:6px">${mx(r.stem)}</div>${exFig(r.fig)}<ol class="sm" style="margin:4px 0 0 18px">${(r.steps || []).map(t => `<li>${mx(t)}</li>`).join('')}</ol></details>` : ''; }).join('')}</div>`;
   h += `<div class="row" style="margin-top:10px"><button class="btn sm" data-act="exToMark">‹ 回到登記</button></div>`;
