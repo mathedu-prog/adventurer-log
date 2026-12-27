@@ -635,13 +635,14 @@ function exam_(ctx, body) {
     let issued = 0; roomRows_(st, ['examWork']).examWork.forEach(function (r) { if (r.o.studentId === sid && r.o.term === w.term && r.o.status === 'done' && r.o.ore > 0 && r.o.id !== wid) issued++; });
     const task = String(ex.taskId || ''), tkey = 'MINE:' + task + ':' + sid, idx = st.index();
     const stu = examGet_(st, 'students', sid) || {}, comp = stu.activeId || '';
-    let note = '';
-    if (ore > 0 && (issued >= cap || idx['transactions|EXAMO_' + ex.id + '_' + sid] )) { note = issued >= cap ? '本學期段考訂正獎勵已達上限' : '已核發過'; ore = 0; exp = 0; }
-    if (ore > 0 && task) {
+    let note = ''; const isMock = ex.kind === 'mock'; if (isMock) ore = 0;   // 模擬考：只給夥伴 EXP，不給礦石、不佔段考額度
+    if (isMock && exp > 0) { if (!comp) { note = '沒有出戰夥伴，所以沒有 EXP'; exp = 0; } else if (idx['transactions|EXAMX_' + ex.id + '_' + sid]) { note = '已核發過'; exp = 0; } else roomPut_(st, 'transactions', 'EXAMX_' + ex.id + '_' + sid, R, { id: 'EXAMX_' + ex.id + '_' + sid, ts: now, acct: 'x:' + comp, cur: 'EXP', amt: exp, kind: 'EXP', source: '模擬考檢討 EXP：' + (ex.title || ''), refKey: 'MOCKX:' + ex.id + ':' + sid, note: '', op: '系統(模擬考)', meta: { studentId: sid, compId: comp, examId: ex.id, auto: 1, mock: 1 }, reversalOf: '' }); }
+    if (!isMock && ore > 0 && (issued >= cap || idx['transactions|EXAMO_' + ex.id + '_' + sid] )) { note = issued >= cap ? '本學期段考訂正獎勵已達上限' : '已核發過'; ore = 0; exp = 0; }
+    if (!isMock && ore > 0 && task) {
       const lab = '【段考訂正】' + (ex.title || ''), meta = { taskId: task, studentId: sid, groupId: me.gid || '', examId: ex.id, auto: 1 };
       roomPut_(st, 'transactions', 'EXAMO_' + ex.id + '_' + sid, R, { id: 'EXAMO_' + ex.id + '_' + sid, ts: now, acct: 's:' + sid, cur: 'ORE', amt: ore, kind: 'MINE', source: '挖礦' + lab + '（自動核發・完成度 ' + Math.round(cr * 100) + '%）', refKey: tkey, note: '自動核發', op: '系統(段考訂正)', meta: meta, reversalOf: '' });
       if (comp && exp > 0) roomPut_(st, 'transactions', 'EXAMX_' + ex.id + '_' + sid, R, { id: 'EXAMX_' + ex.id + '_' + sid, ts: now, acct: 'x:' + comp, cur: 'EXP', amt: exp, kind: 'EXP', source: '段考訂正 EXP：' + (ex.title || ''), refKey: 'MINEX:' + task + ':' + sid, note: '', op: '系統(段考訂正)', meta: { taskId: task, studentId: sid, compId: comp, examId: ex.id, auto: 1 }, reversalOf: '' });
-    } else if (ore > 0) { note = '這份考卷沒有綁定段考任務，請老師處理'; ore = 0; exp = 0; }
+    } else if (!isMock && ore > 0) { note = '這份考卷沒有綁定段考任務，請老師處理'; ore = 0; exp = 0; }
     w.status = 'done'; w.tier = tier; w.label = label; w.cr = Math.round(cr * 100); w.ore = ore; w.exp = comp ? exp : 0; w.note = note; w.doneAt = now; save();
     return { ok: true, work: w, tier: tier, label: label, ore: ore, exp: w.exp, note: note };
   }
