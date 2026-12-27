@@ -605,7 +605,7 @@ function exam_(ctx, body) {
   if (ex.closed) throw err_('CLOSED', '這份段考訂正已經截止');
   const wid = 'EW_' + ex.id + '_' + sid;
   let w = examGet_(st, 'examWork', wid) || { id: wid, studentId: sid, classId: me.cid, examId: ex.id, term: ex.term || 1, status: 'open', wrong: [], wself: {}, vp: {}, _u: 0 };
-  const allIds = (ex.mc || []).concat(ex.fill || []).map(String); w.wrong = (w.wrong || []).map(String);
+  const allIds = (ex.mc || []).concat(ex.fill || [], ex.calc || []).map(String); w.wrong = (w.wrong || []).map(String);
   const save = function () { w._u = now; roomPut_(st, 'examWork', wid, R, w); P_().setProperty('rev', String(R)); };
   if (w.status === 'done') return { ok: true, work: w, done: true };
   if (op === 'mark') {
