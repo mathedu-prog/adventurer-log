@@ -4301,11 +4301,11 @@ const instantUse = it => it && it.type === 'consumable' && it.scope !== 'group' 
 ACT.proxyBuy = async () => {   // 老師代購：商店關閉時，上課臨時需要道具，由老師直接從學生帳戶扣款
   const cid = curCls(), ss = classStudents(cid), items = DB.shopItems.filter(i => i.active && !i.deleted);
   if (!items.length) return toast('目前沒有上架的商品', 'err');
-  const f = await formBox('代購道具（直接扣學生的礦石／金幣）', [{ k: 'seat', label: '座號', type: 'number', value: '', min: 1 }, { k: 'item', label: '道具', type: 'select', value: items[0].id, options: items.map(i => [i.id, `${i.name}（${priceTxt(null, i)}）${instantUse(i) ? '・可當場使用' : ''}`]) }, { k: 'use', label: '買完之後', type: 'select', value: '0', options: [['0', '只代購，放進學生背包'], ['1', '立刻使用並核銷（只適用標示「可當場使用」的道具）']] }], '代購');
+  const f = await formBox('代購道具（直接扣學生的礦石／金幣）', [{ k: 'seat', label: '座號', type: 'number', value: '', min: 1 }, { k: 'item', label: '道具', type: 'select', value: items[0].id, options: items.map(i => [i.id, `${i.name}（${priceTxt(null, i)}）${instantUse(i) ? '・可當場使用' : ''}`]) }, { k: 'use', label: '買完之後', type: 'select', value: '1', options: [['1', '立刻使用並核銷（只適用標示「可當場使用」的道具，其他道具會自動放進背包）'], ['0', '只代購，放進學生背包']] }], '代購');
   if (!f) return;
   const st = ss.find(x => x.seat === int(f.seat)); if (!st) return toast('找不到這個座號', 'err');
   const it = shopItem(f.item); if (!await confirmBox(`幫 ${st.seat} 號 ${esc(st.name)} 購買「${esc(it.name)}」？\n會直接扣 ${priceTxt(st, it)}。`, { ok: '確定代購' })) return;
-  const useNow = f.use === '1' && instantUse(it); if (f.use === '1' && !useNow) toast('這個道具不能當場核銷，已改為放進背包', 'err');
+  const useNow = f.use === '1' && instantUse(it); if (f.use === '1' && !useNow) toast('這個道具不能當場核銷，已放進學生背包');
   run(() => { const card = buyItem(st.id, it.id, { proxy: true }); if (useNow) { cardTo(card, 'ACTIVATED', '老師代購後當場使用'); cardTo(card, 'CONSUMED', '老師代購後當場核銷'); } audit('PROXY_BUY', `${st.seat} 號 ${it.name}${useNow ? '（當場使用並核銷）' : ''}`); }, `✓ 已代購${useNow ? '並核銷' : ''}：${st.seat} 號 ${it.name}`);
 };
 ACT.equipAll = async () => { const cid = curCls(), ss = classStudents(cid); let n = 0; run(() => { ss.forEach(st => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === st.id && isEquipItem(c.itemId) && (c.status === 'OWNED' || (c.status === 'ACTIVATED' && !eqToday(c)))).forEach(c => { try { equipCard(c); n++; } catch (e) { if (e.code !== 'CAP') throw e; } })); audit('EQUIP_ALL', `${classById(cid).name} 代為整備 ${n} 張`); toast(n ? `已代為整備 ${n} 張` : '沒有可整備的卡', n ? 'ok' : 'err'); }); };
