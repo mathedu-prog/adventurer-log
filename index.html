@@ -1306,9 +1306,9 @@ const itemExtra = it => it && it.scope !== 'group' ? Math.max(0, int(it.extra ||
 const extraCur = it => it.cur === 'ORE' ? 'GOLD' : 'ORE';
 const curName = c => c === 'ORE' ? '礦石' : '金幣';
 const priceTxt = (st, it) => `${itemPrice(st, it)} ${curName(it.cur)}${itemExtra(it) ? ' ＋ ' + itemExtra(it) + ' ' + curName(extraCur(it)) : ''}`;
-function buyItem(sid, itemId) {
-  const st = studentById(sid), it = shopItem(itemId);
-  if (!shopOpen()) throw new LedgerError('SHOP', '商店目前休館維護中');
+function buyItem(sid, itemId, opts = {}) {
+  const st = studentById(sid), it = shopItem(itemId), sfx = opts.proxy ? '（老師代購）' : '';
+  if (!shopOpen() && !opts.proxy) throw new LedgerError('SHOP', '商店目前休館維護中');
   if (!st || !it || !it.active) throw new LedgerError('NF', '商品不存在或已下架');
   if (it.stock !== null && it.stock !== undefined && it.stock <= 0) throw new LedgerError('STOCK', '商品已售完');
   const grp = it.scope === 'group';
@@ -1320,10 +1320,10 @@ function buyItem(sid, itemId) {
   const price = itemPrice(st, it), acct = grp ? gAcct(ownerId) : sAcct(st.id);
   const ex = itemExtra(it);
   if (ex && bal(acct, extraCur(it)) < ex) throw new LedgerError('NEG', curName(extraCur(it)) + '餘額不足（需 ' + price + ' ' + curName(it.cur) + ' ＋ ' + ex + ' ' + curName(extraCur(it)) + '）');
-  const tx = post({ acct, cur: it.cur, amt: -price, kind: 'SPEND', source: '購買：' + it.name, meta: { itemId: it.id, studentId: st.id } });
+  const tx = post({ acct, cur: it.cur, amt: -price, kind: 'SPEND', source: '購買：' + it.name + sfx, meta: { itemId: it.id, studentId: st.id, proxy: opts.proxy ? 1 : 0 } });
   let tx2 = null;
   if (ex) {
-    try { tx2 = post({ acct, cur: extraCur(it), amt: -ex, kind: 'SPEND', source: '購買：' + it.name + '（' + curName(extraCur(it)) + '）', meta: { itemId: it.id, studentId: st.id } }); }
+    try { tx2 = post({ acct, cur: extraCur(it), amt: -ex, kind: 'SPEND', source: '購買：' + it.name + '（' + curName(extraCur(it)) + '）' + sfx, meta: { itemId: it.id, studentId: st.id, proxy: opts.proxy ? 1 : 0 } }); }
     catch (e) { try { reverseTx(tx.id, '另一種幣不足，自動回補'); } catch (e2) { } throw e; }
   }
   const card = touch({ id: uid('cd'), ownerType: grp ? 'g' : 's', ownerId, itemId: it.id, status: 'OWNED', ts: now(), txId: tx.id, txId2: tx2 ? tx2.id : '', buyer: st.id, history: [{ ts: now(), from: '', to: 'OWNED', op: operator() }] });
@@ -4190,7 +4190,7 @@ VIEWS.teacher.mine = () => {
   const ss = classStudents(cid), gs = DB.groups.filter(g => g.classId === cid);
   const doneN = ss.filter(s => mineDone(slot, s.id)).length, leaveN = ss.filter(s => !mineDone(slot, s.id) && isLeave(slot, s)).length;
   return `<div class="card"><div class="row">${clsSelect()}<select data-chg="setTask" style="max-width:240px">${tasks.map(t => `<option value="${t.id}" ${t.id === task.id ? 'selected' : ''}>${esc(t.name)}${t.name === TASK_CATS[taskCat(t)].n ? '' : '（' + TASK_CATS[taskCat(t)].n + '）'}</option>`).join('')}</select><button class="btn sm" data-act="addTask">${ic('plus', 'sm')}新增任務</button><button class="btn sm" data-act="taskScope">📌 任務適用班級${task.classId ? '（僅' + esc((classById(task.classId) || {}).name || '?') + '）' : '（全部班級）'}</button><button class="btn sm" data-act="delTask">🗑️ 刪除此任務</button></div>
-  <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm" data-act="mineUndo">↩️ 批次撤銷</button><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn sm ${UI.incMode ? 'bad' : ''}" data-act="incMode">⚠️ 狀況模式${UI.incMode ? '（點座號記錄）' : ''}</button><button class="btn sm" data-act="equipAll">🎒 全班代為整備</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
+  <div class="row" style="margin-top:10px"><span class="sm mut">預設點數</span><button class="btn sm" data-act="ptsStep" data-a="-1">−</button><input id="ptsIn" type="number" min="1" value="${pts}" style="width:72px;text-align:center" data-chg="ptsSet"><button class="btn sm" data-act="ptsStep" data-a="1">＋</button>${[1, 2, 3, 5, 10].map(n => `<button class="btn sm" data-act="ptsSet5" data-a="${n}">${n}</button>`).join('')}${rep ? `<span class="sm mut">上課日</span><input type="date" id="mdate" value="${UI.mdate}" data-chg="setMdate" style="width:150px">` : `<span class="chip a">每學期最多 ${examCap()} 張</span>`}<span class="sp"></span><button class="btn sm" data-act="mineUndo">↩️ 批次撤銷</button><button class="btn sm ${UI.leaveMode ? 'pri' : ''}" data-act="leaveMode">🏖️ 請假模式${UI.leaveMode ? '（點座號標記／取消）' : ''}</button><button class="btn sm ${UI.incMode ? 'bad' : ''}" data-act="incMode">⚠️ 狀況模式${UI.incMode ? '（點座號記錄）' : ''}</button><button class="btn sm" data-act="proxyBuy">🛒 代購道具</button><button class="btn sm" data-act="equipAll">🎒 全班代為整備</button><button class="btn pri" data-act="mineAll">${ic('zap', 'sm')}一鍵全班批次核定</button></div>
   <div class="xs mut" style="margin-top:8px">【${TASK_CATS[cat].n}】${rep ? '每個上課日各核發一次（換日期即可再點名）' : '每位同學每學期最多 ' + examCap() + ' 張（超過會被擋下）'}。點「未完成」座號 → 核定入帳；點「已完成」座號 → 修正點數或撤銷。已完成 ${doneN} / ${ss.length}${leaveN ? `・請假 ${leaveN}（不計入小組全員完成）` : ''}</div></div>
   ${seatBoard(cid, s => { const d = mineDone(slot, s.id), lv = !d && isLeave(slot, s); return `<button class="seat ${d ? 'done' : ''} ${lv ? 'leave' : ''}" data-act="seatTap" data-a="${s.id}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div>${d ? `<div class="pt">${cx('ore')}${mineNet(slot, s.id)}</div>` : lv ? '<div class="pt">🏖️假</div>' : '<div class="pt mut">—</div>'}<div class="xs" style="min-height:14px">${'🛡️'.repeat(eqCards(s.id, 'g_talisman').length)}${'🪖'.repeat(eqCards(s.id, 'o_helmet').length)}${incMineN(s.id, slot) ? '<span style="color:var(--red)">⚠️×' + incMineN(s.id, slot) + '</span>' : ''}</div></button>`; })}
   ${gs.length ? `<div class="card" style="margin-top:14px"><h3>🏰 小組團隊獎勵進度（${Math.round(settings().teamRate * 100)}%）</h3><div class="grid g2">${gs.map(g => { const p = teamProgress(slot, g.id); return `<div><div class="row sm"><b>${esc(g.name)}</b>${groupHasTower(g.id) ? '<span class="chip e">💎${Math.round(settings().towerRate * 100)}%</span>' : ''}<span class="sp"></span><span class="${p.trig ? 'pos' : 'mut'}">${p.done}/${p.total}${p.leave ? `（${p.leave} 人請假）` : ''}${p.trig ? ' ✓' : ''}</span><span class="chip">公庫 ${gOre(g.id)}</span></div><div class="bar"><i style="width:${p.total ? p.done / p.total * 100 : 0}%"></i></div></div>`; }).join('')}</div></div>` : ''}`;
@@ -4296,6 +4296,15 @@ ACT.incTap = async el => {
   if (!v) return;
   if (v === 'undo') return run(() => monsterUndo(sid, ex), '已撤回上一筆');
   run(() => { const r = monsterAdd(sid, ex, { kind: 'mine', reason: v, late: done }); toast(r.blocked ? `🪖 ${st.seat} 號用掉安全帽，這次不算` : done ? `${st.seat} 號已記錄（任務已核定，礦石不調整）` : `${st.seat} 號：礦石將減半`, r.blocked ? 'ok' : 'err'); });
+};
+ACT.proxyBuy = async () => {   // 老師代購：商店關閉時，上課臨時需要道具，由老師直接從學生帳戶扣款
+  const cid = curCls(), ss = classStudents(cid), items = DB.shopItems.filter(i => i.active && !i.deleted);
+  if (!items.length) return toast('目前沒有上架的商品', 'err');
+  const f = await formBox('代購道具（直接扣學生的礦石／金幣）', [{ k: 'seat', label: '座號', type: 'number', value: '', min: 1 }, { k: 'item', label: '道具', type: 'select', value: items[0].id, options: items.map(i => [i.id, `${i.name}（${priceTxt(null, i)}）`]) }], '代購');
+  if (!f) return;
+  const st = ss.find(x => x.seat === int(f.seat)); if (!st) return toast('找不到這個座號', 'err');
+  const it = shopItem(f.item); if (!await confirmBox(`幫 ${st.seat} 號 ${esc(st.name)} 購買「${esc(it.name)}」？\n會直接扣 ${priceTxt(st, it)}。`, { ok: '確定代購' })) return;
+  run(() => { buyItem(st.id, it.id, { proxy: true }); audit('PROXY_BUY', `${st.seat} 號 ${it.name}`); }, `✓ 已代購：${st.seat} 號 ${it.name}`);
 };
 ACT.equipAll = async () => { const cid = curCls(), ss = classStudents(cid); let n = 0; run(() => { ss.forEach(st => DB.inventory.filter(c => c.ownerType === 's' && c.ownerId === st.id && isEquipItem(c.itemId) && (c.status === 'OWNED' || (c.status === 'ACTIVATED' && !eqToday(c)))).forEach(c => { try { equipCard(c); n++; } catch (e) { if (e.code !== 'CAP') throw e; } })); audit('EQUIP_ALL', `${classById(cid).name} 代為整備 ${n} 張`); toast(n ? `已代為整備 ${n} 張` : '沒有可整備的卡', n ? 'ok' : 'err'); }); };
 ACT.leaveMode = () => { UI.leaveMode = !UI.leaveMode; render(); };
