@@ -5560,7 +5560,7 @@ function awaySeatCard() {
   const cid = curCls(), d = UI.awayD || 'today', since = d === 'today' ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : now() - 7 * 86400000;
   const ss = classStudents(cid), A = new Map(ss.map(s => [s.id, awayOf(s.id, since)])), n = [0, 0, 0]; A.forEach(o => n[awayLv(o)]++);
   const tab = (k, t) => `<button class="btn sm ${d === k ? 'on' : ''}" data-act="awayD" data-a="${k}">${t}</button>`;
-  return `<div class="card"><div class="row"><h3 class="sp" style="margin:0">📵 離開畫面座位表</h3>${clsSelect()}${tab('today', '今天')}${tab('week', '近 7 天')}</div>
+  return `<div class="card"><h3 style="margin:0 0 8px">📵 離開畫面座位表</h3><div class="row" style="flex-wrap:wrap;gap:8px">${clsSelect()}<span style="display:flex;gap:6px;white-space:nowrap">${tab('today', '今天')}${tab('week', '近 7 天')}</span></div>
   <div class="xs mut" style="margin:4px 0 8px">合併自主練習、對戰、怪物戰的紀錄；只記錄、不扣分。<span class="chip e">無 ${n[0]}</span> <span class="chip a">1–2 次 ${n[1]}</span> <span class="chip r">3 次以上或滿 60 秒 ${n[2]}</span>　點座位看明細</div>
   ${seatBoard(cid, s => { const o = A.get(s.id), lv = awayLv(o); return `<button class="seat aw${lv}" data-act="awayTap" data-a="${s.id}" data-b="${d}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div><div class="xs" style="min-height:14px">${o.aw ? `${o.aw} 次・${o.as} 秒` : ''}</div></button>`; })}</div>`;
 }
