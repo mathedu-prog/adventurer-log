@@ -162,6 +162,7 @@ details.rules{margin-top:8px;border:1px solid var(--bd);border-radius:10px;paddi
 .exo{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:inherit;font:inherit;cursor:pointer}.exo.right{background:#12391f;border-color:#22c55e}.exo.wrong{background:#5b1d1d;border-color:#ef4444}.exo[disabled]{opacity:.7;cursor:default}.exo.sel{opacity:1;border-color:var(--amber,#f59e0b);background:#3a2a08}
 .exq table{border-collapse:collapse;margin:6px 0;font-size:.9em}.exq td,.exq th{border:1px solid var(--bd);padding:3px 8px}.exfig svg{max-width:min(100%,380px);height:auto;background:#fff;border-radius:8px;padding:6px;margin:8px 0;color:#111}.exfig .s{fill:none;stroke:#111;stroke-width:1.6}.exfig .sd{fill:none;stroke:#111;stroke-width:1.4;stroke-dasharray:5 4}.exfig .sf{fill:#e5e7eb;stroke:#111;stroke-width:1.6}.exfig .fd{fill:#111}.exfig .ft{font-size:12px;fill:#111}
 .dragh{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:4px 8px 4px 0;color:var(--mut,#94a3b8);font-size:18px}.dragging{opacity:.55;background:rgba(245,158,11,.14)}
+.seat.aw1{background:#422006;border-color:#f59e0b}.seat.aw2{background:#450a0a;border-color:#ef4444}.seat.aw0{border-color:var(--emer)}
 </style>
 </head>
 <body>
@@ -5544,6 +5545,28 @@ const exAdminCard = () => {
   ${wv.length ? `<div class="sm" style="margin-top:10px"><b>等老師確認的滿分同學</b></div>${wv.map(w => { const s = studentById(w.studentId); return `<div class="row" style="padding:4px 0"><span class="sp">${esc(s.name)}（${s.seat} 號）— ${esc(exOf(w.examId).title)}</span><button class="btn sm pri" data-act="exWaive" data-a="${w.id}">確認滿分並發放</button></div>`; }).join('')}` : ''}</div>`;
 };
 const _impT = VIEWS.teacher.imp; VIEWS.teacher.imp = () => _impT() + exAdminCard();
+
+
+/* ---------- 離開畫面座位表：把練習／對戰／怪物戰的離開紀錄合併，依座位表顯示（只記錄、不扣分） ---------- */
+function awayOf(sid, since) {
+  const o = { aw: 0, as: 0, pr: 0, ba: 0, bo: 0 };
+  DB.attempts.forEach(a => { if (a.studentId === sid && a.aw && a.ts >= since) { o.aw += a.aw; o.as += a.as || 0; o.pr += a.aw; } });
+  battleTxs(sid).forEach(t => { if ((t.meta.aw || 0) && t.ts >= since) { o.aw += t.meta.aw; o.as += t.meta.as || 0; o.ba += t.meta.aw; } });
+  DB.bossHits.forEach(h => { if (h.studentId === sid && h.aw && (h._u || 0) >= since) { o.aw += h.aw; o.as += h.as || 0; o.bo += h.aw; } });
+  return o;
+}
+const awayLv = o => o.aw >= 3 || o.as >= 60 ? 2 : o.aw >= 1 ? 1 : 0;
+function awaySeatCard() {
+  const cid = curCls(), d = UI.awayD || 'today', since = d === 'today' ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : now() - 7 * 86400000;
+  const ss = classStudents(cid), A = new Map(ss.map(s => [s.id, awayOf(s.id, since)])), n = [0, 0, 0]; A.forEach(o => n[awayLv(o)]++);
+  const tab = (k, t) => `<button class="btn sm ${d === k ? 'on' : ''}" data-act="awayD" data-a="${k}">${t}</button>`;
+  return `<div class="card"><div class="row"><h3 class="sp" style="margin:0">📵 離開畫面座位表</h3>${tab('today', '今天')}${tab('week', '近 7 天')}</div>
+  <div class="xs mut" style="margin:4px 0 8px">合併自主練習、對戰、怪物戰的紀錄；只記錄、不扣分。<span class="chip e">無 ${n[0]}</span> <span class="chip a">1–2 次 ${n[1]}</span> <span class="chip r">3 次以上或滿 60 秒 ${n[2]}</span>　點座位看明細</div>
+  ${seatBoard(cid, s => { const o = A.get(s.id), lv = awayLv(o); return `<button class="seat aw${lv}" data-act="awayTap" data-a="${s.id}" data-b="${d}"><div class="no">${s.seat}</div><div class="nm">${esc(s.name)}</div><div class="xs" style="min-height:14px">${o.aw ? `${o.aw} 次・${o.as} 秒` : ''}</div></button>`; })}</div>`;
+}
+ACT.awayD = el => { UI.awayD = el.dataset.a; render(); };
+ACT.awayTap = el => { const st = studentById(el.dataset.a), since = el.dataset.b === 'today' ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : now() - 7 * 86400000, o = awayOf(st.id, since); toast(o.aw ? `${st.seat} 號 ${st.name}：共離開 ${o.aw} 次、${o.as} 秒（自主練習 ${o.pr}・對戰 ${o.ba}・怪物戰 ${o.bo}）` : `${st.seat} 號 ${st.name}：沒有離開紀錄`); };
+{ const _ov = VIEWS.teacher.ov, _ar = VIEWS.teacher.arena; VIEWS.teacher.ov = () => _ov() + awaySeatCard(); VIEWS.teacher.arena = () => UI.bigBoss ? _ar() : awaySeatCard() + _ar(); }
 
 (async function boot() {
   try {
